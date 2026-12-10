@@ -1,0 +1,20 @@
+/target
+node_modules
+dist
+.DS_Store
+*.log
+apps/desktop/src-tauri/gen
+
+# Local server data (device IDs and public keys from test runs)
+kr-data/
+
+# Environment files (the commented example is kept)
+.env
+.env.*
+!.env.example
+
+# Impeccable working files: review screenshots, tool cache, sketches
+.impeccable/review/
+.impeccable/hook.cache.json
+.impeccable/mocks/
+.impeccable/questions/

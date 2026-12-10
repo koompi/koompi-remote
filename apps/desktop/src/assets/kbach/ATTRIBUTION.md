@@ -1,0 +1,17 @@
+# Kbach Khmer ornaments
+
+`kbach-khmer-03.svg` and `kbach-khmer-12.svg` come from the free **Kbach Khmer Icon SVG**
+collection by **Suon May Sophanith** (<https://www.suonmaysophanith.com/p/svg-khmer-icon.html>),
+© 2025 Suon May Sophanith. They draw the diamond lattice behind Home
+(`components/kbach/KbachBackdrop.tsx`): 12 turned 45° as the solid flower, 03 as the
+faint outline flower.
+
+`kbach-khmer-06.svg` (lotus, same collection and author) is in this folder but not used
+by the app yet.
+
+The collection is offered free "for logos, branding, crafts, and creative projects"; it has
+no formal license text. Before a public release, get written permission from the author
+for redistribution inside KOOMPI Remote. The app credits the author in Settings › About.
+
+Files are unmodified except where noted in the component that renders them (colour and
+stroke are applied at render time).

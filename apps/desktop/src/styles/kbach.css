@@ -1,0 +1,43 @@
+/*
+ * Kbach Khmer backdrop (components/kbach/KbachBackdrop.tsx): a diamond lattice
+ * of Kbach flowers behind the whole window. Session panels paint their own
+ * Night stage over it, so it never shows behind a remote screen.
+ *
+ * Flat ground, flat flowers: the window background with the lattice laid on
+ * it tone on tone (dark: faint Paper on Remote Navy; light: faint navy on
+ * Canvas). Overall strength is one token, --kbach-opacity, per theme
+ * (theme.css). The cell follows the window's short side, so the lattice keeps
+ * its proportion from the 900×600 minimum up to full HD.
+ */
+
+.kbach-backdrop {
+  /* One lattice cell: 55 px at the smallest window, 125 px at most. */
+  --kbach-pitch: clamp(55px, 11.5vmin, 125px);
+
+  /* Never repaints with the content scrolling above it. */
+  contain: strict;
+  background: var(--background);
+}
+
+/* Both layers tile the same cell from the centre. */
+.kbach-layer {
+  position: absolute;
+  inset: 0;
+  background: var(--kbach-line);
+  -webkit-mask-size: var(--kbach-pitch) var(--kbach-pitch);
+  mask-size: var(--kbach-pitch) var(--kbach-pitch);
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+}
+
+/* Faint outline flowers on the cell corners. */
+.kbach-layer--outline {
+  opacity: calc(var(--kbach-opacity) * var(--kbach-outline-weight));
+}
+
+/* Solid flowers in the cell centres. */
+.kbach-layer--solid {
+  opacity: var(--kbach-opacity);
+}

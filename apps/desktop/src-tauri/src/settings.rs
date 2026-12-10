@@ -1,0 +1,378 @@
+//! Device settings: the on-disk form, validation of what the UI sends, and
+//! the mapping onto kr-session's [`HostPolicy`] / [`PeerInfo`].
+
+use std::net::IpAddr;
+
+use kr_session::{HostPolicy, PeerInfo};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer, Serialize};
+
+use crate::dto::{Language, Permissions, Quality, Settings, ThemePref};
+use crate::platform;
+
+/// Rendezvous server for a fresh install (local dev server, ARCHITECTURE §7).
+pub const DEFAULT_SERVER: &str = "127.0.0.1:47800";
+pub const MAX_NAME_CHARS: usize = 64;
+/// Same minimum the UI's password dialog enforces.
+pub const MIN_PASSWORD_CHARS: usize = 8;
+pub const MAX_PASSWORD_CHARS: usize = 256;
+
+/// `settings.json`. Unlike the UI's [`Settings`] it holds the password hash
+/// (never sent to the UI). Missing fields take their defaults; an unknown
+/// enum value (hand-edited file) falls back to the default for that field
+/// only, instead of resetting the whole file (and the password hash).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct StoredSettings {
+    pub display_name: String,
+    pub server: String,
+    /// argon2id PHC string from `kr_session::hash_password`.
+    pub unattended_password_hash: Option<String>,
+    pub always_ask: bool,
+    pub default_permissions: Permissions,
+    #[serde(default, deserialize_with = "or_default")]
+    pub quality: Quality,
+    #[serde(default, deserialize_with = "or_default")]
+    pub theme: ThemePref,
+    /// Default `km` (ARCHITECTURE §6.1), also for files written before it existed.
+    #[serde(default, deserialize_with = "or_default")]
+    pub language: Language,
+    pub accept_incoming: bool,
+}
+
+/// Deserialize `T`, or use `T::default()` if the stored value isn't valid.
+fn or_default<'de, D: Deserializer<'de>, T: DeserializeOwned + Default>(d: D) -> Result<T, D::Error> {
+    let value = serde_json::Value::deserialize(d)?;
+    Ok(T::deserialize(value).unwrap_or_else(|e| {
+        log::warn!("settings.json: invalid value ({e}); using the default");
+        T::default()
+    }))
+}
+
+impl Default for StoredSettings {
+    fn default() -> Self {
+        Self {
+            display_name: platform::default_display_name(),
+            server: DEFAULT_SERVER.into(),
+            unattended_password_hash: None,
+            always_ask: false,
+            default_permissions: Permissions::default(),
+            quality: Quality::Balanced,
+            theme: ThemePref::System,
+            language: Language::Km,
+            accept_incoming: true,
+        }
+    }
+}
+
+impl StoredSettings {
+    /// Repair values a hand-edited or older file may hold.
+    pub fn normalized(mut self) -> Self {
+        self.display_name = clean_name(&self.display_name).unwrap_or_else(platform::default_display_name);
+        if normalize_server(&self.server).is_err() {
+            log::warn!("invalid server {:?} in settings; using {DEFAULT_SERVER}", self.server);
+            self.server = DEFAULT_SERVER.into();
+        }
+        if self.unattended_password_hash.as_deref().is_some_and(|h| h.trim().is_empty()) {
+            self.unattended_password_hash = None;
+        }
+        self
+    }
+
+    pub fn to_ui(&self) -> Settings {
+        Settings {
+            display_name: self.display_name.clone(),
+            server: self.server.clone(),
+            unattended_password_set: self.unattended_password_hash.is_some(),
+            always_ask: self.always_ask,
+            default_permissions: self.default_permissions,
+            quality: self.quality,
+            theme: self.theme,
+            language: self.language,
+            accept_incoming: self.accept_incoming,
+        }
+    }
+
+    /// The settings after the UI's `update_settings`. `unattendedPasswordSet`
+    /// from the UI is ignored: the hash only changes via `set_unattended_password`.
+    pub fn with_ui(&self, ui: Settings) -> Result<Self, String> {
+        let server = ui.server.trim().to_string();
+        normalize_server(&server)?;
+        Ok(Self {
+            display_name: clean_name(&ui.display_name).unwrap_or_else(|| self.display_name.clone()),
+            server,
+            unattended_password_hash: self.unattended_password_hash.clone(),
+            always_ask: ui.always_ask,
+            default_permissions: ui.default_permissions,
+            quality: ui.quality,
+            theme: ui.theme,
+            language: ui.language,
+            accept_incoming: ui.accept_incoming,
+        })
+    }
+
+    pub fn host_policy(&self) -> HostPolicy {
+        HostPolicy {
+            accept_incoming: self.accept_incoming,
+            password_hash: self.unattended_password_hash.clone(),
+            always_ask: self.always_ask,
+            default_permissions: self.default_permissions.into(),
+            default_quality: self.quality.into(),
+        }
+    }
+
+    pub fn peer_info(&self, os: &str, app_version: &str) -> PeerInfo {
+        PeerInfo { display_name: self.display_name.clone(), os: os.to_string(), app_version: app_version.to_string() }
+    }
+}
+
+/// Trimmed, length-capped display name; `None` when blank.
+fn clean_name(name: &str) -> Option<String> {
+    let name: String = name.trim().chars().filter(|c| !c.is_control()).take(MAX_NAME_CHARS).collect();
+    let name = name.trim();
+    (!name.is_empty()).then(|| name.to_string())
+}
+
+/// Validate a server address ("host", "host:port", "ip", "[v6]:port") and
+/// return its canonical `host:port` form (default port 47800).
+pub fn normalize_server(server: &str) -> Result<String, String> {
+    let invalid = || format!("Invalid server address \"{}\": use host or host:port", server.trim());
+    let (host, port) = kr_net::parse_server_addr(server).map_err(|_| invalid())?;
+    if let Ok(ip) = host.parse::<IpAddr>() {
+        return Ok(match ip {
+            IpAddr::V6(v6) => format!("[{v6}]:{port}"),
+            IpAddr::V4(v4) => format!("{v4}:{port}"),
+        });
+    }
+    if !is_hostname(&host) {
+        return Err(invalid());
+    }
+    Ok(format!("{}:{port}", host.to_ascii_lowercase()))
+}
+
+fn is_hostname(host: &str) -> bool {
+    let host = host.strip_suffix('.').unwrap_or(host);
+    !host.is_empty()
+        && host.len() <= 253
+        && host.split('.').all(|label| {
+            !label.is_empty()
+                && label.len() <= 63
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        })
+}
+
+/// Rules for a new unattended-access password.
+pub fn validate_password(password: &str) -> Result<(), String> {
+    let n = password.chars().count();
+    if n < MIN_PASSWORD_CHARS {
+        return Err(format!("The password must have at least {MIN_PASSWORD_CHARS} characters"));
+    }
+    if n > MAX_PASSWORD_CHARS {
+        return Err(format!("The password must have at most {MAX_PASSWORD_CHARS} characters"));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kr_proto::session as proto;
+
+    fn ui(server: &str) -> Settings {
+        Settings {
+            display_name: "  Lab PC 7 ".into(),
+            server: server.into(),
+            unattended_password_set: false,
+            always_ask: true,
+            default_permissions: Permissions {
+                view: true,
+                control_input: false,
+                clipboard: true,
+                file_transfer: false,
+            },
+            quality: Quality::Speed,
+            theme: ThemePref::Light,
+            language: Language::En,
+            accept_incoming: false,
+        }
+    }
+
+    #[test]
+    fn defaults() {
+        let s = StoredSettings::default();
+        assert!(!s.display_name.is_empty());
+        assert_eq!(s.server, DEFAULT_SERVER);
+        assert!(s.accept_incoming);
+        assert!(!s.always_ask);
+        assert_eq!(s.quality, Quality::Balanced);
+        assert_eq!(s.language, Language::Km);
+        assert_eq!(s.to_ui().language, Language::Km);
+        assert!(!s.to_ui().unattended_password_set);
+    }
+
+    #[test]
+    fn partial_file_fills_defaults() {
+        let s: StoredSettings = serde_json::from_str(r#"{"displayName": "Front desk", "alwaysAsk": true}"#).unwrap();
+        assert_eq!(s.display_name, "Front desk");
+        assert!(s.always_ask);
+        assert_eq!(s.server, DEFAULT_SERVER);
+        assert!(s.accept_incoming);
+        // files written before `language` existed get Khmer
+        assert_eq!(s.language, Language::Km);
+    }
+
+    #[test]
+    fn language_is_stored_and_round_trips() {
+        let s: StoredSettings = serde_json::from_str(r#"{"language": "en"}"#).unwrap();
+        assert_eq!(s.language, Language::En);
+        let json = serde_json::to_value(&s).unwrap();
+        assert_eq!(json["language"], "en");
+        let back: StoredSettings = serde_json::from_value(json).unwrap();
+        assert_eq!(back.language, Language::En);
+
+        // update_settings path: UI value is applied and returned
+        let next = StoredSettings::default().with_ui(ui("example.org")).unwrap();
+        assert_eq!(next.language, Language::En);
+        assert_eq!(next.to_ui().language, Language::En);
+    }
+
+    #[test]
+    fn bad_enum_in_file_resets_only_that_field() {
+        let s: StoredSettings = serde_json::from_str(
+            r#"{"language": "fr", "theme": 7, "quality": "ultra", "unattendedPasswordHash": "phc", "alwaysAsk": true}"#,
+        )
+        .unwrap();
+        assert_eq!(s.language, Language::Km);
+        assert_eq!(s.theme, ThemePref::System);
+        assert_eq!(s.quality, Quality::Balanced);
+        assert_eq!(s.unattended_password_hash.as_deref(), Some("phc"));
+        assert!(s.always_ask);
+    }
+
+    #[test]
+    fn hash_never_reaches_the_ui() {
+        let s = StoredSettings { unattended_password_hash: Some("$argon2id$v=19$...".into()), ..Default::default() };
+        let ui = serde_json::to_string(&s.to_ui()).unwrap();
+        assert!(!ui.contains("argon2"), "{ui}");
+        assert!(s.to_ui().unattended_password_set);
+    }
+
+    #[test]
+    fn update_from_ui_keeps_hash_and_ignores_password_flag() {
+        let current = StoredSettings { unattended_password_hash: Some("hash".into()), ..Default::default() };
+        let mut incoming = ui("remote.koompi.org");
+        incoming.unattended_password_set = false; // UI can't clear the password this way
+        let next = current.with_ui(incoming).unwrap();
+        assert_eq!(next.unattended_password_hash.as_deref(), Some("hash"));
+        assert_eq!(next.display_name, "Lab PC 7");
+        assert_eq!(next.server, "remote.koompi.org");
+        assert!(next.always_ask);
+        assert!(!next.accept_incoming);
+        assert_eq!(next.quality, Quality::Speed);
+        assert_eq!(next.theme, ThemePref::Light);
+
+        let none = StoredSettings::default();
+        let mut incoming = ui("example.org:1234");
+        incoming.unattended_password_set = true; // nor set it
+        assert_eq!(none.with_ui(incoming).unwrap().unattended_password_hash, None);
+    }
+
+    #[test]
+    fn blank_name_keeps_previous_and_long_name_is_capped() {
+        let current = StoredSettings { display_name: "Old".into(), ..Default::default() };
+        let mut incoming = ui("example.org");
+        incoming.display_name = "   ".into();
+        assert_eq!(current.with_ui(incoming.clone()).unwrap().display_name, "Old");
+        incoming.display_name = "x".repeat(500);
+        assert_eq!(current.with_ui(incoming).unwrap().display_name.chars().count(), MAX_NAME_CHARS);
+    }
+
+    #[test]
+    fn invalid_server_is_rejected() {
+        let current = StoredSettings::default();
+        for bad in ["", "   ", "foo bar", "host:0", "host:99999", "host:abc", "-bad.example", "a..b", "http://x.org"] {
+            assert!(current.with_ui(ui(bad)).is_err(), "{bad:?} should be rejected");
+        }
+    }
+
+    #[test]
+    fn server_normalization() {
+        assert_eq!(normalize_server("example.org").unwrap(), "example.org:47800");
+        assert_eq!(normalize_server(" Example.ORG:5000 ").unwrap(), "example.org:5000");
+        assert_eq!(normalize_server("10.0.0.2").unwrap(), "10.0.0.2:47800");
+        assert_eq!(normalize_server("10.0.0.2:1").unwrap(), "10.0.0.2:1");
+        assert_eq!(normalize_server("::1").unwrap(), "[::1]:47800");
+        assert_eq!(normalize_server("[::1]:9000").unwrap(), "[::1]:9000");
+        assert_eq!(normalize_server("localhost").unwrap(), "localhost:47800");
+    }
+
+    #[test]
+    fn host_policy_mapping() {
+        let s = StoredSettings {
+            accept_incoming: false,
+            unattended_password_hash: Some("phc".into()),
+            always_ask: true,
+            default_permissions: Permissions {
+                view: true,
+                control_input: true,
+                clipboard: false,
+                file_transfer: false,
+            },
+            quality: Quality::Best,
+            ..Default::default()
+        };
+        assert_eq!(
+            s.host_policy(),
+            HostPolicy {
+                accept_incoming: false,
+                password_hash: Some("phc".into()),
+                always_ask: true,
+                default_permissions: proto::Permissions {
+                    view: true,
+                    control_input: true,
+                    clipboard: false,
+                    file_transfer: false
+                },
+                default_quality: proto::Quality::Best,
+            }
+        );
+        let open = StoredSettings::default().host_policy();
+        assert!(open.accept_incoming);
+        assert_eq!(open.password_hash, None);
+        assert_eq!(open.default_quality, proto::Quality::Balanced);
+    }
+
+    #[test]
+    fn peer_info_mapping() {
+        let s = StoredSettings { display_name: "Studio".into(), ..Default::default() };
+        let info = s.peer_info("macOS 15.2", "0.1.0");
+        assert_eq!(info.display_name, "Studio");
+        assert_eq!(info.os, "macOS 15.2");
+        assert_eq!(info.app_version, "0.1.0");
+    }
+
+    #[test]
+    fn normalized_repairs_bad_values() {
+        let s = StoredSettings {
+            display_name: "  ".into(),
+            server: "not a server".into(),
+            unattended_password_hash: Some(" ".into()),
+            ..Default::default()
+        }
+        .normalized();
+        assert!(!s.display_name.trim().is_empty());
+        assert_eq!(s.server, DEFAULT_SERVER);
+        assert_eq!(s.unattended_password_hash, None);
+    }
+
+    #[test]
+    fn password_rules() {
+        assert!(validate_password("").is_err());
+        assert!(validate_password("short").is_err());
+        assert!(validate_password("12345678").is_ok());
+        assert!(validate_password("ពាក្យសម្ងាត់").is_ok());
+        assert!(validate_password(&"x".repeat(MAX_PASSWORD_CHARS + 1)).is_err());
+    }
+}

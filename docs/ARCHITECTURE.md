@@ -1,0 +1,524 @@
+# KOOMPI Remote — Architecture & Team Contract
+
+Remote desktop software in Rust, inspired by AnyDesk's UX (address-based
+connect, accept prompt, unattended password, tabbed sessions), with its own
+brand and implementation. Desktop shell: **Tauri v2**. UI: **Vite + React 19 +
+HeroUI v3** (Tailwind v4). Server: **Rust/Tokio** rendezvous + relay.
+
+This document is the contract between team members. If you need to change a
+contract (kr-proto types, a public crate API in §4, or the frontend bridge in
+§5), change the code **and** this file together and report it to the lead.
+
+---
+
+## 1. Repository layout & ownership
+
+| Path | What | Owner |
+|---|---|---|
+| `crates/kr-proto` | Wire types (rendezvous + session), PeerId, postcard helpers | Lead (changes by request) |
+| `crates/kr-net` | Identity keys, rendezvous client, relay dialer, Noise E2E channel | Network engineer |
+| `crates/kr-server` | Rendezvous + relay server binary | Network engineer |
+| `crates/kr-media` | Display enumeration, capture, change detection, JPEG encode, OS permission checks | Media engineer |
+| `crates/kr-input` | Input injection (mouse/keyboard), clipboard sync | Media engineer |
+| `crates/kr-session` | Host & viewer session state machines on top of net/media/input | Integration engineer |
+| `crates/kr-cli` | Headless `host` / `view` commands for testing and servers | Integration engineer |
+| `apps/desktop/src-tauri` | Tauri commands/events, persistence, wiring kr-session | Integration engineer |
+| `apps/desktop/src` | React UI (HeroUI v3) + bridge (`src/lib/bridge`) | UI engineer |
+| `docs/` | This file, protocol notes, ADRs | Lead |
+
+Rules:
+- Only edit inside your own paths. Need something elsewhere? Write it down in your final report.
+- Add third-party deps to **your crate's** `Cargo.toml`, not to the root `[workspace.dependencies]` (the root table is lead-owned; shared deps already there: serde, serde_json, postcard, tokio, tokio-util, bytes, futures, anyhow, thiserror, tracing, tracing-subscriber).
+- Build with your own target dir to avoid lock contention between parallel engineers:
+  `CARGO_TARGET_DIR=target/<your-area> cargo test -p <crate>`. Always use `-p`, never `--workspace`, while others are mid-change.
+- No `unwrap()` on network input. Library crates use `thiserror`; binaries may use `anyhow`.
+- Logging via `tracing`. Never log passwords, keys, or clipboard contents.
+
+## 2. System overview
+
+```
+ Viewer app                     kr-server                        Host app
+ ───────────                    ─────────                        ────────
+ kr-net ──TCP:47800 Register──▶ rendezvous ◀──Register TCP:47800── kr-net
+        ──Connect(target)─────▶            ──Incoming(token)────▶
+        ◀─ConnectReady(token)──
+        ──TCP:47801 RelayHello▶ relay ◀────RelayHello TCP:47801── 
+        ◀════════ Noise XX (E2E, relay sees ciphertext only) ═══════▶
+        ◀═══════ Identity / Hello / Auth / VideoFrame / Input ══════▶
+```
+
+- Every device has a long-term **ed25519 identity** (stored in the app data dir).
+  `PeerId` = 9 digits derived from BLAKE3(public key) (`PeerId::from_key_digest`).
+- Rendezvous registration proves key ownership by signing the server challenge.
+- The relay pairs two sockets by a 16-byte random token, then copies bytes.
+  Direct LAN/P2P connections are a later optimisation (§8).
+- **E2E encryption**: `Noise_XX_25519_ChaChaPoly_BLAKE2s` (crate `snow`). After the
+  handshake both sides send `SessionMsg::Identity` = ed25519 signature over the
+  Noise handshake hash; each side verifies it against the public key the
+  rendezvous server reported. Mismatch ⇒ abort. (Server-substituted keys are
+  a known limitation until key pinning lands — see §8.)
+- Framing: u32 big-endian length prefix + payload (max 16 MiB, `kr_proto::MAX_FRAME_LEN`).
+  Noise transport messages max out at 65 535 bytes, so `kr-net` fragments a
+  postcard-encoded `SessionMsg` into chunks of 1 flag byte (bit0 = final) +
+  ≤ 65 518 data bytes and reassembles on receive (max reassembled message 64 MiB,
+  separate from the 16 MiB wire-frame cap). Callers only ever see whole `SessionMsg`s.
+- **Domain-separated signatures** (so a malicious server can't get a handshake
+  hash signed as a "challenge"):
+  - registration signs `"koompi-remote/v1/rendezvous-register\0" || challenge`
+  - channel binding signs `"koompi-remote/v1/channel-binding\0" || role ('I' viewer / 'R' host) || handshake_hash`
+  - Noise prologue = `"koompi-remote/v1/noise\0" || token`
+- The relay only accepts server-minted tokens, each role once per token. An empty
+  `RelayAddr.host` resolves to the rendezvous server's IP. A connection superseded
+  by the same key re-registering gets `Error{IdConflict}` and backs off to 30 s,
+  so two instances sharing one identity don't flap.
+
+## 3. Session lifecycle (inside the E2E channel)
+
+1. both → `Identity`
+2. viewer → `ViewerHello(PeerInfo)`
+3. host → `HostHello { info, auth: AuthMode }`
+4. viewer → `AuthRequest { password, requested }`
+5. host: if password set and correct (argon2 hash compare, max 3 attempts) and not
+   `alwaysAsk` ⇒ accept; else raise the Accept prompt in the UI (30 s timeout ⇒
+   `Rejected{Timeout}`). → `AuthResult`
+6. host → `DisplayList`, then `VideoFrame`s. Flow control: host keeps ≤ 2 frames
+   unacknowledged (`FrameAck`), so a slow link lowers fps instead of adding latency.
+7. viewer → `Input`, `Clipboard`, `Chat`, `SelectDisplay`, `SetQuality`, `RequestKeyframe`.
+8. Either side → `Close`. Ping/Pong every 5 s for latency stats; 20 s silence ⇒ dead.
+
+Input coordinates are normalised (0..1) to the active display; the host maps
+them to logical points. Keys are W3C `KeyboardEvent.code` strings.
+
+## 4. Crate public APIs (what kr-session will call)
+
+Shapes below are the contract; exact signatures may differ slightly but must
+offer equivalent functionality and be documented in each crate's `lib.rs`.
+
+### 4.1 kr-net
+```rust
+pub struct Identity;                       // ed25519 keypair
+impl Identity {
+    pub fn load_or_create(path: &Path) -> Result<Self, NetError>;
+    pub fn public_key(&self) -> [u8; 32];
+    pub fn peer_id(&self) -> PeerId;
+}
+
+pub enum NetStatus { Offline, Connecting, Online(PeerId) }
+pub struct IncomingOffer { pub from: PeerId, pub from_public_key: [u8;32], pub token: RelayToken, pub relay: RelayAddr }
+pub struct ConnectOffer  { pub target: PeerId, pub target_public_key: [u8;32], pub token: RelayToken, pub relay: RelayAddr }
+pub enum RendezvousEvent { Status(NetStatus), Incoming(IncomingOffer) }
+
+/// Persistent control connection; reconnects with exponential backoff (1s..30s).
+pub fn spawn_rendezvous(server: String, identity: Arc<Identity>)
+    -> (RendezvousHandle, tokio::sync::mpsc::Receiver<RendezvousEvent>);
+impl RendezvousHandle {                     // Clone
+    pub async fn connect(&self, target: PeerId) -> Result<ConnectOffer, NetError>;
+    pub fn set_server(&self, server: String);   // reconnect to a new server
+    pub fn status(&self) -> NetStatus;
+}
+
+/// Dial relay + Noise handshake + Identity binding. Returned channel is authenticated.
+pub async fn open_viewer_channel(offer: &ConnectOffer, identity: &Identity) -> Result<SecureChannel, NetError>;
+pub async fn open_host_channel(offer: &IncomingOffer, identity: &Identity) -> Result<SecureChannel, NetError>;
+
+impl SecureChannel {
+    pub fn split(self) -> (SessionSender, SessionReceiver);
+    pub fn peer_public_key(&self) -> [u8; 32];
+}
+impl SessionSender   { pub async fn send(&self, msg: &SessionMsg) -> Result<(), NetError>; } // Clone
+impl SessionReceiver { pub async fn recv(&mut self) -> Result<Option<SessionMsg>, NetError>; }
+```
+
+### 4.2 kr-server
+Binary `kr-server [--rendezvous 0.0.0.0:47800] [--relay 0.0.0.0:47801] [--public-relay-host HOST]`
+plus `--public-relay-port`, `--pairing-timeout-secs`, `--relay-idle-timeout-secs`,
+`--max-conns-per-ip`, `--conn-rate-*`, `--connect-rate-*`, `--log-format text|json`
+(all also settable as `KR_*` env vars). Docker: `docker build -f crates/kr-server/Dockerfile .`
+(distroless, non-root, ~10 MB).
+
+**Security hardening (after the 2026-12-10 review):**
+- **First-come ID binding**: the first key to register an ID owns it, persisted in
+  `<data_dir>/id-bindings.jsonl` (`--data-dir`/`KR_DATA_DIR`, Docker `/data` volume). Any
+  other key gets `IdConflict` — even while the owner is offline — until the owner is unseen
+  for `--binding-ttl-days` (180). Disk errors fail closed. `IdConflict` therefore means
+  either "same key online elsewhere" or "ID owned by another key" (the latter arrives
+  before the client ever got Online ⇒ the app should offer a new identity).
+- Pending-connect limits: ≤ 4 unpaired tokens per target, ≤ 2 per (requester, target)
+  ⇒ `ConnectFailed{RateLimited}`; tokens expire after ~40 s.
+- Global connection cap (`--max-connections` 10000); optional relay byte quota, rate and max
+  session duration (off by default); idle timer only refreshes after ≥ 512 bytes.
+- Client side: receive limit per channel (`ChannelOptions`, `set_max_message_len`; oversized
+  ⇒ channel closed), 64 KiB cap on the pre-identity message, relay host must be the
+  rendezvous host or in `RendezvousConfig::relay_allowlist` (else `RelayNotAllowed`).
+
+As built, kr-net also exposes `RendezvousConfig` + `spawn_rendezvous_with`,
+`RendezvousHandle::{status_watch, shutdown}`, `RendezvousEvent::ServerError`,
+`Identity::{generate, fingerprint}`, `SecureChannel::{send, recv, peer_id}` and the
+lower-level `dial_relay` / `establish_channel`. Notes for callers: `connect()` fails
+with `NotConnected` unless Online; the rendezvous event receiver **must be drained**;
+`SessionReceiver::recv` is cancel-safe and skips undecodable (newer) messages;
+`SessionSender::send` resolves once written (natural backpressure). Session-level
+Ping/Pong is kr-session's job.
+In-memory registry (PeerId → control connection), `IdConflict` if a different key
+already holds an ID online, per-IP connect rate limit, relay pairing timeout 30 s,
+idle relay timeout 5 min. Dockerfile included for deployment.
+
+### 4.3 kr-media
+```rust
+pub fn list_displays() -> Result<Vec<DisplayInfo>, MediaError>;     // kr_proto::session::DisplayInfo
+pub fn os_permissions() -> OsPermissions;                          // screen_recording, accessibility
+pub fn request_screen_recording();                                 // triggers the macOS prompt
+pub fn open_permission_settings(kind: PermissionKind);
+
+pub struct StreamConfig { pub display: u32, pub quality: Quality, pub max_fps: u32 }
+pub fn start_stream(cfg: StreamConfig) -> Result<VideoStream, MediaError>;
+impl VideoStream {
+    /// Pull model: waits until the next frame interval AND something changed,
+    /// then returns a VideoFrame whose rects cover everything that changed since
+    /// the *previously returned* frame (so backpressure never loses dirty regions).
+    pub async fn next_frame(&mut self) -> Result<VideoFrame, MediaError>;
+    pub fn request_keyframe(&self);
+    pub fn set_quality(&self, q: Quality);
+    pub fn select_display(&self, index: u32) -> Result<(), MediaError>;
+}
+```
+Quality presets: `Speed` ≤ 1280 px wide, JPEG q≈50, 30 fps · `Balanced` ≤ 1920 px,
+q≈70, 30 fps · `Best` native, q≈85, 20 fps. Change detection on 64×64 tiles,
+merged into rects. Pure-Rust encoders only (no cmake/nasm on build machines).
+
+### 4.4 kr-input
+```rust
+pub struct Injector;                         // owns a dedicated OS thread
+impl Injector {
+    pub fn spawn() -> Result<Self, InputError>;
+    /// display = index into kr_media::list_displays() ordering
+    pub fn inject(&self, display: u32, ev: InputEvent);
+    pub fn release_all(&self);
+}
+pub struct ClipboardSync;                    // polls local clipboard (500 ms), suppresses echo
+impl ClipboardSync {
+    pub fn spawn() -> (Self, tokio::sync::mpsc::Receiver<ClipboardData>);
+    pub fn set_remote(&self, data: ClipboardData);   // apply peer's clipboard locally
+}
+```
+
+### 4.3.1 kr-media / kr-input as built
+- Display order (shared by both crates): primary first, then x, y, id. `display_layout()`
+  gives logical bounds (points on macOS) + pixel size + scale; kr-input depends on kr-media.
+- `next_frame` errors are non-fatal (retry); only `StreamClosed` ends a stream.
+  `start_stream` fails fast on `PermissionDenied` / `InvalidDisplay`.
+- Keyframes: first frame, on request, after quality/display switch, or when ≥ 60 % of
+  tiles are dirty. Deltas merged to ≤ 16 rects. Cursor-only movement ⇒ a frame with
+  **zero rects**. Rect coords are in the downscaled surface. Best = 4:4:4 chroma.
+- `VideoFrame.cursor_in_frame` = cursor already drawn into the pixels (macOS
+  ScreenCaptureKit path); the viewer then hides its own remote-cursor marker.
+- Capture: macOS ScreenCaptureKit push (CGWindowList polling fallback), Linux X11 poll /
+  PipeWire push, Windows GDI poll. Injection: enigo on macOS/Linux, direct `SendInput` on
+  Windows. `Injector::spawn` succeeds without permission and retries every 2 s.
+- Keys map by physical position (`code`); `Text` drops control chars except `\n`/`\t`,
+  capped at 4096 chars. Clipboard: 4 MiB text / 8 MiB PNG, content present at start
+  is not sent, contents never logged. Accessibility prompt via `kr_media::request_accessibility()`.
+- Measured (M4 Pro, release): 1080p Balanced keyframe 1.6 ms, small change 0.26 ms;
+  Retina Balanced keyframe 2.7 ms. Real SCK capture ~24 fps before the push-wake fix.
+
+### 4.5 kr-session (lead-fixed public API — `crates/kr-session/src/lib.rs`)
+One `Service` per device: `Service::start(ServiceConfig, Backends) -> (Service, UnboundedReceiver<ServiceEvent>)`.
+It owns the rendezvous connection, runs viewer sessions (`connect`, `attach_video`,
+`send_input`, `submit_password`, `select_display`, `set_quality`, `send_chat`,
+`send_clipboard_text`, `set_clipboard_sync`, `disconnect`) and host sessions
+(`respond_incoming`, `update_permissions`), and reports everything as `ServiceEvent`s
+(`NetStatus, SessionUpdated, IncomingRequest, IncomingCancelled, Displays, Stats, Chat,
+Clipboard, ServerError`). `Backends` (screen / input / clipboard traits) are injectable;
+`Backends::system()` wraps kr-media + kr-input. Also: `hash_password` (argon2id),
+`default_data_dir(profile)` (shared by app + CLI: `<OS data dir>/org.koompi.remote[/profiles/<p>]`),
+`encode_video_packet` (§5.3). Behaviour rules: §3 + §5.2.1.
+
+As built: `FrameStream::next_frame` returns `Result<Option<VideoFrame>>` (`Ok(None)` = ended,
+`Err` = transient, session fails after 10 s of continuous errors). Additions: `Tuning` +
+`Service::start_with` (timeouts, `max_frames_in_flight`), `Service::local_id`,
+`verify_password`, `MAX_PASSWORD_ATTEMPTS = 3`, `SessionState::is_ended`, `Backends::none`,
+the `System*`/`Null*` backend structs, packet constants. Semantics worth knowing:
+- A host with a password (and not `always_ask`) advertises `PasswordOrInteractive`: a
+  viewer **without** a password gets the accept prompt (AnyDesk behaviour); only a wrong
+  password yields "Wrong password. N attempts left.". The viewer never sends its password
+  to an `Interactive` host.
+- `connect` fails fast with `Offline` when not registered. Request ids == host session ids.
+- Ended sessions stay in `sessions()` until `disconnect(id)` (max 16 kept).
+- A host prompt arrives as `SessionUpdated{Host, AwaitingAccept}` then `IncomingRequest`.
+- All `Service` methods are sync + non-blocking from any thread (`hash_password` is
+  CPU-heavy: call it off the UI thread). The video sink runs on the session task — keep it short.
+
+**Security semantics (after the 2026-12-10 review):**
+- **Key pinning**: `connect_with(target, ConnectOptions { password, expected_key, requested })`.
+  A mismatching `expected_key` fails with `identity_changed` *before* the relay is dialled.
+  `SessionSnapshot.peer_key` / `peer_fingerprint` are set once the channel is verified;
+  the app pins on the first connected viewer session (`known_keys.json`).
+- **Password throttle** (service-wide, per viewer key): 3 failures ⇒ lock 1 min → 5 → 15 →
+  1 h; > 10 failures / 10 min from any keys ⇒ password logins paused 5 min (accept prompt
+  still works). Locked ⇒ `TooManyAttempts` without running argon2 (≤ 2 concurrent checks).
+  Every failure emits `ServiceEvent::AuthFailed`. Known gap: the viewer's `attemptsLeft` is
+  per session, so a pre-locked key is refused on its first guess.
+- **Kill switch**: revoking control, ending a controlling session and `shutdown()` call
+  `Injector::cancel_pending()` (queued events discarded, keys released at once). Input
+  queue bounded (512 events / 256 KiB text); a flooding viewer ⇒ `protocol_error`.
+  The injector is device-wide, so cancel also drops another concurrent controller's queue.
+- **Slots**: ≤ 2 unauthenticated sessions per viewer key, ≤ 8 unauthenticated total,
+  ≤ 16 connected. Offers over a cap are dropped silently (viewer sees `handshake_timeout`).
+- **Sizes/strings**: 64 KiB message cap until `Accepted`; peer name/os/version stripped of
+  control + bidi chars and capped at 64 chars; ≤ 16 displays; chat ≤ 2000 chars (render as
+  plain text); outbox ≤ 256 messages; pings answered ≤ 4/s; display/quality/keyframe
+  requests rate-limited; `SelectDisplay` needs `view`.
+- **Frames**: the viewer validates every `VideoFrame` (≤ 16384², ≤ 256 rects inside the
+  frame, area ≤ 2× frame, JPEG only); bad ⇒ dropped + keyframe request; 10 in a row ⇒
+  `protocol_error`.
+- **Requested permissions**: viewers request `DEFAULT_REQUESTED` (all but file transfer);
+  grants are intersected with what was requested.
+- `RejectReason::AuthTimeout` ⇒ viewer `auth_timeout`; `CloseReason::CaptureFailed` ⇒
+  viewer `capture_failed`.
+
+### 4.7 Desktop app extras
+- `koompi-remote 123456789` connects to that device on launch (AnyDesk-style command-line
+  address); the UI focuses the new tab.
+- Verified live on macOS (2026-12-10): app as host → kr-cli viewer (password, view-only,
+  ~15 fps) and kr-cli host → app viewer (~22 fps, 2.3 Mbps, <1 ms local latency).
+- Security round verified live (2026-12-10): first connect pins the host key
+  (`known_keys.json`); a tampered pin ⇒ `identity_changed` before the relay is dialled and
+  the Khmer warning panel is shown (also for a command-line launch that fails before the
+  UI loads); 3 wrong passwords across 3 sessions lock the viewer key and the correct
+  password is then refused (`too_many_attempts`), with `auth-failed` per guess; stream
+  after the 64 KiB pre-auth cap is lifted ran at 30 fps.
+- Viewer sessions Rust still lists at boot (live or ended) get a tab; closing a tab
+  always calls `disconnect`, which dismisses an ended session in Rust.
+
+### 4.6 kr-cli
+`kr-cli id`, `kr-cli host [--password P] [--accept-all]`, `kr-cli view <ID> [--password P]
+[--frames N] [--save-dir DIR]`, all with `--server` and `--profile`. Uses kr-session.
+
+## 5. Frontend ⇄ Rust bridge (Tauri)
+
+**Source of truth: `apps/desktop/src/lib/bridge/contract.ts`.** It defines every
+command name, argument and result type, and every event payload. The Rust side
+uses `#[serde(rename_all = "camelCase")]` on structs and `"snake_case"` on unit
+enums to match it.
+
+### 5.1 Commands
+`get_local_info, get_settings, update_settings, set_unattended_password,
+get_os_permissions, open_os_permission_settings, connect, disconnect,
+list_sessions, submit_password, attach_video, send_input, select_display,
+set_session_quality, send_chat, send_clipboard_text, respond_incoming,
+update_session_permissions, list_recent, remove_recent, list_contacts,
+save_contact, delete_contact`
+
+Plus `set_clipboard_sync { sessionId, enabled }` (viewer toolbar toggle; default on
+when the host granted clipboard). `LocalInfo.fingerprint` = formatted BLAKE3 key
+fingerprint (`kr_net::Identity::fingerprint()`), shown in Settings › About.
+Wheel deltas are CSS pixels with WheelEvent sign (positive dy = scroll down); the
+UI converts line/page modes (1 line = 16 px) and coalesces per animation frame.
+
+### 5.2 Events
+`local-info, session-updated, session-displays, session-stats, session-chat,
+session-clipboard, incoming-request, incoming-cancelled`
+
+### 5.2.1 Behaviour the Rust side must honour (UI conventions)
+- **Reasons are codes, not text** (i18n): `SessionInfo.reasonCode` (`SessionReasonCode`,
+  = `kr_session::ReasonCode` in snake_case) + `attemptsLeft`. The UI translates codes;
+  `reason` stays as English diagnostic text for logs/tooltips only.
+- **Password prompt**: the UI opens the password dialog when `state == "authenticating"`
+  and `reasonCode` is `password_required` or `wrong_password` (with `attemptsLeft`).
+  `authenticating` with `reasonCode: null` = check in progress.
+- **Chat**: the UI does not echo its own messages — Rust emits `session-chat` with
+  `from: "me"` for every message sent, and `from: "peer"` for received ones.
+- **Clipboard**: Rust applies remote clipboard text to the OS clipboard itself;
+  `session-clipboard` is informational.
+- **Incoming requests**: the UI auto-answers `respond_incoming(false)` after 30 s;
+  Rust's own timeout must be ≥ 30 s. Emit `incoming-cancelled` if the viewer goes away.
+- **Video re-attach**: the UI re-calls `attach_video` (expects a keyframe) on decode
+  backlog > 6, corrupt packet, size change without keyframe, and tab becoming visible.
+- **One tab per peer**: connecting to a peer with a live session focuses that tab.
+- **Key pinning**: `SessionInfo.peerFingerprint` (verified key) is shown in the toolbar's
+  shield popover; on `identity_changed` the UI shows a danger panel and, after an
+  AlertDialog confirmation, calls `forget_peer_key` and retries.
+- **Accept prompt**: `IncomingRequest.expiresMs` drives the countdown; buttons are disabled
+  for 600 ms whenever a queued request replaces the shown one.
+- **`auth-failed`** (host): warning toast per wrong password, plus the lock time when set.
+- **Fullscreen**: needs `core:window:allow-set-fullscreen` in `src-tauri/capabilities/default.json`.
+
+### 5.3 Video packet format (`attach_video` channel, ArrayBuffer, little-endian)
+```
+offset size  field
+0      1     magic = 0x4B ('K')
+1      1     version = 1
+2      1     codec: 1 = JPEG rects, 2 = H.264 Annex-B (reserved)
+3      1     flags: bit0 = keyframe, bit1 = cursor drawn into the pixels (hide marker)
+4      4     seq (u32, low bits of VideoFrame.seq)
+8      4     width  (full frame surface)
+12     4     height
+16     4     display index
+20     2     rectCount
+22     2     reserved (0)
+24     4     cursorX (i32, -1 = unknown)
+28     4     cursorY (i32, -1 = unknown)
+32     8     capturedMs (f64, ms since UNIX epoch)
+40     ...   rectCount × { x u32, y u32, w u32, h u32, len u32, data[len] }
+```
+The viewer keeps a canvas of `width × height`, decodes each JPEG rect with
+`createImageBitmap(new Blob([bytes], {type: "image/jpeg"}))` and draws it at
+`(x, y)`. On `keyframe` or size change it resets the canvas. It must call no
+command per frame — acks are sent by Rust when the frame is handed to the channel.
+
+### 5.4 Running two instances on one machine
+`KR_PROFILE=<name>` selects a separate data dir (identity, settings, contacts),
+so two app instances get two different PeerIds against one local server.
+
+## 6. UI specification (apps/desktop/src)
+
+Stack: React 19, TypeScript, HeroUI v3 (`@heroui/react`, `@heroui/styles`),
+Tailwind v4. **Always use a HeroUI component first**; Tailwind utility classes
+only for layout/spacing or when no HeroUI component fits. Compound API
+(`Card.Header`, `Modal.Dialog`…), `onPress` not `onClick`, semantic variants.
+Theming via HeroUI CSS variables (oklch) in one theme file; light + dark.
+
+Brand: "KOOMPI Remote". Inspired by AnyDesk's *workflow*, not its look — no red
+AnyDesk palette, logo, or copied layouts.
+
+Screens (visual direction "Lacquer & Gold Leaf", re-coloured to the KOOMPI brand guidelines: flat
+Remote Navy under clear-coat glass, a single Saffron accent only on trust; design system in
+`DESIGN.md`, binding brief in
+`.impeccable/surfaces/apps-desktop-src.md`):
+1. **App frame** — glass title strip: the KOOMPI Remote full logo, REMOTE wordmark in KOOMPI
+   lettering after the plain star 30 px (dark, the default) or the app icon tile 32 px (light) (Settings › About shows KOOMPI logo | REMOTE), tabs (shown once a session exists: Home + one tab per viewer session,
+   closable), network status with the verified (saffron) shield, settings. Host-side banner (saffron rim,
+   top centre, never hidden or collapsed while anyone is connected): who, permission
+   switches, End.
+   Window chrome: macOS uses the overlay title bar (`titleBarStyle: "Overlay"`, hidden
+   title, native traffic lights inside the strip, `trafficLightPosition {x:18, y:26}` (measured on a
+   real build: the buttons' top lands at y − 8 px, so y 26 centres the 12 px buttons on the 48 px
+   strip; y 17 sat them 9.5 px high), strip is the drag region via
+   `core:window:allow-start-dragging`); Windows and Linux keep native decorations
+   (reliable resize/snap on every desktop environment) and the strip acts as the toolbar.
+2. **Home**
+   - One Connect surface, two equal columns. *Get help* (ទទួលជំនួយ): own ID large in Saffron (navy in light), grouped
+     (`123 456 789`), copy, unattended-access state with "Set password".
+     *Help someone* (ជួយអ្នកផ្សេង): address input (accepts spaces/dashes,
+     autocompletes from contacts/recent), Use password, Connect (primary, ivory pill).
+   - *Your devices*: Recent grid (thumbnail, name, ID, menu: connect / add to address
+     book / remove) and Address book tab (alias, tags, favourite, search). Online
+     tiles are solid with a saffron inlay and a text label, offline tiles translucent.
+     `RecentSession.online` is optional: absent/null = presence unknown, no label
+     (M1 Rust doesn't send it; additive, no Rust change needed until presence lands).
+   - Apple-informed rework (owner feedback on the real first run, 2026-12-10): one Connect surface
+     with two columns split by an inset hairline; before an ID exists, muted `••• ••• •••` with
+     "Your address appears when you're online" (offline) or "Getting your address…" (online), never an
+     endless spinner; disabled Connect is a muted pill in the field's tone, not a grey slab.
+   - Notices (at most two, offline first, compact inline): *Can't reach the KOOMPI server* (Settings,
+     Try again) and *Allow screen sharing on this Mac* naming only the missing permissions (Later, Open
+     System Settings). They replace the old first-run banner and the field-level offline hint.
+     "Try again" re-reads `get_local_info` only; Rust already retries the server on its own. An
+     immediate re-register would need a new Rust command (optional, not built).
+   - No Home dock: Settings is the title-strip gear, Add device is the "+" in the devices header. The
+     session dock stays. The tab list is hidden until a session tab exists.
+   - Empty device list: line icon, "No recent connections", one sentence, quiet Add device; no inner box.
+   - Light theme: Paper surfaces on Canvas with no border or shadow at rest.
+3. **Session view** — remote screen on a `<canvas>` over plain near-black (no lattice),
+   fit / 1:1. Floating glass dock, bottom centre: peer name + verified shield (fingerprint
+   popover) + stats, Screen & quality (display, quality, fit, fullscreen),
+   Keyboard & clipboard (special keys, clipboard sync), Chat (unread badge), then End
+   in red, set apart. The dock tucks to a 16px lip while working in the remote screen;
+   it reappears near the bottom edge, stays out while a popover is open, for the first
+   5 s and while keyboard focus is in it. Overlays for connecting / awaiting accept /
+   password prompt / identity changed / failed (with retry). Pointer + keyboard capture
+   with normalised coords; release all keys on blur. Keyboard exit (no trap): a tap of Esc goes
+   to the remote; **holding Esc for 1 s** releases all keys and moves focus to the dock's first
+   control (like the browser's own keyboard-lock exit); Ctrl/Shift+Esc pass through unchanged.
+   - Glass falls back to opaque KOOMPI Navy with no `backdrop-filter` on
+     `html[data-platform="linux"]` (WebKitGTK) and `prefers-reduced-transparency`.
+4. **Incoming request** dialog (host) — who, OS, requested permissions as
+   switches, Accept (primary) / Dismiss, 30 s countdown.
+5. **Settings** — General (name, theme, language-ready strings), Security
+   (unattended password, always ask, accept incoming, default permissions),
+   Network (server), Display (default quality), Permissions (OS status + open
+   settings buttons), About (version, ID, key fingerprint).
+
+### 6.1 Languages (i18n)
+- **Khmer (`km`) is the default**, English (`en`) selectable in Settings › General;
+  stored in `Settings.language` (Rust default `"km"`, also for settings files without it).
+  Switching applies instantly, no restart. `<html lang>` follows the language.
+- All UI strings live in `src/i18n/{km,en}.ts` with an identical typed shape (the TS
+  compiler enforces that every key exists in both). No hard-coded user-facing strings.
+- Typography (KOOMPI brand): bundled **Lexend** for Latin and **Kantumruy Pro** for Khmer (both OFL,
+  via `@fontsource`; work offline); Khmer needs taller line-height (≥ 1.8),
+  no letter-spacing/uppercase tricks, and must not be clipped by fixed-height controls.
+- Dates/times via `Intl` with `km-KH` / `en-US`. **Peer IDs, fps/kbps and other technical
+  numbers stay in Latin digits** in both languages (IDs are typed and read aloud).
+- Rust never sends user-facing prose: session reasons are codes (§5.2.1); command errors
+  are shown under a translated title with the English detail as secondary text.
+- Translations are machine-drafted — a native Khmer speaker must review `km.ts` before release
+  (uncertain terms are marked `// REVIEW:`).
+- Runtime: `useT()` / `getT()` in `src/i18n/index.ts`; `en.ts` defines the `Strings` shape,
+  `km.ts` must satisfy it. Chromium ships no Khmer `Intl` data, so relative times/dates fall
+  back to the catalog's own `time.*` strings.
+
+The bridge (`src/lib/bridge/`) exposes typed `invoke`/`listen` wrappers. When
+not running inside Tauri (`!("__TAURI_INTERNALS__" in window)`), a **mock
+backend** supplies fake data, simulated sessions, an incoming request trigger
+and a synthetic video stream, so the UI runs in a normal browser for design work.
+
+### 6.2 More from KOOMPI (software family strip)
+
+Owner decision 2026-12-10: Home shows a quiet "More from KOOMPI" strip promoting the other KOOMPI
+software (Lab, Cloud, OS), driven by JSON so the list can change without code.
+
+- **Data:** one file format for every KOOMPI app; schema `docs/koompi-apps.schema.json`. Built-in copy
+  `apps/desktop/src/data/koompi-apps.json` ships in the app. Each app hides its own entry by `id`
+  (Remote hides `remote`). Icons are not files: the app draws the official star in `star` on a tile in
+  `accent` (brand guide › Product family), so a new product needs no image.
+- **Online copy:** set `VITE_KOOMPI_APPS_URL` at build time to an https address on koompi.com or a
+  subdomain (CSP `connect-src` allows only those). Unset = no request, built-in list only. The server
+  must send `Access-Control-Allow-Origin: *` (or the Tauri origins) for that file. The app fetches at most
+  once per 24 h, plain GET with no identifiers, 5 s timeout, 64 KB cap; it validates every entry (schema
+  rules plus star-on-accent contrast ≥ 4.5:1 and https koompi.com links only), drops bad entries, keeps
+  the last good copy in localStorage, and falls back to the built-in list.
+- **App tolerance beyond the schema:** a tagline in one language is shown for both; taglines with control or bidi characters, duplicate ids and redirects are rejected. Author files to the schema (both languages).
+- **Hidden state** is a UI preference stored only on the device (localStorage `kr.koompiApps.hidden`), not a Rust setting; the cache is `kr.koompiApps.v1`.
+- **Links** open in the default browser through `tauri-plugin-opener`, whose capability allows only
+  `https://koompi.com` and `https://*.koompi.com`.
+- **Layout:** the section shows from the first launch, offline and during setup included (owner, 2026-12-10:
+  the built-in list needs no server); only its daily online refresh waits until Home is ready (online, ID shown,
+  no permission notice), so setup sends no request. It is a card carousel (HeroUI Card per product on a scroll-snap track; arrows and dots only when cards
+  overflow; no autoplay) and the lowest-priority thing on Home: it gives way (compact cards, then hidden) before
+  the first device row loses its names; the user can hide it, and Settings › General brings it back.
+- **To add a product:** add an entry (KOOMPI + one plain word, a reserved accent from the brand guide,
+  Khmer and English taglines ≤ 90 characters, a koompi.com link) to the online file; update the built-in
+  copy at the next release.
+
+## 7. Dev workflow
+
+```sh
+# server
+cargo run -p kr-server
+# app (two instances, two IDs)
+cd apps/desktop && pnpm tauri dev
+KR_PROFILE=b pnpm tauri dev      # second instance (use a different dev port via tauri.conf override if needed)
+# headless
+cargo run -p kr-cli -- host --server 127.0.0.1:47800
+cargo run -p kr-cli -- view 123456789 --password secret --save-frames /tmp/kr
+# UI only, in browser with mock backend
+cd apps/desktop && pnpm dev   # http://localhost:1420
+```
+macOS: the app (and the terminal running `kr-cli host`) needs Screen Recording
+and Accessibility permission.
+
+## 8. Roadmap
+
+- **M1 (now)**: relay-based sessions, JPEG tiles, mouse/keyboard, text clipboard,
+  chat, accept prompt + unattended password, address book, recent sessions.
+- **M2**: H.264 (openh264) + WebCodecs decode, adaptive bitrate; file transfer;
+  direct LAN connection (mDNS discovery) and UDP hole punching; fingerprint
+  verification UI in the address book; TLS on the rendezvous channel; **longer IDs**
+  (9-digit key-derived IDs are ~30 bits: grindable in minutes, and with first-come
+  binding a legitimate newcomer can be refused once ~30k devices exist — the app must
+  offer a fresh identity on a pre-Online `IdConflict`); **PAKE** (e.g. SPAKE2/OPAQUE)
+  bound to the Noise handshake hash so an impostor never learns the password; priority
+  lane so Input/Pong aren't queued behind large video frames; per-IP pre-auth limits.
+- **M3**: audio, multi-monitor grid view, session recording, Windows/Linux
+  installers & signing, self-hosted server docs for KOOMPI Cloud, native-speaker review of `km.ts`.

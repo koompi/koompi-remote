@@ -1,0 +1,817 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T12:29:40+00:00",
+  "title": "Design System: KOOMPI Remote",
+  "extensions": {
+    "colorMeta": {
+      "remote-navy": {
+        "role": "neutral",
+        "displayName": "Remote Navy",
+        "canonical": "oklch(0.248 0.076 261.7)",
+        "tonalRamp": [
+          "#040B1B",
+          "#19263E",
+          "#334566",
+          "#4F6690",
+          "#728AB3",
+          "#9AAFD3",
+          "#C1D2F0",
+          "#E1EFFF"
+        ],
+        "purpose": "Dark ground; primary and trust colour in light."
+      },
+      "koompi-navy": {
+        "role": "neutral",
+        "displayName": "KOOMPI Navy",
+        "canonical": "oklch(0.288 0.08 257.9)",
+        "tonalRamp": [
+          "#020B1B",
+          "#16273F",
+          "#2F4667",
+          "#4A6791",
+          "#6E8BB5",
+          "#97B0D4",
+          "#BED3F1",
+          "#DFF0FF"
+        ],
+        "purpose": "Raised surfaces, glass tint, dock fill, opaque glass fallback."
+      },
+      "night": {
+        "role": "neutral",
+        "displayName": "Night",
+        "canonical": "oklch(0.172 0.028 258)",
+        "tonalRamp": [
+          "#080B11",
+          "#21272F",
+          "#3E4651",
+          "#5D6776",
+          "#808A99",
+          "#A6AFBB",
+          "#CAD2DC",
+          "#E9EFF8"
+        ],
+        "purpose": "Session stage, dark plates, modal scrim."
+      },
+      "saffron": {
+        "role": "primary",
+        "displayName": "Saffron",
+        "canonical": "oklch(0.787 0.147 73)",
+        "tonalRamp": [
+          "#1C0300",
+          "#411B00",
+          "#693700",
+          "#955500",
+          "#B97A09",
+          "#D8A35B",
+          "#F5C88F",
+          "#FFE8B9"
+        ],
+        "purpose": "The single trust accent, on navy only."
+      },
+      "remote-ivory": {
+        "role": "primary",
+        "displayName": "Remote Ivory",
+        "canonical": "oklch(0.977 0.013 86.8)",
+        "tonalRamp": [
+          "#0C0B08",
+          "#282622",
+          "#47453F",
+          "#69665E",
+          "#8C8981",
+          "#B0AEA7",
+          "#D3D1CB",
+          "#F0EEEA"
+        ],
+        "purpose": "Primary pill in dark."
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "oklch(0.988 0.003 106.4)",
+        "tonalRamp": [
+          "#0B0B0A",
+          "#262625",
+          "#454544",
+          "#666664",
+          "#898987",
+          "#AEAEAC",
+          "#D1D1D0",
+          "#EEEEED"
+        ],
+        "purpose": "Text on navy; light surfaces."
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Canvas",
+        "canonical": "oklch(0.966 0.004 106.5)",
+        "tonalRamp": [
+          "#0B0B0A",
+          "#262625",
+          "#454543",
+          "#666664",
+          "#898987",
+          "#AEAEAC",
+          "#D1D1CF",
+          "#EEEEED"
+        ],
+        "purpose": "Light ground."
+      },
+      "stone": {
+        "role": "neutral",
+        "displayName": "Stone",
+        "canonical": "oklch(0.933 0.007 106.5)",
+        "tonalRamp": [
+          "#0B0B0A",
+          "#272724",
+          "#454542",
+          "#666662",
+          "#898985",
+          "#AEAEAA",
+          "#D1D1CE",
+          "#EFEFEC"
+        ],
+        "purpose": "Light plates and Kbach colour."
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(0.199 0.036 257.7)",
+        "tonalRamp": [
+          "#070B13",
+          "#1F2732",
+          "#3C4655",
+          "#5A677A",
+          "#7D8A9D",
+          "#A4AFBF",
+          "#C8D2E0",
+          "#E7EFFB"
+        ],
+        "purpose": "Light-theme text."
+      },
+      "slate": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "canonical": "oklch(0.432 0.03 257.7)",
+        "tonalRamp": [
+          "#070B11",
+          "#212730",
+          "#3D4652",
+          "#5C6777",
+          "#7F8A9A",
+          "#A5AFBC",
+          "#CAD2DD",
+          "#E8EFF9"
+        ],
+        "purpose": "Light-theme secondary text."
+      },
+      "mist": {
+        "role": "neutral",
+        "displayName": "Mist",
+        "canonical": "oklch(0.607 0.024 259.2)",
+        "tonalRamp": [
+          "#080B10",
+          "#22272E",
+          "#3F454F",
+          "#5E6773",
+          "#818A97",
+          "#A7AEBA",
+          "#CBD1DB",
+          "#EAEFF7"
+        ],
+        "purpose": "Decorative captions only."
+      },
+      "muted-on-navy": {
+        "role": "neutral",
+        "displayName": "Muted on Navy",
+        "canonical": "oklch(0.755 0.019 261.3)",
+        "tonalRamp": [
+          "#090B0F",
+          "#23272D",
+          "#40454D",
+          "#606671",
+          "#838994",
+          "#A9AEB7",
+          "#CDD1D9",
+          "#EBEFF5"
+        ],
+        "purpose": "Secondary text on navy."
+      },
+      "surface-secondary-dark": {
+        "role": "neutral",
+        "displayName": "Navy Raised 2",
+        "canonical": "oklch(0.32 0.078 258)",
+        "tonalRamp": [
+          "#030B1B",
+          "#16273F",
+          "#304666",
+          "#4B6790",
+          "#6F8BB4",
+          "#97B0D3",
+          "#BED3F1",
+          "#DFF0FF"
+        ],
+        "purpose": "Second surface step in dark."
+      },
+      "surface-tertiary-dark": {
+        "role": "neutral",
+        "displayName": "Navy Raised 3",
+        "canonical": "oklch(0.35 0.075 258)",
+        "tonalRamp": [
+          "#030B1A",
+          "#17273E",
+          "#314665",
+          "#4C678F",
+          "#708BB2",
+          "#98B0D2",
+          "#BFD3EF",
+          "#E0F0FF"
+        ],
+        "purpose": "Third surface step in dark."
+      },
+      "tile-live-dark": {
+        "role": "neutral",
+        "displayName": "Live Tile Navy",
+        "canonical": "oklch(0.322 0.074 257.9)",
+        "tonalRamp": [
+          "#030B1A",
+          "#17273D",
+          "#314664",
+          "#4D678E",
+          "#708BB2",
+          "#99B0D1",
+          "#BFD3EF",
+          "#E0F0FF"
+        ],
+        "purpose": "Solid online tile in dark."
+      },
+      "surface-secondary-light": {
+        "role": "neutral",
+        "displayName": "Paper Raised 2",
+        "canonical": "oklch(0.975 0.004 106.5)",
+        "tonalRamp": [
+          "#0B0B0A",
+          "#262625",
+          "#454543",
+          "#666664",
+          "#898987",
+          "#AEAEAC",
+          "#D1D1CF",
+          "#EEEEED"
+        ],
+        "purpose": "Second surface step in light."
+      },
+      "surface-tertiary-light": {
+        "role": "neutral",
+        "displayName": "Paper Raised 3",
+        "canonical": "oklch(0.955 0.006 106.5)",
+        "tonalRamp": [
+          "#0B0B0A",
+          "#272724",
+          "#454542",
+          "#666663",
+          "#898986",
+          "#AEAEAB",
+          "#D1D1CE",
+          "#EEEEEC"
+        ],
+        "purpose": "Third surface step in light."
+      },
+      "accent-hover-dark": {
+        "role": "primary",
+        "displayName": "Ivory Hover",
+        "canonical": "oklch(0.93 0.02 86.8)",
+        "tonalRamp": [
+          "#0D0B07",
+          "#29261F",
+          "#49453B",
+          "#6B665A",
+          "#8E897D",
+          "#B2ADA4",
+          "#D4D1C8",
+          "#F1EEE7"
+        ],
+        "purpose": "Primary pill hover in dark."
+      },
+      "accent-hover-light": {
+        "role": "primary",
+        "displayName": "Navy Hover",
+        "canonical": "oklch(0.32 0.08 260)",
+        "tonalRamp": [
+          "#030B1B",
+          "#17263F",
+          "#314567",
+          "#4C6792",
+          "#708AB5",
+          "#98AFD4",
+          "#BFD2F2",
+          "#DFF0FF"
+        ],
+        "purpose": "Primary pill hover in light."
+      },
+      "signal-cyan": {
+        "role": "secondary",
+        "displayName": "Signal Cyan",
+        "canonical": "oklch(0.68 0.108 221.8)",
+        "tonalRamp": [
+          "#000F1B",
+          "#002D3E",
+          "#004E66",
+          "#007290",
+          "#3796B3",
+          "#72BAD2",
+          "#A2DBF0",
+          "#C9F7FF"
+        ],
+        "purpose": "Focus ring on navy."
+      },
+      "signal-cyan-deep": {
+        "role": "secondary",
+        "displayName": "Signal Cyan Deep",
+        "canonical": "oklch(0.618 0.108 221.8)",
+        "tonalRamp": [
+          "#000F1B",
+          "#002D3E",
+          "#004E66",
+          "#007290",
+          "#3796B3",
+          "#72BAD2",
+          "#A2DBF0",
+          "#C9F7FF"
+        ],
+        "purpose": "Focus ring on light grounds."
+      },
+      "success": {
+        "role": "status",
+        "displayName": "Success Green",
+        "canonical": "oklch(0.533 0.108 164.3)",
+        "tonalRamp": [
+          "#001106",
+          "#00301D",
+          "#005339",
+          "#137856",
+          "#499C7A",
+          "#7CBEA1",
+          "#AADFC6",
+          "#CFFAE5"
+        ],
+        "purpose": "Online fills and dots on light."
+      },
+      "warning": {
+        "role": "status",
+        "displayName": "Warning Amber",
+        "canonical": "oklch(0.565 0.141 52.3)",
+        "tonalRamp": [
+          "#1F0000",
+          "#461400",
+          "#712E00",
+          "#9F4B00",
+          "#C47138",
+          "#E39B6E",
+          "#FFC29D",
+          "#FFE2C4"
+        ],
+        "purpose": "Warnings and invalid fields."
+      },
+      "danger": {
+        "role": "status",
+        "displayName": "Danger Red",
+        "canonical": "oklch(0.538 0.2 19.9)",
+        "tonalRamp": [
+          "#280000",
+          "#550008",
+          "#86001E",
+          "#BA1B35",
+          "#E1505A",
+          "#FE8486",
+          "#FFB0B0",
+          "#FFD5D3"
+        ],
+        "purpose": "End session and identity alarms only."
+      },
+      "danger-hover": {
+        "role": "status",
+        "displayName": "Danger Red Hover",
+        "canonical": "oklch(0.49 0.19 19.9)",
+        "tonalRamp": [
+          "#270000",
+          "#53000A",
+          "#830820",
+          "#B72438",
+          "#DD555D",
+          "#FB8688",
+          "#FFB2B2",
+          "#FFD6D5"
+        ],
+        "purpose": "Danger button hover."
+      },
+      "success-on-navy": {
+        "role": "status",
+        "displayName": "Success on Navy",
+        "canonical": "oklch(0.661 0.108 164.3)",
+        "tonalRamp": [
+          "#001106",
+          "#00301D",
+          "#005339",
+          "#137856",
+          "#499C7A",
+          "#7CBEA1",
+          "#AADFC6",
+          "#CFFAE5"
+        ],
+        "purpose": "Success text and dots on navy."
+      },
+      "warning-on-navy": {
+        "role": "status",
+        "displayName": "Warning on Navy",
+        "canonical": "oklch(0.685 0.141 52.3)",
+        "tonalRamp": [
+          "#1F0000",
+          "#461400",
+          "#712E00",
+          "#9F4B00",
+          "#C47138",
+          "#E39B6E",
+          "#FFC29D",
+          "#FFE2C4"
+        ],
+        "purpose": "Warning text on navy."
+      },
+      "danger-on-navy": {
+        "role": "status",
+        "displayName": "Danger on Navy",
+        "canonical": "oklch(0.696 0.194 19.9)",
+        "tonalRamp": [
+          "#270000",
+          "#540009",
+          "#84031F",
+          "#B82137",
+          "#DF535C",
+          "#FC8588",
+          "#FFB1B1",
+          "#FFD5D4"
+        ],
+        "purpose": "Danger text on navy."
+      },
+      "charcoal": {
+        "role": "neutral",
+        "displayName": "Charcoal",
+        "canonical": "oklch(0.325 0 89.9)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#AEAEAE",
+          "#D1D1D1",
+          "#EEEEEE"
+        ],
+        "purpose": "Official logo colour on light grounds."
+      },
+      "stage-foreground": {
+        "role": "neutral",
+        "displayName": "Stage Foreground",
+        "canonical": "oklch(0.93 0.005 106)",
+        "tonalRamp": [
+          "#0B0B0A",
+          "#272625",
+          "#454543",
+          "#666663",
+          "#898986",
+          "#AEAEAB",
+          "#D1D1CF",
+          "#EEEEED"
+        ],
+        "purpose": "Text on the Night stage and plates."
+      }
+    },
+    "typographyMeta": {
+      "display-id": {
+        "displayName": "Display ID",
+        "purpose": "This device's ID on Home, trust colour, 36 to 64px; 40px on a short Home."
+      },
+      "id-field": {
+        "displayName": "ID Field",
+        "purpose": "Remote ID input; 22px on a short Home."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Home section titles (Get help, Help someone, Your devices) at every size; tile names at 16px 500."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Window base size; Latin falls through to Kantumruy Pro for Khmer."
+      },
+      "body-km": {
+        "displayName": "Body (Khmer)",
+        "purpose": "Every size under lang=km runs at line-height 1.8, no tracking, no uppercase."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Tabs, dock buttons, tile meta (14px under lang=km)."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Counts, stats, popover field labels."
+      }
+    },
+    "shadows": [
+      {
+        "name": "surface-edge",
+        "value": "0 0 0 1px oklch(0.988 0.003 106.4 / 0.08)",
+        "purpose": "Cards and panels at rest (dark); Ink at 8% in light."
+      },
+      {
+        "name": "field-edge",
+        "value": "0 0 0 1px oklch(0.988 0.003 106.4 / 0.14)",
+        "purpose": "Fields (dark); Ink at 16% in light."
+      },
+      {
+        "name": "overlay-dark",
+        "value": "0 0 0 1px oklch(0.988 0.003 106.4 / 0.1), 0 24px 56px -24px oklch(0.172 0.028 258 / 0.85)",
+        "purpose": "Popovers and dialogs in dark."
+      },
+      {
+        "name": "overlay-light",
+        "value": "0 0 0 1px oklch(0.199 0.036 257.7 / 0.1), 0 20px 48px -20px oklch(0.199 0.036 257.7 / 0.3)",
+        "purpose": "Popovers and dialogs in light."
+      },
+      {
+        "name": "float-dark",
+        "value": "0 20px 48px -24px oklch(0.172 0.028 258 / 0.85)",
+        "purpose": "Docks and host banner in dark."
+      },
+      {
+        "name": "float-light",
+        "value": "0 16px 40px -20px oklch(0.199 0.036 257.7 / 0.35)",
+        "purpose": "Docks in light."
+      },
+      {
+        "name": "glass-filter",
+        "value": "blur(14px) saturate(1.2)",
+        "purpose": "backdrop-filter on small top-level glass only; none on Linux and under reduced transparency."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-lacquer",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "The one easing."
+      },
+      {
+        "name": "rise",
+        "value": "160ms, translateY 4px to 0 with fade",
+        "purpose": "The one entrance (kr-rise); off under reduced motion."
+      },
+      {
+        "name": "state",
+        "value": "160ms",
+        "purpose": "Tile background, plate opacity and filter, dock contents."
+      },
+      {
+        "name": "dock-slide",
+        "value": "220ms",
+        "purpose": "Dock tucking; off under reduced motion."
+      },
+      {
+        "name": "escape-hold",
+        "value": "1000ms",
+        "purpose": "Holding Escape releases the keyboard from the remote screen."
+      },
+      {
+        "name": "tooltip-delay",
+        "value": "600ms open / 150ms close",
+        "purpose": "Desktop-speed tooltips."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "grid-3",
+        "value": "860px (width)"
+      },
+      {
+        "name": "wide",
+        "value": "1100px (width)"
+      },
+      {
+        "name": "grid-4",
+        "value": "1140px (width)"
+      },
+      {
+        "name": "stats",
+        "value": "1180px (width, session stats in dock)"
+      },
+      {
+        "name": "page-wide",
+        "value": "1680px (width, page max 1520px)"
+      },
+      {
+        "name": "home-short",
+        "value": "Home container max-height 660px"
+      },
+      {
+        "name": "home-default",
+        "value": "Home container max-height 760px"
+      },
+      {
+        "name": "home-tall",
+        "value": "Home container min 1100x812"
+      },
+      {
+        "name": "home-very-tall",
+        "value": "Home container min 1100x960"
+      },
+      {
+        "name": "home-very-short",
+        "value": "Home container max-height 440px (900x600 under two notices)"
+      },
+      {
+        "name": "notices-tight",
+        "value": "808px (window height, notices row top 12px)"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Pill (Connect)",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one primary action: ivory pill on navy, 44px.",
+      "html": "<button class=\"ds-btn-primary\">Connect <svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 8h10M9 4l4 4-4 4\"/></svg></button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;min-width:240px;padding:0 24px;border:none;border-radius:9999px;background:#FBF7EE;color:#0B1F45;font:500 16px/1 'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif;cursor:pointer;transition:background-color 160ms cubic-bezier(0.22,1,0.36,1)}.ds-btn-primary:hover{background:#EEE7D9}.ds-btn-primary:focus-visible{outline:2px solid #38A7C8;outline-offset:2px}.ds-btn-primary:active{background:#EEE7D9}"
+    },
+    {
+      "name": "Connect, Disabled",
+      "kind": "button",
+      "refersTo": "button-primary-disabled",
+      "description": "Connect while offline: the pill in the address field's tone and edge, label and arrow muted, full opacity.",
+      "html": "<button class=\"ds-btn-disabled\" disabled>Connect <svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 8h10M9 4l4 4-4 4\"/></svg></button>",
+      "css": ".ds-btn-disabled{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;min-width:240px;padding:0 24px;border:none;border-radius:9999px;background:rgba(8,16,28,0.45);box-shadow:0 0 0 1px rgba(251,251,249,0.14);color:#A9B0BC;font:500 16px/1 'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif;cursor:default;opacity:1}"
+    },
+    {
+      "name": "Session Dock",
+      "kind": "nav",
+      "refersTo": "button-dock",
+      "description": "Floating bottom-centre dock: labelled ghost pills, End isolated by space and the only red.",
+      "html": "<div class=\"ds-dock\"><button class=\"ds-dock-btn\">Screen &amp; quality</button><button class=\"ds-dock-btn\">Keyboard &amp; clipboard</button><button class=\"ds-dock-btn\">Chat</button><span class=\"ds-dock-sep\"></span><button class=\"ds-dock-end\">End</button></div>",
+      "css": ".ds-dock{display:inline-flex;align-items:center;gap:4px;padding:8px;border-radius:9999px;background:rgba(14,42,82,0.88);border:1px solid rgba(251,251,249,0.1);box-shadow:0 20px 48px -24px rgba(8,16,28,0.85);backdrop-filter:blur(14px) saturate(1.2);font-family:'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif}.ds-dock-btn{height:40px;padding:0 16px 0 14px;border:none;border-radius:9999px;background:transparent;color:#FBFBF9;font:400 13px/1 'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif;cursor:pointer;transition:background-color 160ms}.ds-dock-btn:hover{background:rgba(251,251,249,0.08)}.ds-dock-btn:focus-visible,.ds-dock-end:focus-visible{outline:2px solid #38A7C8;outline-offset:2px}.ds-dock-sep{width:1px;height:24px;margin:0 12px 0 16px;background:rgba(251,251,249,0.09)}.ds-dock-end{height:40px;padding:0 20px 0 16px;border:none;border-radius:9999px;background:#C81E3A;color:#fff;font:500 13px/1 'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif;cursor:pointer}.ds-dock-end:hover{background:#B30F30}"
+    },
+    {
+      "name": "Device Tile (live and quiet)",
+      "kind": "card",
+      "refersTo": "tile-live",
+      "description": "Restyles in place: online is solid with a 2px saffron inlay; offline is clear with a dimmed plate.",
+      "html": "<div class=\"ds-tiles\"><article class=\"ds-tile ds-tile--live\"><div class=\"ds-plate\"></div><div class=\"ds-tile-body\"><span class=\"ds-tile-name\">Office iMac</span><span class=\"ds-state\"><i class=\"ds-dot\"></i>Online</span></div><span class=\"ds-tile-id\">482 113 907</span></article><article class=\"ds-tile\"><div class=\"ds-plate\"></div><div class=\"ds-tile-body\"><span class=\"ds-tile-name\">Lab PC 3</span><span class=\"ds-state\"><i class=\"ds-ring\"></i>Offline</span></div><span class=\"ds-tile-id\">205 667 341</span></article></div>",
+      "css": ".ds-tiles{display:grid;grid-template-columns:repeat(2,220px);gap:16px;padding:20px;background:#0B1F45;font-family:'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif}.ds-tile{position:relative;border-radius:16px;border:1px solid rgba(251,251,249,0.1);background:transparent;padding:12px 12px 12px;transition:background-color 160ms cubic-bezier(0.22,1,0.36,1)}.ds-tile--live{background:#1A3358}.ds-tile--live::before{content:'';position:absolute;top:0;left:16px;right:16px;height:2px;background:#F2A93B}.ds-plate{aspect-ratio:16/9;border-radius:8px;background:#08101C;box-shadow:inset 0 0 0 1px rgba(251,251,249,0.1)}.ds-tile:not(.ds-tile--live) .ds-plate{opacity:.55;filter:saturate(.45) brightness(.8)}.ds-tile:not(.ds-tile--live):hover .ds-plate{opacity:.85}.ds-tile-body{display:flex;align-items:center;gap:8px;padding:12px 0 2px 8px}.ds-tile-name{flex:1;font:500 16px/1.4 'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif;color:#FBFBF9}.ds-tile:not(.ds-tile--live) .ds-tile-name{color:#A9B0BC;font-weight:400}.ds-state{display:flex;align-items:center;gap:6px;font-size:13px;color:#FBFBF9}.ds-tile:not(.ds-tile--live) .ds-state{color:#A9B0BC}.ds-dot{width:8px;height:8px;border-radius:9999px;background:#47A781}.ds-ring{width:8px;height:8px;border-radius:9999px;box-shadow:inset 0 0 0 1.5px #A9B0BC}.ds-tile-id{display:block;padding-left:8px;font-size:13px;color:#A9B0BC;letter-spacing:.02em}"
+    },
+    {
+      "name": "Connect Surface",
+      "kind": "card",
+      "refersTo": "panel-glass",
+      "description": "One Home surface, two equal columns split by an inset hairline: Get help (ID in Saffron, unattended row) and Help someone. Glass in dark; plain Paper on Canvas in light.",
+      "html": "<section class=\"ds-connect\"><article class=\"ds-col\"><h2 class=\"ds-title\">Get help</h2><p class=\"ds-hint\">Read this ID to the person helping you.</p><span class=\"ds-id\">795 706 980</span><button class=\"ds-row\"><span>Unattended access</span><span class=\"ds-row-state\">Off</span><svg width=\"14\" height=\"14\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 3l5 5-5 5\"/></svg></button></article><article class=\"ds-col\"><h2 class=\"ds-title\">Help someone</h2><p class=\"ds-hint\">Enter the ID shown on the other computer.</p><span class=\"ds-id ds-id--placeholder\">••• ••• •••</span></article></section>",
+      "css": ".ds-connect{position:relative;display:grid;grid-template-columns:1fr 1fr;width:920px;border-radius:16px;background:rgba(14,42,82,0.7);border:1px solid rgba(251,251,249,0.1);backdrop-filter:blur(14px) saturate(1.2);color:#FBFBF9;font-family:'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif}.ds-connect::before{content:'';position:absolute;top:20px;bottom:20px;left:50%;width:1px;background:rgba(251,251,249,0.1)}.ds-col{display:flex;flex-direction:column;padding:20px}.ds-title{margin:0;font:500 18px/1.5 'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif}.ds-hint{margin:4px 0 8px;font-size:14px;color:#A9B0BC}.ds-id{display:block;font:500 56px/1 'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif;color:#F2A93B;white-space:nowrap;word-spacing:.04em}.ds-id--placeholder{color:#A9B0BC;opacity:.45;letter-spacing:.06em}.ds-row{display:flex;align-items:center;gap:10px;margin:16px -12px 0;padding:0 12px;height:44px;border:none;border-top:1px solid rgba(251,251,249,0.1);border-radius:0 0 12px 12px;background:transparent;color:#FBFBF9;font:400 14px/1 'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif;cursor:pointer}.ds-row:hover{background:rgba(251,251,249,0.08)}.ds-row:focus-visible{outline:2px solid #38A7C8;outline-offset:2px}.ds-row-state{margin-left:auto;color:#A9B0BC}.ds-row svg{color:#A9B0BC}"
+    },
+    {
+      "name": "Remote ID Field",
+      "kind": "input",
+      "refersTo": "input-id",
+      "description": "64px field, 16px radius, 28px Lexend 500; cyan focus, amber when invalid.",
+      "html": "<input class=\"ds-input-id\" placeholder=\"123 456 789\" aria-label=\"Remote ID\" />",
+      "css": ".ds-input-id{width:420px;height:64px;padding:0 16px 0 24px;border:none;border-radius:16px;background:rgba(8,16,28,0.45);box-shadow:0 0 0 1px rgba(251,251,249,0.14);color:#FBFBF9;font:500 28px/1 'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif;letter-spacing:.02em;caret-color:#FBF7EE;outline:none}.ds-input-id::placeholder{color:rgba(251,251,249,0.58)}.ds-input-id:focus-visible{box-shadow:0 0 0 2px #38A7C8}.ds-input-id[aria-invalid=true]{box-shadow:0 0 0 2px #B4590A}"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "nav",
+      "refersTo": "segment-selected",
+      "description": "Glass-tint pill track; the chosen segment wears ivory on navy.",
+      "html": "<div class=\"ds-seg\" role=\"tablist\"><button class=\"ds-seg-tab\" aria-selected=\"true\">Recent <b>4</b></button><button class=\"ds-seg-tab\" aria-selected=\"false\">Address book <b>5</b></button></div>",
+      "css": ".ds-seg{display:inline-flex;padding:3px;border-radius:9999px;background:rgba(14,42,82,0.7);box-shadow:inset 0 0 0 1px rgba(251,251,249,0.1);font-family:'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif}.ds-seg-tab{height:32px;padding:0 16px;border:none;border-radius:9999px;background:transparent;color:#FBFBF9;font:400 14px/1 'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif;cursor:pointer}.ds-seg-tab b{font-weight:400;font-size:12px;margin-left:6px}.ds-seg-tab[aria-selected=true]{background:#FBF7EE;color:#0B1F45}.ds-seg-tab:hover:not([aria-selected=true]){background:rgba(251,251,249,0.08)}.ds-seg-tab:focus-visible{outline:2px solid #38A7C8;outline-offset:2px}"
+    },
+    {
+      "name": "Title Strip Tab",
+      "kind": "nav",
+      "refersTo": "button-dock",
+      "description": "Shown only once a session exists. Trackless tabs; selected is a 10px glass-tint pill; live session dot in saffron.",
+      "html": "<nav class=\"ds-strip\"><button class=\"ds-ttab\" aria-selected=\"true\">Home</button><button class=\"ds-ttab\" aria-selected=\"false\"><i class=\"ds-tdot\"></i>Office iMac</button></nav>",
+      "css": ".ds-strip{display:flex;align-items:center;gap:4px;height:48px;padding:0 12px;background:rgba(14,42,82,0.7);box-shadow:inset 0 -1px 0 rgba(251,251,249,0.1);font-family:'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif}.ds-ttab{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 14px;border:none;border-radius:10px;background:transparent;color:#A9B0BC;font:400 13px/1 'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif;cursor:pointer}.ds-ttab[aria-selected=true]{background:rgba(251,251,249,0.1);box-shadow:0 0 0 1px rgba(251,251,249,0.1);color:#FBFBF9}.ds-ttab:hover{color:#FBFBF9}.ds-ttab:focus-visible{outline:2px solid #38A7C8;outline-offset:2px}.ds-tdot{width:6px;height:6px;border-radius:9999px;background:#F2A93B;box-shadow:0 0 0 1.5px #0B1F45}"
+    },
+    {
+      "name": "Host Session Banner",
+      "kind": "custom",
+      "refersTo": "panel-glass",
+      "description": "Floating navy island with a saffron rim whenever someone is on this computer.",
+      "html": "<div class=\"ds-banner\"><div class=\"ds-banner-text\"><strong>Dara is connected to this computer</strong><span>Can view and control</span></div><button class=\"ds-banner-end\">End</button></div>",
+      "css": ".ds-banner{display:flex;align-items:center;gap:20px;max-width:640px;padding:10px 10px 10px 16px;border-radius:16px;background:rgba(14,42,82,0.7);border:1px solid #F2A93B;box-shadow:0 20px 48px -24px rgba(8,16,28,0.85);backdrop-filter:blur(14px) saturate(1.2);color:#FBFBF9;font-family:'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif}.ds-banner-text{flex:1;display:flex;flex-direction:column}.ds-banner-text strong{font:500 14px/1.4 'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif}.ds-banner-text span{font-size:12px;color:#A9B0BC}.ds-banner-end{height:36px;padding:0 16px 0 14px;border:none;border-radius:9999px;background:#C81E3A;color:#fff;font:500 13px/1 'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif;cursor:pointer}.ds-banner-end:hover{background:#B30F30}.ds-banner-end:focus-visible{outline:2px solid #38A7C8;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Lacquer & Gold Leaf",
+    "overview": "KOOMPI Remote is Khmer lacquerware rendered in the KOOMPI brand's own colours. The window body is flat Remote Navy, laid with a faint tone-on-tone Kbach lattice, and the working surfaces sit on it as clear-coat glass: a tone shift under a blur, never a sheen. One accent, Saffron, is spent only on trust: this device's ID, live connections, verified keys, the host-session banner rim. Everywhere else the palette is navy, Paper and status colour used in software only. Colour proper lives inside plates (device thumbnails and the remote screen), which sit on Night so the remote desktop's own colours read true.\n\nThe system is code-led and built for Operate mode on a desktop window from 900×600 to full HD and up. Home is bilaterally symmetric and holds as few surfaces as it needs: compact notices when something needs attention, one connect surface with two equal columns (\"Get help\" with the saffron ID, \"Help someone\" with the ID field and the Connect pill) split by an inset hairline, the devices panel below, and a \"More from KOOMPI\" section when there is room. Home has no dock: Settings is the title strip's gear and Add device is the \"+\" in the devices header. A session is a remote screen on Night with one floating glass dock: Screen & quality, Keyboard & clipboard, Chat, then End, isolated by space and the only red. Density follows the room Home actually has (container queries on window height), and the thumbnail plates are fitted so the first row of tiles stays whole wherever the layout allows.\n\nProvenance: the direction was rolled with `impeccable concept-seed --scope direction --mode operate` (DIRECTION CONCEPT SEED key 6b874ae3f8f60f97f8fc90372f725173, SEED REFERENCE seed:e6d1028774540420, ASSIGNED INDEX 5, Khmer lacquerware and gold leaf; `--check-seed` reports SEED KNOWN); the owner picked the assigned card. The owner then made the KOOMPI brand guidelines 1.0 binding, which re-coloured the world: gold leaf became Saffron, the ground became flat Remote Navy, gradients went away. Interaction patterns were informed by Apple references found through Mobbin research (Apple Home tiles that restyle in place, call-app floating bottom bars with End set apart, macOS overlay title bars, Settings sidebars).",
+    "keyCharacteristics": [
+      "Flat Remote Navy ground, KOOMPI Navy surfaces, Night behind the remote screen; no gradients anywhere.",
+      "One accent, Saffron, on trust only, on navy only, at most about 5% of a layout.",
+      "Clear-coat glass on small top-level surfaces, opaque on Linux and when transparency is reduced.",
+      "Kbach lattice behind the window, tone on tone, static, visible only in gutters.",
+      "Lexend for Latin, Kantumruy Pro for Khmer at line-height 1.8; one typeface per script.",
+      "Pills for buttons, 16px panels and tiles, 6px tags; shadows only on things that float.",
+      "State restyles an element in place (a tile turns solid when its device is online).",
+      "In light, Home surfaces are Paper on Canvas, told apart by tone and spacing, with no border, shadow or blur at rest."
+    ],
+    "rules": [
+      {
+        "name": "The Single Inlay Rule",
+        "body": "Saffron marks trust and liveness and nothing else. If an element is not an ID, a verified key, a live connection or a host-session warning, it is not saffron.",
+        "section": "colors"
+      },
+      {
+        "name": "The Navy Only Rule",
+        "body": "Saffron never meets Canvas or Paper. In the light theme trust slots are Remote Navy, and any saffron glyph rides inside a navy chip or a navy island (the host banner forces `data-theme=\"dark\"`).",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Means Stop Rule",
+        "body": "Danger red is for hanging up and identity problems only. A mistyped field is a nudge and shows amber; the invalid ring is remapped from danger to warning.",
+        "section": "colors"
+      },
+      {
+        "name": "The Colour In Plates Rule",
+        "body": "Chroma lives inside plates (thumbnails, the remote screen, and the product tiles in \"More from KOOMPI\", which are plates of another product's colour). The chrome around them stays navy, Paper and status.",
+        "section": "colors"
+      },
+      {
+        "name": "The Khmer Line Rule",
+        "body": "Under `lang=\"km\"` every size runs at line-height 1.8, including HeroUI parts with fixed line boxes (chips, toast and alert titles, card titles). Fixed-height controls still fit: 14px at 1.8 is 25.2px inside a 32px control.",
+        "section": "typography"
+      },
+      {
+        "name": "The No Tracking On Khmer Rule",
+        "body": "Khmer never gets letter-spacing or uppercase; both break the script. The rule is unlayered so it beats utility classes. Latin uses neither as a labelling device either.",
+        "section": "typography"
+      },
+      {
+        "name": "The Khmer Floor Rule",
+        "body": "Khmer body text never drops below 14px: tile meta, 13px in English, runs at 14px under `lang=\"km\"`.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Face Per Script Rule",
+        "body": "Numerals are Lexend too. Lexend has no tabular figures, so IDs read by their three-digit groups rather than by column alignment; the `tabular` utility marks numeric runs and only takes effect in a fallback face.",
+        "section": "typography"
+      },
+      {
+        "name": "The Mirrored Halves Rule",
+        "body": "Getting help and giving help are equal: two columns of equal width and weight in one surface, never a primary/secondary pair.",
+        "section": "layout"
+      },
+      {
+        "name": "The First Row Wins Rule",
+        "body": "Spare room goes to the devices panel's first row before anything optional: plates shrink to keep names, status and addresses whole, and \"More from KOOMPI\" gives way before the tiles lose room.",
+        "section": "layout"
+      },
+      {
+        "name": "The Reserved Band Rule",
+        "body": "The session dock floats over the remote screen in a band of its own, and toasts stack 92px up while it shows so they never cover it. Home has no dock.",
+        "section": "layout"
+      },
+      {
+        "name": "The Floating Things Rule",
+        "body": "A shadow means the element floats above the page. Nothing that sits in the flow casts one.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Paper At Rest Rule",
+        "body": "In the light theme a Home surface (notices, the connect surface, the devices panel) is plain Paper on Canvas: no border, shadow or blur at rest. Tone and spacing separate it; lines inside it are 6% Ink.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Small Glass Rule",
+        "body": "Only small top-level surfaces blur (the title strip, the Home surfaces in dark, the session dock, the host banner). Parts that sit on glass use the glass tint without their own blur, so blur never stacks, and blur is never animated. On Linux (`html[data-platform=\"linux\"]`, WebKitGTK) and under `prefers-reduced-transparency`, every glass surface becomes opaque KOOMPI Navy (Paper in light).",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do spend Saffron (#F2A93B) only on ID numerals, the verified shield, the live inlay, the host-banner rim and the live tab dot, and only on navy.",
+      "Do make every primary action an ivory pill on navy (navy pill on light), 44px tall.",
+      "Do set Khmer at line-height 1.8 at every size, with no letter-spacing or uppercase.",
+      "Do keep all text on surfaces; the Kbach lattice shows only in gutters.",
+      "Do keep light-theme Home surfaces plain Paper on Canvas at rest, with 6% Ink lines inside them.",
+      "Do let optional content (\"More from KOOMPI\") give way before the first row of device tiles loses its names.",
+      "Do restyle a tile in place for state, and always pair a status dot or ring with the state in words.",
+      "Do isolate End by space and a rule, and keep it the only red in a dock.",
+      "Do give every glass surface its opaque fallback (KOOMPI Navy, Paper in light) for Linux and reduced transparency.",
+      "Do keep the logo as the official file in one flat colour (white on navy, Charcoal on light), 24px minimum, and the app icon at 32px minimum."
+    ],
+    "donts": [
+      "Don't use gradients, sheens or glows anywhere.",
+      "Don't put Saffron on Canvas or Paper.",
+      "Don't use red for validation; mistyped input is amber.",
+      "Don't cast shadows on anything that does not float.",
+      "Don't blur large areas, the whole window, stacked glass, or animate a blur.",
+      "Don't retype the KOOMPI wordmark, redraw the star, or recolour the logo.",
+      "Don't animate the Kbach lattice, put a second colour in it, or let it sit behind text on an opaque surface.",
+      "Don't add a second typeface per script for numbers.",
+      "Don't put a dock on Home or wash out the primary pill to disable it; disabled Connect wears the field's tone."
+    ]
+  }
+}

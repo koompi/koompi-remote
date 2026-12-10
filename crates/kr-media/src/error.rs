@@ -1,0 +1,32 @@
+/// Errors returned by kr-media.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum MediaError {
+    /// The display index does not exist (any more).
+    #[error("no display with index {0}")]
+    InvalidDisplay(u32),
+    /// macOS Screen Recording permission is not granted to this process.
+    #[error("screen recording permission not granted")]
+    PermissionDenied,
+    /// The OS capture API failed.
+    #[error("screen capture failed: {0}")]
+    Capture(String),
+    /// A frame handed to the encoder was malformed (size/length mismatch).
+    #[error("invalid frame: {0}")]
+    InvalidFrame(String),
+    /// Resizing failed.
+    #[error("resize failed: {0}")]
+    Resize(String),
+    /// JPEG encoding failed.
+    #[error("jpeg encoding failed: {0}")]
+    Encode(String),
+    /// The capture thread has stopped; the stream must be recreated.
+    #[error("video stream closed")]
+    StreamClosed,
+    /// Not supported on this platform.
+    #[error("not supported on this platform: {0}")]
+    Unsupported(&'static str),
+    /// Spawning a helper process or thread failed.
+    #[error("io error: {0}")]
+    Io(#[from] std::io::Error),
+}

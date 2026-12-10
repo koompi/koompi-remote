@@ -1,0 +1,322 @@
+/*
+ * KOOMPI Remote — brand theme.
+ *
+ * The ONE place to rebrand the app. Every colour the UI uses comes from the
+ * variables declared here, for light and dark: the KOOMPI brand palette, then
+ * HeroUI's semantic variables built from it, plus a few app tokens (glass,
+ * trust, plates). Components never hard-code colours; they use HeroUI
+ * variants, Tailwind tokens generated from these variables (bg-surface,
+ * text-muted, text-trust, …) or the classes in lacquer.css.
+ *
+ * Declared in `@layer base` so it overrides HeroUI's default theme (which lives
+ * in the lower-priority `theme` layer) without beating Tailwind utilities.
+ *
+ * Flat colour only: no gradients, no sheen. Dark (the default) is Remote Navy
+ * with Paper text; saffron marks trust and nothing else, and only ever on
+ * navy. Light is Canvas and Paper with Ink text; there trust marks are navy.
+ */
+
+@layer base {
+  /* ---- KOOMPI brand palette (both themes) ----------------------------- */
+  :root {
+    --remote-navy: oklch(0.248 0.076 261.7); /* #0B1F45 */
+    --koompi-navy: oklch(0.288 0.08 257.9); /* #0E2A52 */
+    --night: oklch(0.172 0.028 258); /* #08101C */
+    --paper: oklch(0.988 0.003 106.4); /* #FBFBF9 */
+    --remote-ivory: oklch(0.977 0.013 86.8); /* #FBF7EE */
+    --saffron: oklch(0.787 0.147 73); /* #F2A93B */
+    --canvas: oklch(0.966 0.004 106.5); /* #F4F4F1 */
+    --stone: oklch(0.933 0.007 106.5); /* #E9E9E4 */
+    --ink: oklch(0.199 0.036 257.7); /* #0B1626 */
+    --slate: oklch(0.432 0.03 257.7); /* #465161 */
+    --mist: oklch(0.607 0.024 259.2); /* #7A8391: decorative captions only */
+    --brand-success: oklch(0.533 0.108 164.3); /* #12805C */
+    --brand-warning: oklch(0.565 0.141 52.3); /* #B4590A */
+    --brand-danger: oklch(0.538 0.2 19.9); /* #C81E3A */
+    --charcoal: oklch(0.325 0 89.9); /* #343434: the logo on light grounds */
+  }
+
+  :root,
+  .light,
+  [data-theme="light"] {
+    color-scheme: light;
+
+    /* ---- Primary ---------------------------------------------------- */
+    /* Remote Navy pills with ivory text (15:1). */
+    --accent: var(--remote-navy);
+    --accent-foreground: var(--remote-ivory);
+    --accent-hover: oklch(0.32 0.08 260);
+
+    /* ---- Shape ------------------------------------------------------ */
+    /* Buttons (radius × 3) are pills; cards, panels and popovers are 16px
+       and tags 6px (lacquer.css). */
+    --radius: 0.5rem;
+    --field-radius: 0.75rem;
+
+    /* ---- Canvas, Paper and Ink -------------------------------------- */
+    --background: var(--canvas);
+    --foreground: var(--ink);
+
+    --surface: var(--paper);
+    --surface-foreground: var(--foreground);
+    --surface-secondary: oklch(0.975 0.004 106.5);
+    --surface-secondary-foreground: var(--foreground);
+    --surface-tertiary: oklch(0.955 0.006 106.5);
+    --surface-tertiary-foreground: var(--foreground);
+
+    --overlay: var(--paper);
+    --overlay-foreground: var(--foreground);
+
+    /* Body text in Slate: 7.8:1 on Paper. */
+    --muted: var(--slate);
+
+    --default: oklch(0.199 0.036 257.7 / 0.06);
+    --default-foreground: var(--foreground);
+
+    --field-background: var(--paper);
+    --field-foreground: var(--foreground);
+    --field-placeholder: var(--slate);
+
+    /* Selection (segmented control, chosen options) wears the primary tone. */
+    --segment: var(--accent);
+    --segment-foreground: var(--accent-foreground);
+
+    --border: oklch(0.199 0.036 257.7 / 0.12);
+    --separator: oklch(0.199 0.036 257.7 / 0.09);
+    /* Signal Cyan deepened in its own hue to hold 3:1 on Canvas. */
+    --focus: oklch(0.618 0.108 221.8);
+    --link: var(--foreground);
+
+    /* Nothing casts a shadow at rest: surfaces and fields get a 1px edge.
+       Only floating things (popovers, dialogs, toasts, docks, the host
+       banner) get a drop shadow. */
+    --surface-shadow: 0 0 0 1px oklch(0.199 0.036 257.7 / 0.08);
+    --overlay-shadow: 0 0 0 1px oklch(0.199 0.036 257.7 / 0.1), 0 20px 48px -20px oklch(0.199 0.036 257.7 / 0.3);
+    --field-shadow: 0 0 0 1px oklch(0.199 0.036 257.7 / 0.16);
+    --float-shadow: 0 16px 40px -20px oklch(0.199 0.036 257.7 / 0.35);
+    --backdrop: oklch(0.199 0.036 257.7 / 0.32);
+
+    /* ---- Status ----------------------------------------------------- */
+    /* Dots, icons and fills. Text beside them stays Ink or Slate. */
+    --success: var(--brand-success);
+    --success-foreground: oklch(1 0 0);
+    --warning: var(--brand-warning);
+    --warning-foreground: oklch(1 0 0);
+    /* Hanging up and identity problems only. White text 5.7:1. */
+    --danger: var(--brand-danger);
+    --danger-hover: oklch(0.49 0.19 19.9);
+    --danger-foreground: oklch(1 0 0);
+    --success-soft-foreground: var(--success);
+    --warning-soft-foreground: var(--warning);
+    --danger-soft-foreground: var(--danger);
+
+    /* ---- Trust ------------------------------------------------------ */
+    /* ID numerals, live inlay, centre hairline, live tab dot. Saffron
+       never sits on a light ground, so on Canvas and Paper these are navy;
+       the verified shield keeps its saffron inside a small navy chip. */
+    --trust: var(--remote-navy);
+    --trust-chip: var(--remote-navy);
+
+    /* ---- Glass ------------------------------------------------------ */
+    /* Paper at 70 % under the blur; opaque Paper when transparency is off. */
+    --glass-fill: oklch(0.988 0.003 106.4 / 0.7);
+    --glass-fill-strong: oklch(0.988 0.003 106.4 / 0.95);
+    --glass-solid: var(--paper);
+    --glass-border: oklch(0.199 0.036 257.7 / 0.1);
+    --glass-blur: 14px;
+    /* Recessed wells (the address field, the unattended row). */
+    --well: oklch(0.199 0.036 257.7 / 0.04);
+    /* Device tiles are plates inside the devices panel: live is solid
+       Paper, quiet a translucent Stone tone (no blur of their own). */
+    --tile-live: var(--paper);
+    --tile-quiet: oklch(0.933 0.007 106.5 / 0.5);
+
+    /* Product lockup: "Remote" and the divider beside the Charcoal logo. */
+    --brand-ink: var(--charcoal);
+    --brand-divider: oklch(0.199 0.036 257.7 / 0.1);
+
+    /* Thumbnail plates on device tiles. */
+    --plate: var(--stone);
+    --plate-foreground: var(--slate);
+
+    /* Behind the remote screen: Night in both themes, so the remote
+       desktop's own colours read correctly. */
+    --kr-stage: var(--night);
+    --kr-stage-foreground: oklch(0.93 0.005 106);
+
+    /* Kbach lattice: Stone on Canvas, tone on tone, so it reads as paper
+       texture. --kbach-opacity is the one knob (the solid flowers' alpha);
+       outline flowers get --kbach-outline-weight × that. */
+    --kbach-opacity: 0.35;
+    --kbach-outline-weight: 1;
+    --kbach-line: var(--stone);
+
+    /* Tooltips: desktop apps show them quicker than HeroUI's web default. */
+    --tooltip-delay: 600ms;
+    --tooltip-close-delay: 150ms;
+  }
+
+  .dark,
+  [data-theme="dark"] {
+    color-scheme: dark;
+
+    /* Remote ivory pills with Remote Navy text (15:1). */
+    --accent: var(--remote-ivory);
+    --accent-foreground: var(--remote-navy);
+    --accent-hover: oklch(0.93 0.02 86.8);
+
+    /* Flat Remote Navy behind everything. */
+    --background: var(--remote-navy);
+    --foreground: var(--paper);
+
+    /* KOOMPI Navy for raised, opaque surfaces: cards, menus, dialogs. */
+    --surface: var(--koompi-navy);
+    --surface-foreground: var(--foreground);
+    --surface-secondary: oklch(0.32 0.078 258);
+    --surface-secondary-foreground: var(--foreground);
+    --surface-tertiary: oklch(0.35 0.075 258);
+    --surface-tertiary-foreground: var(--foreground);
+
+    --overlay: var(--koompi-navy);
+    --overlay-foreground: var(--foreground);
+
+    /* Paper at 66 % on Remote Navy (#A9B0BC): 7.4:1, 6.5:1 on KOOMPI Navy. */
+    --muted: oklch(0.755 0.019 261.3);
+
+    --default: oklch(0.988 0.003 106.4 / 0.08);
+    --default-foreground: var(--foreground);
+
+    --field-background: oklch(0.172 0.028 258 / 0.45);
+    --field-foreground: var(--foreground);
+    --field-placeholder: oklch(0.988 0.003 106.4 / 0.58);
+
+    --segment: var(--accent);
+    --segment-foreground: var(--accent-foreground);
+
+    --border: oklch(0.988 0.003 106.4 / 0.12);
+    --separator: oklch(0.988 0.003 106.4 / 0.09);
+    /* Signal Cyan #38A7C8: 5.8:1 on Remote Navy. */
+    --focus: oklch(0.68 0.108 221.8);
+    --link: var(--foreground);
+
+    --surface-shadow: 0 0 0 1px oklch(0.988 0.003 106.4 / 0.08);
+    --overlay-shadow: 0 0 0 1px oklch(0.988 0.003 106.4 / 0.1), 0 24px 56px -24px oklch(0.172 0.028 258 / 0.85);
+    --field-shadow: 0 0 0 1px oklch(0.988 0.003 106.4 / 0.14);
+    --float-shadow: 0 20px 48px -24px oklch(0.172 0.028 258 / 0.85);
+    /* Modal scrim: Night rather than neutral black. */
+    --backdrop: oklch(0.172 0.028 258 / 0.62);
+
+    --success: var(--brand-success);
+    --success-foreground: oklch(1 0 0);
+    --warning: var(--brand-warning);
+    --warning-foreground: oklch(1 0 0);
+    --danger: var(--brand-danger);
+    --danger-hover: oklch(0.49 0.19 19.9);
+    --danger-foreground: oklch(1 0 0);
+    /* Dark-mode extensions: the status hues lifted (same oklch hue) to read
+       as text on navy, ≥ 4.8:1 on Remote Navy and KOOMPI Navy. Text and the
+       small status glyphs beside it only; fills keep the brand values. */
+    --success-soft-foreground: oklch(0.661 0.108 164.3); /* #47A781 */
+    --warning-soft-foreground: oklch(0.685 0.141 52.3); /* #DC7E3D */
+    --danger-soft-foreground: oklch(0.696 0.194 19.9); /* #FF5F69 */
+
+    /* Saffron, flat: 8.1:1 on Remote Navy, 7.1:1 on KOOMPI Navy. */
+    --trust: var(--saffron);
+    --trust-chip: transparent;
+
+    /* Glass is a tone shift over the ground: KOOMPI Navy under the blur.
+       --glass-solid replaces it where transparency is off. */
+    --glass-fill: oklch(0.288 0.08 257.9 / 0.7);
+    --glass-fill-strong: oklch(0.988 0.003 106.4 / 0.1);
+    --glass-solid: var(--koompi-navy);
+    --glass-border: oklch(0.988 0.003 106.4 / 0.1);
+    --glass-blur: 14px;
+    --well: oklch(0.172 0.028 258 / 0.4);
+    /* Live: a solid plate a tone lighter than the panel; quiet: a faint
+       translucent Paper tone. */
+    --tile-live: oklch(0.322 0.074 257.9);
+    --tile-quiet: transparent;
+
+    --brand-ink: var(--paper);
+    --brand-divider: oklch(0.988 0.003 106.4 / 0.2);
+
+    --plate: var(--night);
+    --plate-foreground: oklch(0.93 0.005 106);
+
+    --kr-stage: var(--night);
+    --kr-stage-foreground: oklch(0.93 0.005 106);
+
+    /* Paper lattice on Remote Navy: solid flowers at 0.04, outlines at
+       0.04 × 0.6 ≈ 0.024 (owner asked for more transparency, 2026-12-10). */
+    --kbach-opacity: 0.04;
+    --kbach-outline-weight: 0.6;
+    --kbach-line: var(--paper);
+  }
+}
+
+/*
+ * Typography. Lexend for Latin, Kantumruy Pro for Khmer, both bundled
+ * (@fontsource, OFL) so they work offline under `font-src 'self'`. Lexend
+ * carries no Khmer, so Khmer text falls through to Kantumruy Pro; system
+ * Khmer fonts are the fallback while it loads or if it can't.
+ * Weights: 400 text, 500 headings and labels, 600 small emphasis.
+ * One typeface, two scripts: numerals are Lexend too. Its digits are
+ * proportional (no `tnum`), the brand's accepted trade-off; addresses read
+ * by their three-digit groups rather than by column alignment.
+ */
+@theme {
+  --font-sans: "Lexend Variable", "Lexend", "Kantumruy Pro Variable", "Kantumruy Pro", "Noto Sans Khmer",
+    "Khmer OS System", "Khmer Sangam MN", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  --color-stage: var(--kr-stage);
+  --color-stage-foreground: var(--kr-stage-foreground);
+  --color-plate: var(--plate);
+  --color-plate-foreground: var(--plate-foreground);
+  --color-trust: var(--trust);
+  --color-caption: var(--mist);
+}
+
+/*
+ * Khmer needs taller lines than Latin: stacked consonants (coeng) hang below
+ * the baseline and vowel signs sit above the cap height. Tailwind's text-*
+ * utilities, and HeroUI components built on them, read these variables, so
+ * raising them for <html lang="km"> lifts every control at once (1.8 at
+ * every size). English keeps the tighter defaults. Fixed-height controls
+ * still fit: 14px × 1.8 = 25.2px inside a 32px button or tab.
+ */
+@layer base {
+  html:lang(km) {
+    --default-line-height: 1.8;
+    --text-xs--line-height: 1.8;
+    --text-sm--line-height: 1.8;
+    --text-base--line-height: 1.8;
+    --text-lg--line-height: 1.8;
+    --text-xl--line-height: 1.8;
+    --text-2xl--line-height: 1.8;
+  }
+
+  :lang(km) body {
+    line-height: 1.8;
+  }
+}
+
+/*
+ * No letter-spacing or uppercase on Khmer: both break the script. Unlayered on
+ * purpose so it beats `tracking-*` / `uppercase` utilities. Technical numbers
+ * (`.tabular`: peer IDs, stats) keep their spacing.
+ */
+:lang(km):not(.tabular) {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* HeroUI gives these a fixed 20–24px line (components layer); too short for
+   Khmer at 1.8. */
+:lang(km) .chip,
+:lang(km) .toast__title,
+:lang(km) .alert__title,
+:lang(km) .card__title,
+:lang(km) .card__description {
+  line-height: 1.8;
+}

@@ -1,0 +1,8 @@
+# BuildKit picks this up automatically for crates/kr-server/Dockerfile.
+**/target
+**/node_modules
+**/dist
+.git
+apps/desktop/src-tauri/gen
+**/*.log
+**/.DS_Store

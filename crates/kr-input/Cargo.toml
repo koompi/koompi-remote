@@ -1,0 +1,36 @@
+[package]
+name = "kr-input"
+description = "KOOMPI Remote input injection and clipboard sync"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+kr-proto.workspace = true
+# Display enumeration/ordering must match the capturer exactly.
+kr-media = { path = "../kr-media" }
+thiserror.workspace = true
+tracing.workspace = true
+tokio = { workspace = true }
+arboard = "3.7"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+# macOS and Linux inject through enigo (CGEvent / XTest). Windows uses SendInput
+# directly because enigo maps absolute moves onto the primary monitor only.
+[target.'cfg(not(windows))'.dependencies]
+enigo = { version = "0.6.1", features = ["platform_specific"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSPasteboard"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_System_DataExchange",
+] }
+
+[dev-dependencies]
+tokio = { workspace = true }

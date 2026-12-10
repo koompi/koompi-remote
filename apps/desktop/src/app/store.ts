@@ -1,0 +1,114 @@
+import type {
+  ChatMessage,
+  Contact,
+  DisplayInfo,
+  IncomingRequest,
+  LocalInfo,
+  OsPermissions,
+  Quality,
+  RecentSession,
+  SessionInfo,
+  SessionStats,
+  Settings,
+} from "../lib/bridge";
+import { setLanguage } from "../i18n";
+import { createStore, useStore } from "../lib/store";
+import type { ScaleMode } from "../lib/video/geometry";
+
+export const HOME_TAB = "home";
+
+export type SettingsTab = "general" | "security" | "network" | "display" | "permissions" | "about";
+
+/** Per viewer-session UI state (not part of the Rust contract). */
+export interface SessionView {
+  scale: ScaleMode;
+  quality: Quality;
+  clipboardSync: boolean;
+  chatOpen: boolean;
+}
+
+export type DevicesTab = "recent" | "contacts";
+
+export interface ContactEditor {
+  contact: Contact;
+  isNew: boolean;
+}
+
+export interface SessionDisplays {
+  displays: DisplayInfo[];
+  active: number;
+}
+
+export interface AppState {
+  booted: boolean;
+  localInfo: LocalInfo | null;
+  settings: Settings | null;
+  osPermissions: OsPermissions | null;
+  permissionsBannerDismissed: boolean;
+
+  /** All known sessions (viewer + host), keyed by sessionId. */
+  sessions: Record<string, SessionInfo>;
+  /** Viewer session ids, in tab order. */
+  tabs: string[];
+  /** HOME_TAB or a viewer sessionId. */
+  activeTab: string;
+  displays: Record<string, SessionDisplays>;
+  stats: Record<string, SessionStats>;
+  chat: Record<string, ChatMessage[]>;
+  unread: Record<string, number>;
+  views: Record<string, SessionView>;
+
+  /** Host side: pending connection requests, oldest first. */
+  incoming: IncomingRequest[];
+
+  recent: RecentSession[];
+  contacts: Contact[];
+  devicesTab: DevicesTab;
+  contactEditor: ContactEditor | null;
+
+  settingsOpen: boolean;
+  settingsTab: SettingsTab;
+  unattendedDialogOpen: boolean;
+  fullscreen: boolean;
+}
+
+export const appStore = createStore<AppState>({
+  booted: false,
+  localInfo: null,
+  settings: null,
+  osPermissions: null,
+  permissionsBannerDismissed: false,
+  sessions: {},
+  tabs: [],
+  activeTab: HOME_TAB,
+  displays: {},
+  stats: {},
+  chat: {},
+  unread: {},
+  views: {},
+  incoming: [],
+  recent: [],
+  contacts: [],
+  devicesTab: "recent",
+  contactEditor: null,
+  settingsOpen: false,
+  settingsTab: "general",
+  unattendedDialogOpen: false,
+  fullscreen: false,
+});
+
+// The UI language follows settings.language: Khmer until settings load, and
+// whenever the value is missing or unknown.
+appStore.subscribe(() => setLanguage(appStore.get().settings?.language));
+
+export function useApp<S>(selector: (state: AppState) => S): S {
+  return useStore(appStore, selector);
+}
+
+/** Returns a copy of `record` without `key`. */
+export function omit<T>(record: Record<string, T>, key: string): Record<string, T> {
+  if (!(key in record)) return record;
+  const next = { ...record };
+  delete next[key];
+  return next;
+}

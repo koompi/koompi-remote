@@ -1,0 +1,26 @@
+[package]
+name = "kr-session"
+description = "KOOMPI Remote host/viewer session state machines (used by the desktop app and CLI)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+kr-proto.workspace = true
+kr-net = { path = "../kr-net" }
+kr-media = { path = "../kr-media" }
+kr-input = { path = "../kr-input" }
+tokio.workspace = true
+futures.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+# Unattended-access password hashing (argon2id, PHC strings). Salt comes from getrandom.
+argon2 = { version = "0.5.3", default-features = false, features = ["alloc", "password-hash"] }
+getrandom = "0.4"
+# Per-user data directory (shared with the desktop app).
+dirs = "7"
+
+[dev-dependencies]
+kr-server = { path = "../kr-server" }
+tracing-subscriber.workspace = true

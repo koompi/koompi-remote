@@ -1,0 +1,42 @@
+diff --git a/dist/private/collections/BaseCollection.cjs b/dist/private/collections/BaseCollection.cjs
+index 8385b7566ab8bc529f3586d22f90e19f43945915..f43daa138eb8560803cbc66f49d19236c0b1ce6b 100644
+--- a/dist/private/collections/BaseCollection.cjs
++++ b/dist/private/collections/BaseCollection.cjs
+@@ -41,7 +41,8 @@ $parcel$export(module.exports, "BaseCollection", function () { return $a76f1c7ec
+         this.key = key;
+     }
+     get childNodes() {
+-        throw new Error('childNodes is not supported');
++        // KOOMPI patch: React 19.3 dev render profiling reads every prop getter; throwing here froze ComboBox input in dev. Remove once react-aria stops throwing.
++        return [];
+     }
+     clone() {
+         let node = new this.constructor(this.key);
+diff --git a/dist/private/collections/BaseCollection.js b/dist/private/collections/BaseCollection.js
+index 7314ee28c93a197094e628e2d3fa0e6270f2ed9f..366ffb32170411fb45f49e7e040926848fc1583a 100644
+--- a/dist/private/collections/BaseCollection.js
++++ b/dist/private/collections/BaseCollection.js
+@@ -10,7 +10,8 @@
+  * governing permissions and limitations under the License.
+  */ class $0c55dae31ace3277$export$d68d59712b04d9d1 {
+     get childNodes() {
+-        throw new Error('childNodes is not supported');
++        // KOOMPI patch: React 19.3 dev render profiling reads every prop getter; throwing here froze ComboBox input in dev. Remove once react-aria stops throwing.
++        return [];
+     }
+     clone() {
+         let node = new this.constructor(this.key);
+diff --git a/dist/private/collections/BaseCollection.mjs b/dist/private/collections/BaseCollection.mjs
+index 5ea826408fcfab67480ded085e6202d35e0d217f..e3b308ea20c4a0dfe3d5c84ddef7af7a79e42a2b 100644
+--- a/dist/private/collections/BaseCollection.mjs
++++ b/dist/private/collections/BaseCollection.mjs
+@@ -29,7 +29,8 @@
+         this.key = key;
+     }
+     get childNodes() {
+-        throw new Error('childNodes is not supported');
++        // KOOMPI patch: React 19.3 dev render profiling reads every prop getter; throwing here froze ComboBox input in dev. Remove once react-aria stops throwing.
++        return [];
+     }
+     clone() {
+         let node = new this.constructor(this.key);

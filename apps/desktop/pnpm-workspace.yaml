@@ -1,0 +1,2 @@
+patchedDependencies:
+  react-aria@3.54.0: patches/react-aria@3.54.0.patch

@@ -1,0 +1,43 @@
+/* Tailwind CSS v4 must come first, HeroUI v3 styles after it. */
+@import "tailwindcss";
+@import "@heroui/styles";
+/* Bundled UI fonts (Kantumruy Pro for Khmer, Lexend for Latin), served from
+   the app, no network needed. */
+@import "@fontsource-variable/kantumruy-pro";
+@import "@fontsource-variable/lexend";
+/* Brand tokens (rebrand here). */
+@import "./styles/theme.css";
+/* Kbach Khmer backdrop behind the window. */
+@import "./styles/kbach.css";
+/* Glass, tiles, docks, shape and motion. */
+@import "./styles/lacquer.css";
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-size: 14px;
+    overflow: hidden;
+    /* Desktop app chrome is not selectable; opt in with `select-text`. */
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: default;
+  }
+
+  /* Native-feeling: no text cursor over static text, no image dragging. */
+  img {
+    -webkit-user-drag: none;
+  }
+}
+
+/* Numbers (peer IDs, counts, stats). Lexend has no tabular figures, so its
+   digits stay proportional (theme.css); this asks for tabular ones only from
+   a fallback face that has them, and marks the run for the Khmer rules. */
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}

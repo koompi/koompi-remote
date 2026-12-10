@@ -1,0 +1,325 @@
+/**
+ * Frontend <-> Rust (Tauri) contract. SINGLE SOURCE OF TRUTH for the UI side.
+ *
+ * The Rust side (apps/desktop/src-tauri) must implement exactly these command
+ * names / payload shapes (serde `rename_all = "camelCase"` on structs,
+ * `rename_all = "snake_case"` on unit enums) and emit these events.
+ * See docs/ARCHITECTURE.md §5 for the prose version.
+ *
+ * Change process: edit this file AND docs/ARCHITECTURE.md in the same change,
+ * then tell the lead.
+ */
+
+// ---------------------------------------------------------------- shared types
+
+/** 9 plain digits, e.g. "123456789". Format for display with formatPeerId(). */
+export type PeerIdString = string;
+
+export type NetworkStatus = "offline" | "connecting" | "online";
+
+export interface LocalInfo {
+  /** null until the rendezvous server has registered us */
+  id: PeerIdString | null;
+  status: NetworkStatus;
+  displayName: string;
+  os: string;
+  appVersion: string;
+  /** "host:port" of the rendezvous server in use */
+  server: string;
+  /**
+   * Fingerprint of this device's ed25519 identity key, pre-formatted for
+   * display (e.g. 8 groups of 4 hex chars of BLAKE3(public key)). Shown in
+   * Settings > About so users can verify a peer out of band.
+   */
+  fingerprint: string;
+}
+
+export type Quality = "speed" | "balanced" | "best";
+export type ThemePref = "system" | "light" | "dark";
+/** UI language. Khmer is the default for new installs. */
+export type Language = "km" | "en";
+export const DEFAULT_LANGUAGE: Language = "km";
+
+export interface Permissions {
+  view: boolean;
+  controlInput: boolean;
+  clipboard: boolean;
+  fileTransfer: boolean;
+}
+
+export interface Settings {
+  displayName: string;
+  /** "host" or "host:port"; port defaults to 47800 */
+  server: string;
+  /** whether an unattended-access password is set (the password itself never leaves Rust) */
+  unattendedPasswordSet: boolean;
+  /** Ask the local user to Accept every incoming session even when a password is set */
+  alwaysAsk: boolean;
+  /** Default permissions granted to incoming sessions */
+  defaultPermissions: Permissions;
+  quality: Quality;
+  theme: ThemePref;
+  /** defaults to "km" when missing (older settings files) */
+  language: Language;
+  /** Allow this device to be controlled at all */
+  acceptIncoming: boolean;
+}
+
+export interface Contact {
+  peerId: PeerIdString;
+  alias: string;
+  /** free-form, e.g. "Office", "Family" */
+  tags: string[];
+  favorite: boolean;
+  lastConnectedMs: number | null;
+}
+
+export interface RecentSession {
+  peerId: PeerIdString;
+  peerName: string | null;
+  os: string | null;
+  lastConnectedMs: number;
+  /** optional small JPEG thumbnail (data URL) of the remote screen */
+  thumbnail: string | null;
+  /**
+   * Presence of the device on the rendezvous server, when known. Absent or
+   * null = unknown (M1 Rust does not report presence yet); the UI then shows
+   * no online/offline label.
+   */
+  online?: boolean | null;
+}
+
+export type PermissionState = "granted" | "denied" | "not_determined" | "not_applicable";
+
+export interface OsPermissions {
+  /** macOS Screen Recording (TCC). Required to be controlled. */
+  screenRecording: PermissionState;
+  /** macOS Accessibility (TCC). Required for remote input. */
+  accessibility: PermissionState;
+}
+
+export interface DisplayInfo {
+  index: number;
+  name: string;
+  width: number;
+  height: number;
+  scale: number;
+  primary: boolean;
+}
+
+export type SessionRole = "viewer" | "host";
+
+/**
+ * Why a session is waiting, failed or ended (kr_session::ReasonCode, snake_case).
+ * Password prompt rule: state "authenticating" + reasonCode "password_required"
+ * or "wrong_password" ⇒ show the password dialog; "authenticating" with
+ * reasonCode null ⇒ check in progress.
+ */
+export type SessionReasonCode =
+  // viewer: authentication
+  | "password_required"
+  | "wrong_password"
+  | "too_many_attempts"
+  | "declined"
+  | "accept_timeout"
+  | "incoming_disabled"
+  // viewer: reaching the peer
+  | "peer_offline"
+  | "peer_not_found"
+  | "self_connect"
+  | "rate_limited"
+  | "server_busy"
+  | "server_unreachable"
+  // both: channel / network
+  | "identity_mismatch"
+  /** the device's key differs from the one pinned on first connect — possible impersonation */
+  | "identity_changed"
+  /** viewer: we did not finish authentication (password) in time */
+  | "auth_timeout"
+  | "handshake_timeout"
+  | "network_error"
+  | "connection_lost"
+  | "timed_out"
+  | "protocol_error"
+  // endings
+  | "ended_by_me"
+  | "ended_by_peer"
+  // host side
+  | "declined_by_me"
+  | "viewer_cancelled"
+  | "viewer_left"
+  | "capture_failed"
+  | "other";
+
+export type SessionState =
+  | "connecting" // rendezvous + relay + E2E handshake
+  | "authenticating" // waiting for password check
+  | "awaiting_accept" // waiting for the remote user to click Accept
+  | "connected"
+  | "closed"
+  | "failed";
+
+export interface SessionInfo {
+  sessionId: string;
+  role: SessionRole;
+  peerId: PeerIdString;
+  peerName: string | null;
+  peerOs: string | null;
+  state: SessionState;
+  /**
+   * English diagnostic text (logs / tooltips only). The UI must render
+   * `reasonCode` through i18n instead — never show `reason` as the message.
+   */
+  reason: string | null;
+  /** Machine-readable reason; set whenever `reason` is. */
+  reasonCode: SessionReasonCode | null;
+  /** With reasonCode "wrong_password": attempts the viewer has left. */
+  attemptsLeft: number | null;
+  /** Verified identity-key fingerprint of the peer once the secure channel is up. */
+  peerFingerprint: string | null;
+  granted: Permissions | null;
+  startedMs: number;
+}
+
+export interface SessionStats {
+  sessionId: string;
+  fps: number;
+  kbps: number;
+  latencyMs: number | null;
+}
+
+export interface ChatMessage {
+  sessionId: string;
+  from: "me" | "peer";
+  text: string;
+  ts: number;
+}
+
+export interface IncomingRequest {
+  requestId: string;
+  peerId: PeerIdString;
+  peerName: string;
+  peerOs: string;
+  /** permissions the viewer asked for */
+  requested: Permissions;
+  /** ms since epoch when Rust auto-declines; drive the countdown from this */
+  expiresMs: number;
+}
+
+export type MouseButton = "left" | "right" | "middle" | "back" | "forward";
+
+/** Coordinates normalised 0..1 relative to the remote display. */
+export type InputEvent =
+  | { type: "mouseMove"; x: number; y: number }
+  | { type: "mouseButton"; button: MouseButton; down: boolean; x: number; y: number }
+  /**
+   * Scroll delta in CSS pixels with WheelEvent sign convention (positive dy =
+   * content scrolls down / wheel towards the user). The UI converts line/page
+   * deltas to pixels (1 line = 16 px) and coalesces one batch per frame.
+   */
+  | { type: "wheel"; dx: number; dy: number }
+  /** `code` = KeyboardEvent.code, e.g. "KeyA", "ShiftLeft" */
+  | { type: "key"; code: string; down: boolean }
+  | { type: "text"; text: string }
+  | { type: "releaseAll" };
+
+// ---------------------------------------------------------------- commands
+
+/**
+ * invoke(name, args) map. Args are camelCase (Tauri converts to snake_case for Rust).
+ * Every command may reject with a string error message.
+ */
+export interface Commands {
+  get_local_info: { args: Record<string, never>; result: LocalInfo };
+  get_settings: { args: Record<string, never>; result: Settings };
+  update_settings: { args: { settings: Settings }; result: Settings };
+  /** null clears the password (disables unattended access) */
+  set_unattended_password: { args: { password: string | null }; result: void };
+
+  get_os_permissions: { args: Record<string, never>; result: OsPermissions };
+  /** opens System Settings at the right privacy pane */
+  open_os_permission_settings: { args: { kind: keyof OsPermissions }; result: void };
+
+  /** starts an outgoing session; returns immediately with state "connecting" */
+  connect: { args: { peerId: PeerIdString; password: string | null }; result: SessionInfo };
+  disconnect: { args: { sessionId: string }; result: void };
+  list_sessions: { args: Record<string, never>; result: SessionInfo[] };
+  /** provide the password after state went to "authenticating" with a wrong/missing password */
+  submit_password: { args: { sessionId: string; password: string }; result: void };
+
+  /**
+   * Subscribe to the binary video stream of a viewer session. `onFrame` is a
+   * Tauri `Channel<ArrayBuffer>`; each message is one packet in the format
+   * described in docs/ARCHITECTURE.md §5.3. Re-attaching replaces the old channel
+   * and triggers a keyframe.
+   */
+  attach_video: { args: { sessionId: string; onFrame: unknown }; result: void };
+  send_input: { args: { sessionId: string; events: InputEvent[] }; result: void };
+  select_display: { args: { sessionId: string; index: number }; result: void };
+  set_session_quality: { args: { sessionId: string; quality: Quality }; result: void };
+  send_chat: { args: { sessionId: string; text: string }; result: void };
+  /** push local clipboard text to the peer immediately */
+  send_clipboard_text: { args: { sessionId: string; text: string }; result: void };
+  /**
+   * viewer side: turn automatic two-way clipboard sync on/off for a session
+   * (toolbar toggle). Default on when the host granted `clipboard`.
+   */
+  set_clipboard_sync: { args: { sessionId: string; enabled: boolean }; result: void };
+
+  /** host side: answer an incoming request */
+  respond_incoming: {
+    args: { requestId: string; accept: boolean; granted: Permissions | null };
+    result: void;
+  };
+  /** host side: change permissions of a running incoming session */
+  update_session_permissions: { args: { sessionId: string; granted: Permissions }; result: void };
+
+  list_recent: { args: Record<string, never>; result: RecentSession[] };
+  remove_recent: { args: { peerId: PeerIdString }; result: void };
+  list_contacts: { args: Record<string, never>; result: Contact[] };
+  save_contact: { args: { contact: Contact }; result: Contact[] };
+  delete_contact: { args: { peerId: PeerIdString }; result: Contact[] };
+  /**
+   * Forget the pinned identity key of a peer (after the user confirmed an
+   * "identity_changed" warning). The next connect pins the new key.
+   */
+  forget_peer_key: { args: { peerId: PeerIdString }; result: void };
+}
+
+export type CommandName = keyof Commands;
+
+// ---------------------------------------------------------------- events
+
+/** listen(name, handler) map — payload types emitted by Rust. */
+export interface Events {
+  "local-info": LocalInfo;
+  "session-updated": SessionInfo;
+  "session-displays": { sessionId: string; displays: DisplayInfo[]; active: number };
+  "session-stats": SessionStats;
+  "session-chat": ChatMessage;
+  "session-clipboard": { sessionId: string; text: string };
+  "incoming-request": IncomingRequest;
+  /** the request was withdrawn / timed out before the user answered */
+  "incoming-cancelled": { requestId: string };
+  /**
+   * Host side: someone entered a wrong unattended-access password. Show it to
+   * the local user. `lockedUntilMs` set ⇒ password logins are paused until then.
+   */
+  "auth-failed": { peerId: PeerIdString; peerName: string | null; failures: number; lockedUntilMs: number | null };
+}
+
+export type EventName = keyof Events;
+
+// ---------------------------------------------------------------- helpers
+
+/** "123456789" -> "123 456 789" */
+export function formatPeerId(id: string): string {
+  const d = id.replace(/\D/g, "");
+  return d.length === 9 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : id;
+}
+
+/** Accepts "123 456 789", "123-456-789" etc. Returns 9 digits or null. */
+export function parsePeerId(input: string): PeerIdString | null {
+  const d = input.replace(/[\s-]/g, "");
+  return /^[1-9]\d{8}$/.test(d) ? d : null;
+}

@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "updated": "2026-12-10",
+  "apps": [
+    {
+      "id": "lab",
+      "name": "KOOMPI Lab",
+      "accent": "#1F4BF0",
+      "star": "#FFFFFF",
+      "tagline": {
+        "km": "គ្រប់គ្រងបន្ទប់កុំព្យូទ័ររបស់សាលា ពីអេក្រង់តែមួយ។",
+        "en": "Run your school's computer lab from one screen."
+      },
+      "url": "https://koompi.com",
+      "status": "available"
+    },
+    {
+      "id": "cloud",
+      "name": "KOOMPI Cloud",
+      "accent": "#6F4EC0",
+      "star": "#FFFFFF",
+      "tagline": {
+        "km": "បង្ហោះកម្មវិធី មូលដ្ឋានទិន្នន័យ និងម៉ាស៊ីនមេរបស់អ្នក។",
+        "en": "Host your apps, databases and servers."
+      },
+      "url": "https://koompi.com",
+      "status": "available"
+    },
+    {
+      "id": "os",
+      "name": "KOOMPI OS",
+      "accent": "#08101C",
+      "star": "#FFFFFF",
+      "tagline": {
+        "km": "ប្រព័ន្ធប្រតិបត្តិការលើកុំព្យូទ័រ KOOMPI។",
+        "en": "The operating system on KOOMPI computers."
+      },
+      "url": "https://koompi.com",
+      "status": "available"
+    },
+    {
+      "id": "remote",
+      "name": "KOOMPI Remote",
+      "accent": "#0B1F45",
+      "star": "#FBF7EE",
+      "tagline": {
+        "km": "កម្មវិធីបញ្ជាកុំព្យូទ័រពីចម្ងាយដោយសុវត្ថិភាព ពី KOOMPI។",
+        "en": "Secure remote desktop by KOOMPI."
+      },
+      "url": "https://koompi.com",
+      "status": "available"
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KOOMPI apps list",
+  "description": "The KOOMPI software family, shown in KOOMPI apps as 'More from KOOMPI'. One file serves every KOOMPI app; each app hides its own entry by id. Icons are not files: each app draws the official KOOMPI star in `star` on a rounded tile in `accent` (brand guide, Product family). Author both languages; KOOMPI Remote tolerates a single-language tagline (shown for both) and rejects control/bidi characters, duplicate ids and redirects.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "apps"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "updated": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "apps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "accent",
+          "tagline",
+          "url"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,32}$"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^KOOMPI [A-Za-z0-9 ]{1,32}$",
+            "description": "KOOMPI plus a plain word (branded house)."
+          },
+          "accent": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "description": "Product accent from the brand guide; the star on it must reach 4.5:1."
+          },
+          "star": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "default": "#FFFFFF"
+          },
+          "tagline": {
+            "type": "object",
+            "required": [
+              "km",
+              "en"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "km": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 90
+              },
+              "en": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 90
+              }
+            }
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^https://([a-z0-9-]+\\.)*koompi\\.com(/[^\\s]*)?$",
+            "description": "https on koompi.com or a subdomain only."
+          },
+          "status": {
+            "enum": [
+              "available",
+              "planned"
+            ],
+            "default": "available"
+          }
+        }
+      }
+    }
+  }
+}
