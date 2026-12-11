@@ -188,11 +188,139 @@ fn setup(app: &mut tauri::App) -> Result<(), String> {
         tauri::async_runtime::spawn(events::pump(app.handle().clone(), state, events));
     }
 
-    if let Some(profile) = &profile
-        && let Some(window) = app.get_webview_window("main")
-    {
-        // Tell two local instances apart (ARCHITECTURE §5.4).
-        let _ = window.set_title(&format!("{APP_NAME} ({profile})"));
+    if let Some(window) = app.get_webview_window("main") {
+        fit_window_to_screen(&window);
+        if let Some(profile) = &profile {
+            // Tell two local instances apart (ARCHITECTURE §5.4).
+            let _ = window.set_title(&format!("{APP_NAME} ({profile})"));
+        }
     }
     Ok(())
+}
+
+/// Keep the whole window on screen. The window opens at 1180×760 points, but
+/// a 1920×1080 laptop at 150% scaling has about 690 points above the Windows
+/// taskbar, which would hide the bottom of the window (the session toolbar).
+/// Shrinks the window to the monitor's work area (lowering the minimum size
+/// only when the screen is smaller than it) and centres it there.
+fn fit_window_to_screen(window: &tauri::WebviewWindow) {
+    let monitor = match window.current_monitor() {
+        Ok(Some(monitor)) => monitor,
+        _ => match window.primary_monitor() {
+            Ok(Some(monitor)) => monitor,
+            _ => return,
+        },
+    };
+    let (Ok(outer), Ok(inner), Ok(position)) = (window.outer_size(), window.inner_size(), window.outer_position())
+    else {
+        return;
+    };
+    let area = monitor.work_area();
+    let area = Rect { x: area.position.x, y: area.position.y, width: area.size.width, height: area.size.height };
+    let current = Rect { x: position.x, y: position.y, width: outer.width, height: outer.height };
+    let frame = (outer.width.saturating_sub(inner.width), outer.height.saturating_sub(inner.height));
+    let min = window.scale_factor().map(|scale| {
+        let (width, height) = MIN_WINDOW;
+        ((f64::from(width) * scale).round() as u32, (f64::from(height) * scale).round() as u32)
+    });
+    let Some(fit) = fit_in(area, current, frame) else { return };
+    log::info!("window {current:?} does not fit the work area {area:?}; now {fit:?}");
+    if let Ok((min_width, min_height)) = min {
+        let (width, height) = fit.inner;
+        if width < min_width || height < min_height {
+            let _ = window.set_min_size(Some(tauri::PhysicalSize::new(width.min(min_width), height.min(min_height))));
+        }
+    }
+    let _ = window.set_size(tauri::PhysicalSize::new(fit.inner.0, fit.inner.1));
+    let _ = window.set_position(tauri::PhysicalPosition::new(fit.x, fit.y));
+}
+
+/// `minWidth` / `minHeight` of the main window in tauri.conf.json (points).
+const MIN_WINDOW: (u32, u32) = (900, 600);
+
+/// A rectangle in physical pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Rect {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+}
+
+/// Where a window goes to fit inside the work area.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Fit {
+    x: i32,
+    y: i32,
+    /// Inner (content) size.
+    inner: (u32, u32),
+}
+
+/// `None` when `window` (outer rectangle; `frame` = outer − inner size) is
+/// already inside `area`. Otherwise the window shrunk to fit if it is too big
+/// and centred in `area`.
+fn fit_in(area: Rect, window: Rect, frame: (u32, u32)) -> Option<Fit> {
+    let inside = window.x >= area.x
+        && window.y >= area.y
+        && i64::from(window.x) + i64::from(window.width) <= i64::from(area.x) + i64::from(area.width)
+        && i64::from(window.y) + i64::from(window.height) <= i64::from(area.y) + i64::from(area.height);
+    if inside || area.width == 0 || area.height == 0 {
+        return None;
+    }
+    let width = window.width.min(area.width);
+    let height = window.height.min(area.height);
+    let centre = |start: i32, room: u32, size: u32| start.saturating_add(((room - size) / 2) as i32);
+    Some(Fit {
+        x: centre(area.x, area.width, width),
+        y: centre(area.y, area.height, height),
+        inner: (width.saturating_sub(frame.0).max(1), height.saturating_sub(frame.1).max(1)),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rect(x: i32, y: i32, width: u32, height: u32) -> Rect {
+        Rect { x, y, width, height }
+    }
+
+    #[test]
+    fn a_window_that_fits_stays_put() {
+        // 1920×1080 at 100%: work area above a 48 px taskbar.
+        let area = rect(0, 0, 1920, 1032);
+        assert_eq!(fit_in(area, rect(370, 145, 1196, 799), (16, 39)), None);
+    }
+
+    #[test]
+    fn a_window_taller_than_the_work_area_is_shrunk_and_centred() {
+        // 1920×1080 at 150%: 1180×760 points is 1770×1140 px + frame, the
+        // work area is 1920×1008 px; centred on the monitor it starts above it.
+        let area = rect(0, 0, 1920, 1008);
+        let fit = fit_in(area, rect(63, -66, 1794, 1212), (24, 72)).unwrap();
+        assert_eq!(fit, Fit { x: 63, y: 0, inner: (1770, 936) });
+    }
+
+    #[test]
+    fn a_window_partly_below_the_taskbar_is_moved_up() {
+        let area = rect(0, 0, 1366, 728);
+        let fit = fit_in(area, rect(100, 40, 1196, 700), (16, 39)).unwrap();
+        assert_eq!(fit, Fit { x: 85, y: 14, inner: (1180, 661) });
+    }
+
+    #[test]
+    fn work_areas_on_a_second_monitor_count_from_its_origin() {
+        let area = rect(-1366, 200, 1366, 728);
+        let fit = fit_in(area, rect(-1300, 150, 1196, 799), (16, 39)).unwrap();
+        assert_eq!(fit, Fit { x: -1281, y: 200, inner: (1180, 689) });
+    }
+
+    #[test]
+    fn min_window_matches_the_config() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json is JSON");
+        let window = &conf["app"]["windows"][0];
+        assert_eq!(window["minWidth"].as_u64(), Some(u64::from(MIN_WINDOW.0)));
+        assert_eq!(window["minHeight"].as_u64(), Some(u64::from(MIN_WINDOW.1)));
+    }
 }

@@ -3,6 +3,7 @@ import { focusAddressField } from "../hooks/useAppShortcuts";
 import { useT } from "../i18n";
 import { invoke, listen, type MenuCommand } from "../lib/bridge";
 import { closeTab, editContact, openChat, openSettings, selectTab, setDockPanel, showHome, showProducts } from "./actions";
+import { openFiles } from "./files";
 import { appStore, HOME_TAB, useApp } from "./store";
 
 /** The selected tab's viewer session, if a session tab is selected. */
@@ -64,6 +65,9 @@ function run(command: MenuCommand) {
       break;
     case "session-keys":
       if (session) setDockPanel(session, "keys");
+      break;
+    case "session-files":
+      if (session) openFiles(session);
       break;
     case "session-chat":
       if (session) openChat(session);

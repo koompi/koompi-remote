@@ -606,6 +606,7 @@ export const km: Strings = {
     session: "វគ្គ",
     screen: "អេក្រង់ និងគុណភាព…",
     keyboard: "ក្ដារចុច និងក្ដារតម្បៀតខ្ទាស់…",
+    files: "ឯកសារ…", // REVIEW: new (file transfer)
     chat: "បង្ហាញការជជែក",
     releaseKeyboard: "បញ្ឈប់ការផ្ញើក្ដារចុច",
     endSession: "បញ្ចប់វគ្គ",

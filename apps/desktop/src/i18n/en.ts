@@ -636,6 +636,7 @@ export const en = {
     session: "Session",
     screen: "Screen & Quality…",
     keyboard: "Keyboard & Clipboard…",
+    files: "Files…",
     chat: "Show Chat",
     releaseKeyboard: "Release Keyboard",
     endSession: "End Session",

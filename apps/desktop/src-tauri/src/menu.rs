@@ -47,6 +47,7 @@ pub struct MenuLabels {
     pub session: String,
     pub screen: String,
     pub keyboard: String,
+    pub files: String,
     pub chat: String,
     pub release_keyboard: String,
     pub end_session: String,
@@ -67,7 +68,7 @@ pub struct AppMenu {
     pub labels: MenuLabels,
     /// A viewer session's tab is selected: End Session.
     pub session_tab: bool,
-    /// ...and that session is connected: Screen, Keyboard, Chat, Release Keyboard.
+    /// ...and that session is connected: Screen, Keyboard, Files, Chat, Release Keyboard.
     pub session_live: bool,
     /// At least one session tab is open: Previous Tab, Next Tab.
     pub has_tabs: bool,
@@ -86,6 +87,7 @@ mod id {
     pub const NEXT_TAB: &str = "next-tab";
     pub const SESSION_SCREEN: &str = "session-screen";
     pub const SESSION_KEYS: &str = "session-keys";
+    pub const SESSION_FILES: &str = "session-files";
     pub const SESSION_CHAT: &str = "session-chat";
     pub const RELEASE_KEYBOARD: &str = "release-keyboard";
     pub const END_SESSION: &str = "end-session";
@@ -94,7 +96,7 @@ mod id {
     pub const REPORT_PROBLEM: &str = "report-problem";
 
     /// Everything the UI handles.
-    pub const UI: [&str; 13] = [
+    pub const UI: [&str; 14] = [
         ABOUT,
         SETTINGS,
         CONNECT,
@@ -105,6 +107,7 @@ mod id {
         NEXT_TAB,
         SESSION_SCREEN,
         SESSION_KEYS,
+        SESSION_FILES,
         SESSION_CHAT,
         RELEASE_KEYBOARD,
         END_SESSION,
@@ -127,8 +130,11 @@ pub fn set(app: &AppHandle, menu: &AppMenu) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 
     let l = &menu.labels;
+    // muda reads a single `&` as a Windows-style mnemonic marker and drops it,
+    // even on macOS ("Screen & Quality…" showed as "Screen  Quality…").
+    let t = |label: &str| escape_mnemonics(label);
     let item = |id: &str, text: &str, enabled: bool, accelerator: Option<&str>| {
-        MenuItem::with_id(app, id, text, enabled, accelerator)
+        MenuItem::with_id(app, id, t(text), enabled, accelerator)
     };
     let sep = || PredefinedMenuItem::separator(app);
     let live = menu.session_live;
@@ -143,13 +149,13 @@ pub fn set(app: &AppHandle, menu: &AppMenu) -> tauri::Result<()> {
             &sep()?,
             &item(id::SETTINGS, &l.settings, true, Some("CmdOrCtrl+,"))?,
             &sep()?,
-            &PredefinedMenuItem::services(app, Some(&l.services))?,
+            &PredefinedMenuItem::services(app, Some(&t(&l.services)))?,
             &sep()?,
-            &PredefinedMenuItem::hide(app, Some(&l.hide))?,
-            &PredefinedMenuItem::hide_others(app, Some(&l.hide_others))?,
-            &PredefinedMenuItem::show_all(app, Some(&l.show_all))?,
+            &PredefinedMenuItem::hide(app, Some(&t(&l.hide)))?,
+            &PredefinedMenuItem::hide_others(app, Some(&t(&l.hide_others)))?,
+            &PredefinedMenuItem::show_all(app, Some(&t(&l.show_all)))?,
             &sep()?,
-            &PredefinedMenuItem::quit(app, Some(&l.quit))?,
+            &PredefinedMenuItem::quit(app, Some(&t(&l.quit)))?,
         ],
     )?;
 
@@ -157,7 +163,7 @@ pub fn set(app: &AppHandle, menu: &AppMenu) -> tauri::Result<()> {
     // so Close Window takes ⇧⌘W, as in Safari.
     let file = Submenu::with_items(
         app,
-        &l.file,
+        t(&l.file),
         true,
         &[
             &item(id::CONNECT, &l.connect, true, Some("CmdOrCtrl+L"))?,
@@ -170,22 +176,22 @@ pub fn set(app: &AppHandle, menu: &AppMenu) -> tauri::Result<()> {
     // Without these, ⌘C / ⌘V / ⌘A don't reach text fields on macOS.
     let edit = Submenu::with_items(
         app,
-        &l.edit,
+        t(&l.edit),
         true,
         &[
-            &PredefinedMenuItem::undo(app, Some(&l.undo))?,
-            &PredefinedMenuItem::redo(app, Some(&l.redo))?,
+            &PredefinedMenuItem::undo(app, Some(&t(&l.undo)))?,
+            &PredefinedMenuItem::redo(app, Some(&t(&l.redo)))?,
             &sep()?,
-            &PredefinedMenuItem::cut(app, Some(&l.cut))?,
-            &PredefinedMenuItem::copy(app, Some(&l.copy))?,
-            &PredefinedMenuItem::paste(app, Some(&l.paste))?,
-            &PredefinedMenuItem::select_all(app, Some(&l.select_all))?,
+            &PredefinedMenuItem::cut(app, Some(&t(&l.cut)))?,
+            &PredefinedMenuItem::copy(app, Some(&t(&l.copy)))?,
+            &PredefinedMenuItem::paste(app, Some(&t(&l.paste)))?,
+            &PredefinedMenuItem::select_all(app, Some(&t(&l.select_all)))?,
         ],
     )?;
 
     let view = Submenu::with_items(
         app,
-        &l.view,
+        t(&l.view),
         true,
         &[
             &item(id::SHOW_HOME, &l.home, true, Some("CmdOrCtrl+1"))?,
@@ -193,18 +199,19 @@ pub fn set(app: &AppHandle, menu: &AppMenu) -> tauri::Result<()> {
             &item(id::PREVIOUS_TAB, &l.previous_tab, menu.has_tabs, Some("Shift+CmdOrCtrl+["))?,
             &item(id::NEXT_TAB, &l.next_tab, menu.has_tabs, Some("Shift+CmdOrCtrl+]"))?,
             &sep()?,
-            &PredefinedMenuItem::fullscreen(app, Some(&l.full_screen))?,
+            &PredefinedMenuItem::fullscreen(app, Some(&t(&l.full_screen)))?,
         ],
     )?;
 
     // The session's own commands, the dock's buttons in the dock's order.
     let session = Submenu::with_items(
         app,
-        &l.session,
+        t(&l.session),
         true,
         &[
             &item(id::SESSION_SCREEN, &l.screen, live, None)?,
             &item(id::SESSION_KEYS, &l.keyboard, live, None)?,
+            &item(id::SESSION_FILES, &l.files, live, None)?,
             &item(id::SESSION_CHAT, &l.chat, live, None)?,
             &sep()?,
             &item(id::RELEASE_KEYBOARD, &l.release_keyboard, live, None)?,
@@ -215,18 +222,18 @@ pub fn set(app: &AppHandle, menu: &AppMenu) -> tauri::Result<()> {
 
     let window = Submenu::with_items(
         app,
-        &l.window,
+        t(&l.window),
         true,
         &[
-            &PredefinedMenuItem::minimize(app, Some(&l.minimize))?,
-            &PredefinedMenuItem::maximize(app, Some(&l.zoom))?,
+            &PredefinedMenuItem::minimize(app, Some(&t(&l.minimize)))?,
+            &PredefinedMenuItem::maximize(app, Some(&t(&l.zoom)))?,
             &sep()?,
-            &PredefinedMenuItem::bring_all_to_front(app, Some(&l.bring_all_to_front))?,
+            &PredefinedMenuItem::bring_all_to_front(app, Some(&t(&l.bring_all_to_front)))?,
         ],
     )?;
 
     let help =
-        Submenu::with_items(app, &l.help, true, &[&item(id::REPORT_PROBLEM, &l.report_problem, true, None)?])?;
+        Submenu::with_items(app, t(&l.help), true, &[&item(id::REPORT_PROBLEM, &l.report_problem, true, None)?])?;
 
     let bar = Menu::with_items(app, &[&app_menu, &file, &edit, &view, &session, &window, &help])?;
     app.set_menu(bar)?;
@@ -235,6 +242,12 @@ pub fn set(app: &AppHandle, menu: &AppMenu) -> tauri::Result<()> {
     window.set_as_windows_menu_for_nsapp()?;
     help.set_as_help_menu_for_nsapp()?;
     Ok(())
+}
+
+/// A label as muda shows it: `&&` stands for one `&`.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn escape_mnemonics(label: &str) -> String {
+    label.replace('&', "&&")
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -268,5 +281,29 @@ pub fn on_event(app: &AppHandle, event: tauri::menu::MenuEvent) {
     // Predefined items (Copy, Quit…) are handled by the system and never get here.
     if let Some(command) = id::UI.iter().find(|c| **c == clicked) {
         crate::state::emit(app, crate::dto::event::MENU_COMMAND, MenuCommandEvent { command });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ampersands_survive_the_menu() {
+        assert_eq!(escape_mnemonics("Screen & Quality…"), "Screen && Quality…");
+        assert_eq!(escape_mnemonics("ឯកសារ…"), "ឯកសារ…");
+    }
+
+    #[test]
+    fn menu_commands_match_contract() {
+        let contract = include_str!("../../src/lib/bridge/contract.ts");
+        let start = contract.find("export type MenuCommand =").expect("MenuCommand in contract.ts");
+        let end = start + contract[start..].find(';').expect("end of MenuCommand");
+        let mut ui: Vec<&str> =
+            contract[start..end].split('"').skip(1).step_by(2).collect();
+        let mut ours = id::UI.to_vec();
+        ui.sort_unstable();
+        ours.sort_unstable();
+        assert_eq!(ours, ui);
     }
 }

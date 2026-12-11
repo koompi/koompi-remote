@@ -402,6 +402,7 @@ export interface MenuLabels {
   session: string;
   screen: string;
   keyboard: string;
+  files: string;
   chat: string;
   releaseKeyboard: string;
   endSession: string;
@@ -417,7 +418,7 @@ export interface AppMenu {
   labels: MenuLabels;
   /** A viewer session's tab is selected (End Session). */
   sessionTab: boolean;
-  /** …and it is connected (Screen, Keyboard, Chat, Release Keyboard). */
+  /** …and it is connected (Screen, Keyboard, Files, Chat, Release Keyboard). */
   sessionLive: boolean;
   /** At least one session tab is open (Previous / Next Tab). */
   hasTabs: boolean;
@@ -435,6 +436,7 @@ export type MenuCommand =
   | "next-tab"
   | "session-screen"
   | "session-keys"
+  | "session-files"
   | "session-chat"
   | "release-keyboard"
   | "end-session";

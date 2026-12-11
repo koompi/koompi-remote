@@ -474,7 +474,14 @@ the UI's language.
 `set_app_menu` (src-tauri/src/menu.rs) builds the macOS menu bar from labels the UI
 sends in its own language (Rust holds no user-facing text), plus what the selected
 tab allows (items are disabled, never hidden). The UI sends it at start and when
-the language or the selected tab changes. It does nothing on Windows and Linux.
+the language or the selected tab changes. It does nothing on Windows and Linux. Labels
+are shown as written: Rust doubles `&` because the menu library reads a single `&` as
+a mnemonic marker.
+
+Window size: the main window opens at 1180×760 points (minimum 900×600). At start
+Rust fits it into the monitor's work area (above the Windows taskbar, below the
+macOS menu bar), lowering the minimum only when the screen is smaller, so the
+session dock at the bottom is always on screen.
 
 Plus `set_clipboard_sync { sessionId, enabled }` (viewer toolbar toggle; default on
 when the host granted clipboard). `LocalInfo.fingerprint` = formatted BLAKE3 key
