@@ -19,6 +19,7 @@ pub mod event {
     pub const AUTH_FAILED: &str = "auth-failed";
     /// A menu bar item the UI handles (menu.rs).
     pub const MENU_COMMAND: &str = "menu-command";
+    pub const OPEN_CHAT: &str = "open-chat";
 }
 
 // ---------------------------------------------------------------- shared types
@@ -296,6 +297,13 @@ pub struct SessionStats {
 pub enum ChatFrom {
     Me,
     Peer,
+}
+
+/// The `open-chat` event: the user clicked a chat notification.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenChat {
+    pub session_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -629,6 +637,7 @@ mod tests {
             event::INCOMING_CANCELLED,
             event::AUTH_FAILED,
             event::MENU_COMMAND,
+            event::OPEN_CHAT,
         ]
         .iter()
         .map(|s| s.to_string())

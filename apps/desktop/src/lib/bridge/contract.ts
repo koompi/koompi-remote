@@ -381,6 +381,12 @@ export interface Events {
   "auth-failed": { peerId: PeerIdString; peerName: string | null; failures: number; lockedUntilMs: number | null };
   /** macOS: a menu bar item was chosen; run the same action as its button. */
   "menu-command": { command: MenuCommand };
+  /**
+   * The user clicked a chat notification: Rust shows one for a message from the
+   * other side while this window is minimized or behind other windows, and has
+   * already brought the window forward. Open that session's chat.
+   */
+  "open-chat": { sessionId: string };
 }
 
 export type EventName = keyof Events;

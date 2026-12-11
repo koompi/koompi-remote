@@ -83,6 +83,9 @@ export async function bootstrap(): Promise<Unlisten> {
       set((s) => ({ stats: { ...s.stats, [stats.sessionId]: stats } }));
     }),
     listen("session-chat", onChat),
+    listen("open-chat", ({ sessionId }) => {
+      if (get().sessions[sessionId] && !dismissed.has(sessionId)) openChat(sessionId);
+    }),
     // "session-clipboard" is not subscribed: Rust's ClipboardSync applies
     // remote clipboard text to the OS clipboard itself.
     listen("incoming-request", (request) =>

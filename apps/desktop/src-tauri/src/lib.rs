@@ -25,6 +25,7 @@ use std::sync::Arc;
 
 use kr_session::{Backends, Identity, Service, ServiceConfig};
 use tauri::Manager;
+use tauri_plugin_notification::NotificationExt;
 
 use crate::state::{AppState, Stores};
 
@@ -32,9 +33,25 @@ const APP_NAME: &str = "KOOMPI Remote";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    // One KOOMPI Remote per device: a second start (the desktop icon clicked
+    // while the app is minimized, or Windows relaunching it for a chat
+    // notification clicked in the Action Center) brings the running window
+    // forward instead of registering the same ID twice. Registered first, as
+    // the plugin asks. Not with KR_PROFILE: two local instances are how
+    // sessions are tried on one machine (ARCHITECTURE §5.4).
+    if matches!(platform::profile_from_env(), Ok(None)) {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            events::show_window(app);
+            if let (Some(target), Some(state)) = (launch_target(argv.iter().skip(1)), app.try_state::<AppState>()) {
+                spawn_connect(state.inner().clone(), target);
+            }
+        }));
+    }
+    let app = builder
         .plugin(tauri_plugin_log::Builder::default().level(log::LevelFilter::Info).build())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| setup(app).map_err(Into::into))
         .on_menu_event(menu::on_event)
         .invoke_handler(tauri::generate_handler![
@@ -79,12 +96,14 @@ pub fn run() {
 }
 
 /// `koompi-remote 123456789` (or `123 456 789`) connects to that device on
-/// launch, like AnyDesk's command-line address. The UI picks the session up via
-/// `list_sessions` / `session-updated` and opens its tab.
-fn spawn_launch_connect(state: AppState) {
-    let Some(target) = std::env::args().skip(1).find_map(|a| a.parse::<kr_session::PeerId>().ok()) else {
-        return;
-    };
+/// launch, like AnyDesk's command-line address; given to a second start, the
+/// running app connects. The UI picks the session up via `list_sessions` /
+/// `session-updated` and opens its tab.
+fn launch_target<S: AsRef<str>>(mut args: impl Iterator<Item = S>) -> Option<kr_session::PeerId> {
+    args.find_map(|a| a.as_ref().parse::<kr_session::PeerId>().ok())
+}
+
+fn spawn_connect(state: AppState, target: kr_session::PeerId) {
     let Some(service) = state.service_opt().cloned() else { return };
     tauri::async_runtime::spawn(async move {
         // Registration with the rendezvous server takes a moment after start.
@@ -137,7 +156,12 @@ fn setup(app: &mut tauri::App) -> Result<(), String> {
 
     let state = AppState::new(identity, os, app_version, stores, service);
     app.manage(state.clone());
-    spawn_launch_connect(state.clone());
+    if let Some(target) = launch_target(std::env::args().skip(1)) {
+        spawn_connect(state.clone(), target);
+    }
+    // Clicking a chat notification opens that chat (events::notify_chat).
+    let handle = app.handle().clone();
+    let _ = app.notification().on_action(move |performed| events::on_notification_action(&handle, performed));
     if let Some(events) = events {
         tauri::async_runtime::spawn(events::pump(app.handle().clone(), state, events));
     }

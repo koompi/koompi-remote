@@ -403,11 +403,15 @@ UI converts line/page modes (1 line = 16 px) and coalesces per animation frame.
 
 ### 5.2 Events
 `local-info, session-updated, session-displays, session-stats, session-chat,
-session-clipboard, incoming-request, incoming-cancelled, auth-failed, menu-command`
+session-clipboard, incoming-request, incoming-cancelled, auth-failed, menu-command,
+open-chat`
 
 `menu-command` (macOS): a menu bar item was chosen; the UI runs the same action as
 the matching button (`app/appMenu.ts`). Close Window and Report a Problem are
 handled in Rust and never reach the UI.
+
+`open-chat`: the user clicked a chat notification (below); Rust has already brought
+the window forward, and the UI opens that session's chat.
 
 ### 5.2.1 Behaviour the Rust side must honour (UI conventions)
 - **Reasons are codes, not text** (i18n): `SessionInfo.reasonCode` (`SessionReasonCode`,
@@ -423,6 +427,17 @@ handled in Rust and never reach the UI.
   new-message toast (`hostChat` in the store). Host chat drawers mount outside
   `<Tabs>` (`HostChatDrawers`): React Aria renders Tabs' children twice to build its
   collection, and a portal inside that hidden copy shows up as a second drawer.
+  A message from the other side while the window is minimized or not focused
+  also gets a system notification from Rust (`events::notify_chat`, via
+  tauri-plugin-notification), titled with the sender's device name and showing
+  the message, plus a taskbar flash / Dock bounce. The window is not brought
+  forward: on the controlled computer that would cover what the helper is doing.
+  Windows shows the toast only for the installed app (the Start Menu shortcut
+  carries the app ID `org.koompi.remote`), not for a `target/` build.
+- **One instance**: tauri-plugin-single-instance; a second start (the desktop icon
+  while the app is minimized, Windows relaunching it for a notification clicked
+  in the Action Center) brings the running window forward, and a device ID on its
+  command line connects in the running app. Off when `KR_PROFILE` is set (§5.4).
 - **Clipboard**: Rust applies remote clipboard text to the OS clipboard itself;
   `session-clipboard` is informational.
 - **Incoming requests**: the UI auto-answers `respond_incoming(false)` after 30 s;
