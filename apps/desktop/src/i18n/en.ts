@@ -1,4 +1,4 @@
-import type { NotificationLabels, SessionReasonCode, TransferReasonCode } from "../lib/bridge/contract";
+import type { NotificationLabels, SessionReasonCode, TransferReasonCode, UpdateErrorCode } from "../lib/bridge/contract";
 
 /**
  * English UI strings: the reference shape for every language. `km.ts` is typed
@@ -221,6 +221,48 @@ export const en = {
     accessibility: "Accessibility",
     later: "Later",
   },
+
+  /**
+   * Automatic updates (app/updates.ts): the Home notice, Settings › About and
+   * the gear's label. Nothing installs until the user restarts.
+   */
+  updates: {
+    /** Home notice title; `version` is the new one, e.g. "0.1.5". */
+    readyTitle: (version: string) => `KOOMPI Remote ${version} is ready`,
+    readyBody: "Restart KOOMPI Remote to start using it.",
+    /** Restart waits while someone is connected (either way). */
+    finishSession: "Finish your session first.",
+    restart: "Restart to update",
+    whatsNew: "What's new",
+    later: "Later",
+    restartingTitle: "Restarting to update…",
+    restartingBody: "KOOMPI Remote will close and open again by itself.",
+    failedTitle: "KOOMPI Remote couldn't update",
+    /** Settings › About: the version row's label. */
+    version: (version: string) => `Version ${version}`,
+    /** Under the version before any check has finished. */
+    autoHint: "KOOMPI Remote checks for updates by itself and asks you before installing.",
+    check: "Check for updates",
+    checking: "Checking for updates…",
+    upToDate: "You have the latest version",
+    /** `when`: a time today ("3:05 PM"), else "Yesterday" or a date. */
+    lastChecked: (when: string) => `Last checked: ${when}`,
+    downloading: (version: string) => `Downloading version ${version}…`,
+    /** Sizes come from formatBytes ("12.4 MB of 48 MB"). */
+    downloadProgress: (done: string, total: string) => `${done} of ${total}`,
+    ready: (version: string) => `Version ${version} is ready`,
+    /** The title strip's gear while an update is ready (it wears a small dot). */
+    settingsLabel: "Settings (update ready)",
+    notesFailed: "Couldn't open the release notes",
+  },
+
+  /** Why a check, download or install failed (`UpdateStatus.errorCode`, `install_update`'s refusal). */
+  updateErrors: {
+    offline: "Couldn't check for updates. Check your internet connection.",
+    bad_signature: "The download couldn't be confirmed as KOOMPI's own, so it wasn't installed. KOOMPI Remote will try again later.",
+    session_active: "Finish your session first.",
+    failed: "The update couldn't be finished. KOOMPI Remote will try again later.",
+  } satisfies Record<UpdateErrorCode, string>,
 
   session: {
     connectingTitle: "Connecting",
@@ -662,6 +704,12 @@ export const en = {
     peerFilesOff: "Peer turns files off",
     peerFilesOn: "Peer turns files on",
     dragFiles: "Drag 2 files over the screen",
+    updates: "Updates",
+    updateAvailable: "A newer version is available",
+    updateUpToDate: "No update (up to date)",
+    updateOffline: "Update check fails: offline",
+    updateBadSignature: "Update fails: bad signature",
+    updateFailed: "Update fails: other error",
     toggleNetwork: "Toggle network online / offline",
     resetPermissions: "Reset OS permissions",
     reset: "Reset mock data",

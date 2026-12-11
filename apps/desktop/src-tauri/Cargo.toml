@@ -38,6 +38,15 @@ tauri-plugin-notification = "2"
 tauri-plugin-single-instance = "2"
 # File transfer: the native multi-file picker, opened from Rust (`choose_files_to_send`).
 tauri-plugin-dialog = "2"
+# Automatic updates (updater.rs), used from Rust only. 2.14 is the release for tauri 2.12+;
+# it needs Rust 1.90.
+tauri-plugin-updater = "2.14"
+# Version comparison for updates (the type the updater plugin hands over).
+semver = "1"
 
 [dev-dependencies]
 tempfile = "3.27"
+# updater.rs tests: real connection errors, to check which of them count as offline (with
+# the TLS provider the updater plugin installs before its requests).
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }

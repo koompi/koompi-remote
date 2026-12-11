@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "KOOMPI Remote",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "identifier": "org.koompi.remote",
   "build": {
     "frontendDist": "../dist",
@@ -66,6 +66,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -75,6 +76,23 @@
     ],
     "android": {
       "debugApplicationIdSuffix": ".debug"
+    },
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://raw.githubusercontent.com/koompi/koompi-remote/main/updates/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDRERjU2RTE5M0NCOTlDQjIKUldTeW5MazhHVzcxVGRFY1RDTElNMGpNdk5abnIvVCt2cVVrOHpzZGtwZ2ZrNjRPdFR6bTB6OCsK",
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

@@ -12,6 +12,11 @@
 # "Windows protected your PC" (More info > Run anyway).
 # The setup installs for the current user (no administrator needed) and fetches Microsoft
 # Edge WebView2 if the PC lacks it (Windows 10/11 normally have it).
+# Updates: with TAURI_SIGNING_PRIVATE_KEY (and its password) in the environment, from
+# `source packaging/signing-env.sh`, the setup is also signed for the updater and the
+# signature lands next to it ("..._x64-setup.exe.sig", for packaging/update-manifest.py).
+# The two variables reach the container by name only (`-e NAME`), never as values on the
+# command line. Without them the build makes no updater signature (packaging/RELEASING.md).
 # 15-25 minutes the first time; Docker volumes named koompi-remote-win-* keep the
 # toolchain, packages and compiled code, so later builds take a few minutes.
 # `docker volume rm $(docker volume ls -q -f name=koompi-remote-win-)` forgets them.
@@ -23,7 +28,17 @@ if [ "${1:-}" = check ]; then mode=check; shift; fi
 out="${1:-$here/out}"
 mkdir -p "$out"
 
-docker run --rm -e MODE="$mode" \
+# The updater signing key, by name only, when this shell has it.
+signing=()
+if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+  signing+=(-e TAURI_SIGNING_PRIVATE_KEY)
+  if [ -n "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD+set}" ]; then signing+=(-e TAURI_SIGNING_PRIVATE_KEY_PASSWORD); fi
+elif [ "$mode" = build ]; then
+  echo "note: no TAURI_SIGNING_PRIVATE_KEY, so no updater signature (source packaging/signing-env.sh for a release)" >&2
+fi
+
+# ${signing[@]+...}: an empty array is "unbound" for macOS bash 3.2 under set -u.
+docker run --rm -e MODE="$mode" ${signing[@]+"${signing[@]}"} \
   -v "$repo:/src:ro" -v "$out:/out" \
   -v koompi-remote-win-apt:/var/cache/apt/archives \
   -v koompi-remote-win-rust:/opt/rust \
@@ -64,10 +79,23 @@ docker run --rm -e MODE="$mode" \
       exit 0
     fi
 
-    (cd apps/desktop && pnpm tauri build --target $target --bundles nsis)
-    # Release file name without spaces: "KOOMPI_Remote_x.y.z_x64-setup.exe".
+    if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+      (cd apps/desktop && pnpm tauri build --target $target --bundles nsis)
+    else
+      # createUpdaterArtifacts needs the key; build the setup alone.
+      (cd apps/desktop && pnpm tauri build --target $target --bundles nsis \
+        --config "{\"bundle\":{\"createUpdaterArtifacts\":false}}")
+    fi
+    # Release file names without spaces: "KOOMPI_Remote_x.y.z_x64-setup.exe" and, when
+    # signed for the updater, "KOOMPI_Remote_x.y.z_x64-setup.exe.sig".
     for f in /opt/target/$target/release/bundle/nsis/*-setup.exe; do
       cp "$f" "/out/$(basename "$f" | tr " " _)"
+      sig="/out/$(basename "$f.sig" | tr " " _)"
+      if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ] && [ -f "$f.sig" ]; then
+        cp "$f.sig" "$sig"
+      else
+        rm -f "$sig" # an older signature would not match this setup
+      fi
     done
     ls -la /out
   '

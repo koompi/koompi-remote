@@ -13,7 +13,12 @@
  *
  * Dev controls: the "Mock" menu in the title bar, or `window.__krMock`
  * (simulateIncoming(), peerChat(), peerSendsFile(), failTransfer(),
- * peerSetsFileTransfer(), fileDrag(), toggleNetwork(), resetPermissions(), reset()).
+ * peerSetsFileTransfer(), fileDrag(), toggleNetwork(), resetPermissions(),
+ * updateAvailable(version), updateFails(code), updateUpToDate(), reset()).
+ *
+ * Updates: the first automatic check runs 10 s after start and finds
+ * nothing newer unless a dev control says otherwise; Restart to update
+ * reloads the page as the new version (reset() goes back to 0.1.4).
  */
 import type { Backend } from "../backend";
 import { MockServer } from "./server";

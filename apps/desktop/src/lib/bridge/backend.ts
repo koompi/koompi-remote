@@ -1,4 +1,13 @@
-import type { CommandName, Commands, EventName, Events, MenuCommand, NetworkStatus, TransferReasonCode } from "./contract";
+import type {
+  CommandName,
+  Commands,
+  EventName,
+  Events,
+  MenuCommand,
+  NetworkStatus,
+  TransferReasonCode,
+  UpdateErrorCode,
+} from "./contract";
 
 export type Unlisten = () => void;
 
@@ -56,6 +65,21 @@ export interface MockControls {
    */
   setNetwork(status: NetworkStatus, options?: { registered?: boolean }): void;
   resetPermissions(): void;
+  /**
+   * The update server offers `version` (default: the next patch version,
+   * "0.1.5" from 0.1.4): a check runs now
+   * and downloads it in the background (over `downloadMs`, default 6 s) to
+   * `ready`. Like an automatic check, so an offline failure stays quiet.
+   */
+  updateAvailable(version?: string, options?: { downloadMs?: number }): void;
+  /**
+   * Update checks fail with `code` from now on (one runs now): "offline" at
+   * the check, "bad_signature" after the download, "failed" partway through;
+   * "session_active" downloads fine and makes `install_update` refuse.
+   */
+  updateFails(code: UpdateErrorCode): void;
+  /** The update server has nothing newer (a check runs now). */
+  updateUpToDate(): void;
   reset(): void;
 }
 

@@ -248,6 +248,45 @@ export interface FileTransfer {
   savedName: string | null;
 }
 
+/**
+ * Automatic updates (docs/ARCHITECTURE.md §5.5). Rust checks a signed update
+ * manifest at start and every 6 hours, downloads a newer version in the
+ * background, and installs it only when the user asks (never during a session).
+ *
+ * - `idle`: no check has finished yet (or the last one was cleared).
+ * - `checking`: a check is running.
+ * - `up_to_date`: the last check found nothing newer.
+ * - `downloading`: a newer version is being downloaded (`downloaded` / `total`).
+ * - `ready`: downloaded and verified; `install_update` installs it and restarts.
+ * - `installing`: installing; the app is about to restart.
+ * - `error`: the last check or download failed (`errorCode`). The next
+ *   automatic check tries again.
+ */
+export type UpdateState = "idle" | "checking" | "up_to_date" | "downloading" | "ready" | "installing" | "error";
+export type UpdateErrorCode =
+  /** the update server could not be reached */
+  | "offline"
+  /** the download's signature did not match the KOOMPI key: refused */
+  | "bad_signature"
+  /** a session is connected: finish it first (install_update only) */
+  | "session_active"
+  /** anything else (disk, installer…) */
+  | "failed";
+export interface UpdateStatus {
+  state: UpdateState;
+  /** this app's version, e.g. "0.1.5" */
+  currentVersion: string;
+  /** the newer version when downloading / ready / installing, else null */
+  version: string | null;
+  /** bytes so far while downloading */
+  downloaded: number;
+  /** total bytes while downloading, if the server said */
+  total: number | null;
+  errorCode: UpdateErrorCode | null;
+  /** when the last check finished, ms since the epoch; null before the first */
+  checkedAt: number | null;
+}
+
 /** Text for system notifications, in the UI's language (Rust holds no prose). */
 export interface NotificationLabels {
   /** Body of the notification for a received file; "{file}" is replaced by its name. */
@@ -371,6 +410,21 @@ export interface Commands {
   reveal_transfer: { args: { sessionId: string; transferId: number }; result: void };
   /** Notification text in the UI's language; sent at start and when the language changes. */
   set_notification_labels: { args: { labels: NotificationLabels }; result: void };
+  /** The current update status (the UI asks at start; then `update-status` events). */
+  get_update_status: { args: Record<string, never>; result: UpdateStatus };
+  /**
+   * Check now (Settings › About › Check for updates). Resolves with the status
+   * once the check has finished (`ready` may follow later, after the download).
+   */
+  check_for_update: { args: Record<string, never>; result: UpdateStatus };
+  /**
+   * Install the downloaded version and restart the app. Only in state `ready`.
+   * Rejects with "session_active" while any session (viewer or host) is
+   * connected; the app is not restarted then.
+   */
+  install_update: { args: Record<string, never>; result: void };
+  /** Open the release page of the version in `UpdateStatus.version` (or this version) in the browser. */
+  open_release_notes: { args: Record<string, never>; result: void };
 }
 
 /** Every label of the macOS menu bar (`i18n` `menu`). */
@@ -479,6 +533,8 @@ export interface Events {
    * forward. Open that session's Files panel.
    */
   "open-files": { sessionId: string };
+  /** The update status changed (check started / finished, download progress at most ~4/s, ready, error). */
+  "update-status": UpdateStatus;
 }
 
 export type EventName = keyof Events;

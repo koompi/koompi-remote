@@ -11,6 +11,8 @@ import type {
   SessionInfo,
   SessionStats,
   Settings,
+  UpdateErrorCode,
+  UpdateStatus,
 } from "../lib/bridge";
 import { setLanguage } from "../i18n";
 import { createStore, useStore } from "../lib/store";
@@ -96,6 +98,21 @@ export interface AppState {
   settingsTab: SettingsTab;
   unattendedDialogOpen: boolean;
   fullscreen: boolean;
+
+  /** Automatic updates (app/updates.ts); null until Rust answers (or if it can't). */
+  update: UpdateStatus | null;
+  /**
+   * The user asked for the latest check (Settings › About › Check for
+   * updates), so its offline error is shown. Automatic checks that fail
+   * offline stay quiet; the next automatic check clears this.
+   */
+  updateCheckRequested: boolean;
+  /** "Later" on the Home notice: the version it hides, for this run only. */
+  updateNoticeDismissed: string | null;
+  /** The user pressed Restart to update in this run (a failure then shows on Home too). */
+  updateInstallStarted: boolean;
+  /** Why `install_update` refused (e.g. session_active), until the status changes or the user tries again. */
+  updateInstallError: UpdateErrorCode | null;
 }
 
 export const appStore = createStore<AppState>({
@@ -126,6 +143,11 @@ export const appStore = createStore<AppState>({
   settingsTab: "general",
   unattendedDialogOpen: false,
   fullscreen: false,
+  update: null,
+  updateCheckRequested: false,
+  updateNoticeDismissed: null,
+  updateInstallStarted: false,
+  updateInstallError: null,
 });
 
 // The UI language follows settings.language: Khmer until settings load, and

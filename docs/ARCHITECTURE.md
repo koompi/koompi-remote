@@ -461,7 +461,8 @@ list_sessions, submit_password, attach_video, send_input, select_display,
 set_session_quality, send_chat, send_clipboard_text, respond_incoming,
 update_session_permissions, list_recent, remove_recent, list_contacts,
 save_contact, delete_contact, forget_peer_key, set_app_menu, send_files,
-choose_files_to_send, cancel_transfer, reveal_transfer, set_notification_labels`
+choose_files_to_send, cancel_transfer, reveal_transfer, set_notification_labels,
+get_update_status, check_for_update, install_update, open_release_notes`
 
 File transfer (§3.1): `send_files` takes absolute paths (drag and drop);
 `choose_files_to_send` opens the native multi-file picker from Rust
@@ -492,7 +493,7 @@ UI converts line/page modes (1 line = 16 px) and coalesces per animation frame.
 ### 5.2 Events
 `local-info, session-updated, session-displays, session-stats, session-chat,
 session-clipboard, incoming-request, incoming-cancelled, auth-failed, menu-command,
-open-chat, file-transfer, open-files`
+open-chat, file-transfer, open-files, update-status`
 
 `menu-command` (macOS): a menu bar item was chosen; the UI runs the same action as
 the matching button (`app/appMenu.ts`). Close Window and Report a Problem are
@@ -571,6 +572,46 @@ command per frame — acks are sent by Rust when the frame is handed to the chan
 ### 5.4 Running two instances on one machine
 `KR_PROFILE=<name>` selects a separate data dir (identity, settings, contacts),
 so two app instances get two different PeerIds against one local server.
+
+
+### 5.5 Automatic updates
+
+Installed apps update themselves with tauri-plugin-updater, used from Rust only (no
+updater capability for the webview).
+
+- **Manifest**: `https://raw.githubusercontent.com/koompi/koompi-remote/main/updates/latest.json`
+  (Tauri's static JSON: `version`, `notes`, `pub_date`, `platforms` with
+  `darwin-aarch64` and `windows-x86_64`, each `{ signature, url }`, the URLs pointing
+  at the GitHub release assets). It lives in the repo, not in a release, so
+  pre-releases work and an update only reaches users when that file changes:
+  publish the release, test it, then commit the new `updates/latest.json`.
+  `packaging/update-manifest.py` writes it from the built `.sig` files.
+- **Signing**: every update is signed with the KOOMPI Remote updater key (minisign,
+  `pnpm tauri signer generate`); the public key is in tauri.conf.json
+  (`plugins.updater.pubkey`) and the app refuses anything else
+  (`bad_signature`). The private key stays on the release machine
+  (`~/.tauri/koompi-remote.key`, password in the macOS Keychain, service
+  `koompi-remote-updater`); `packaging/signing-env.sh` exports
+  `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` for a build and
+  never prints them. `bundle.createUpdaterArtifacts` makes the Mac build produce
+  `KOOMPI Remote.app.tar.gz` + `.sig` and the Windows build `…-setup.exe.sig`
+  (the setup itself is the Windows update). CI builds without the key and turns
+  updater artifacts off.
+- **When**: 10 s after start, then every 6 hours, plus `check_for_update`. A newer
+  version (semver, greater than the running one) is downloaded at once in the
+  background and kept in memory, verified; then state `ready`. Nothing installs
+  by itself.
+- **Installing** (`install_update`): refused with `session_active` while any session
+  (viewer or host) is connected, so a helper never drops a person they are helping.
+  Windows runs the NSIS setup in passive mode (`plugins.updater.windows.installMode`),
+  which closes the app, updates it for the current user (no administrator prompt)
+  and starts it again; macOS replaces the .app and the app restarts itself.
+- **Events**: `update-status` with the full `UpdateStatus` on every change
+  (download progress at most ~4/s). Errors are codes (`offline`, `bad_signature`,
+  `session_active`, `failed`); the UI words them. Offline is quiet: no error UI
+  unless the user asked for the check.
+- `open_release_notes` opens `https://github.com/koompi/koompi-remote/releases/tag/v<version>`
+  from Rust (the webview's opener scope stays KOOMPI sites only).
 
 ## 6. UI specification (apps/desktop/src)
 

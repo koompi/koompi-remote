@@ -4,6 +4,9 @@
 #   - MSI (WiX)          target/release/bundle/msi/
 # The installers are not code-signed yet: Windows SmartScreen will warn on
 # first run (More info > Run anyway).
+# CI has no updater signing key, so it builds without updater artifacts (no
+# .sig files): these installers are for testing, not for updates/latest.json.
+# Release builds are made locally (packaging/RELEASING.md).
 name: Windows build
 
 on:
@@ -57,7 +60,8 @@ jobs:
 
       - name: Build the app and installers
         working-directory: apps/desktop
-        run: pnpm tauri build
+        # bundle.createUpdaterArtifacts would need TAURI_SIGNING_PRIVATE_KEY.
+        run: pnpm tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
       - name: Upload installers
         uses: actions/upload-artifact@v4

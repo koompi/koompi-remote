@@ -34,6 +34,7 @@ import { PeerAddress } from "../../components/PeerAddress";
 import { useCopy } from "../../hooks/useCopy";
 import { LANGUAGE_NAMES, toLanguage, useT, type Strings } from "../../i18n";
 import type { OsPermissions, PermissionState, Quality, Settings, ThemePref } from "../../lib/bridge";
+import { UpdateRow } from "../updates/UpdateRow";
 import { SettingRow, SettingSection } from "./SettingRow";
 
 /** host, host:port, or a wss:// address (the backend validates fully). */
@@ -375,9 +376,8 @@ export function AboutSettings() {
         </Button>
       </div>
       <SettingSection>
-        <SettingRow label={t.settings.version}>
-          <span className="tabular text-sm text-muted select-text">{local?.appVersion ?? t.settings.unavailable}</span>
-        </SettingRow>
+        {/* "Version 0.1.4" with the updater's state and actions (features/updates). */}
+        <UpdateRow fallbackVersion={local?.appVersion ?? null} />
         <SettingRow label={t.settings.deviceId}>
           {local?.id ? (
             <PeerAddress id={local.id} selectable className="text-sm text-muted" />

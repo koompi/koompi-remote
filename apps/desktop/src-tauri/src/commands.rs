@@ -17,10 +17,11 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::dto::{
     self, Contact, FileTransfer, InputEvent, LocalInfo, NotificationLabels, Permissions, Quality, RecentSession,
-    SessionInfo, Settings, is_live,
+    SessionInfo, Settings, UpdateErrorCode, UpdateStatus, is_live,
 };
 use crate::settings::validate_password;
 use crate::state::{AppState, user_error};
+use crate::updater::{self, Updates};
 use crate::{contacts, recent, video};
 
 type CmdResult<T> = Result<T, String>;
@@ -352,6 +353,46 @@ pub async fn reveal_transfer(
 pub async fn set_notification_labels(state: State<'_, AppState>, labels: NotificationLabels) -> CmdResult<()> {
     state.set_notification_labels(labels);
     Ok(())
+}
+
+// ---------------------------------------------------------------- updates
+// updater.rs. These errors are `UpdateErrorCode` literals, not text.
+
+/// The current update status (the UI asks at start, then follows `update-status`).
+#[tauri::command]
+pub async fn get_update_status(updates: State<'_, Updates>) -> CmdResult<UpdateStatus> {
+    Ok(updates.status())
+}
+
+/// Check now. Resolves with the status once the check is over: `up_to_date`, `error`, or
+/// `downloading` (then `ready` follows by event). While an update is downloading, ready
+/// or installing, resolves at once with that status. Never rejects.
+#[tauri::command]
+pub async fn check_for_update(updates: State<'_, Updates>) -> CmdResult<UpdateStatus> {
+    Ok(updates.check_now().await)
+}
+
+/// Install the downloaded update and restart. Rejects with the bare code: "session_active"
+/// while any session (viewer or host) is connected, otherwise "failed" (nothing ready,
+/// this build cannot be replaced, or the installer failed). On Windows the app exits
+/// before replying.
+#[tauri::command]
+pub async fn install_update(state: State<'_, AppState>, updates: State<'_, Updates>) -> CmdResult<()> {
+    let session_active =
+        state.service_opt().is_some_and(|service| updater::any_session_connected(&service.sessions()));
+    updates.install(session_active).await.map_err(|code| code.as_str().to_string())
+}
+
+/// The GitHub release page of the downloaded version (else of this one), in the browser.
+/// Opened from Rust: the web view's opener scope stays KOOMPI sites only.
+#[tauri::command]
+pub async fn open_release_notes(app: AppHandle, updates: State<'_, Updates>) -> CmdResult<()> {
+    let failed = || UpdateErrorCode::Failed.as_str().to_string();
+    let url = updates.release_notes_url().ok_or_else(failed)?;
+    app.opener().open_url(url, None::<&str>).map_err(|e| {
+        log::error!("cannot open the release notes: {e}");
+        failed()
+    })
 }
 
 // ---------------------------------------------------------------- menu bar

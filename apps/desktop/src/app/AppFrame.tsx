@@ -1,5 +1,5 @@
 import { Gear, House } from "@gravity-ui/icons";
-import { Tabs } from "@heroui/react";
+import { Badge, Tabs } from "@heroui/react";
 import { useEffect } from "react";
 import { BrandMark } from "../components/BrandMark";
 import { IconButton } from "../components/IconButton";
@@ -17,6 +17,7 @@ import { useNotificationLabels } from "./files";
 import { NetworkChip } from "./NetworkChip";
 import { SessionTab } from "./SessionTab";
 import { HOME_TAB, useApp } from "./store";
+import { useUpdateReady } from "./updates";
 
 /** Inactive panels stay mounted (sessions keep their state) but are hidden. */
 const PANEL_CLASS = "relative mt-0 min-h-0 flex-1 p-0 data-[inert=true]:hidden";
@@ -34,6 +35,7 @@ export function AppFrame() {
   const activeTab = useApp((s) => s.activeTab);
   const homePage = useApp((s) => s.homePage);
   const fullscreen = useApp((s) => s.fullscreen);
+  const updateReady = useUpdateReady();
   useAppShortcuts();
   useAppMenu();
   useNotificationLabels();
@@ -90,9 +92,20 @@ export function AppFrame() {
           <div data-tauri-drag-region className="flex shrink-0 items-center gap-2">
             <DevMenu />
             <NetworkChip />
-            <IconButton label={t.app.settings} shortcut="," className="text-muted hover:text-foreground" onPress={() => openSettings()}>
-              <Gear className="size-4.5" />
-            </IconButton>
+            {/* A downloaded update waiting for a restart: a small dot in the
+                accent (the unread badges' colour; never saffron, never red),
+                named in the button's label. */}
+            <Badge.Anchor>
+              <IconButton
+                label={updateReady ? t.updates.settingsLabel : t.app.settings}
+                shortcut=","
+                className="text-muted hover:text-foreground"
+                onPress={() => openSettings()}
+              >
+                <Gear className="size-4.5" />
+              </IconButton>
+              {updateReady && <Badge color="accent" size="sm" aria-hidden="true" className="kr-gear-dot" />}
+            </Badge.Anchor>
           </div>
         </header>
 

@@ -34,6 +34,7 @@ import {
 } from "./seed";
 import { clearAll, load, save } from "./storage";
 import { MockTransfers, baseName } from "./transfers";
+import { MockUpdater } from "./updates";
 import { MOCK_DISPLAYS, SyntheticStream } from "./videoSource";
 
 interface MockChannel {
@@ -62,6 +63,8 @@ type Handlers = {
 };
 
 const IPC_DELAY_MS = 40;
+/** The mock's own version, until a pretend update installs a newer one. */
+const MOCK_APP_VERSION = "0.1.4";
 // A little longer than the UI's 30 s countdown, which answers first.
 const ACCEPT_TIMEOUT_MS = 31_000;
 // Viewers request everything, file transfer included (§3.1), and hosts allow it by default.
@@ -107,6 +110,7 @@ export class MockServer {
   private readonly dragHandlers = new Set<(event: FileDragEvent) => void>();
   private picks = 0;
   private peerFiles = 0;
+  private readonly updater: MockUpdater;
 
   constructor() {
     // Settings saved before the language setting existed default to Khmer, like Rust.
@@ -124,12 +128,19 @@ export class MockServer {
     this.osPermissions = load("osPermissions", defaultOsPermissions);
     const identity = load("identity", () => ({ id: randomPeerId(), fingerprint: randomFingerprint() }));
     this.identityId = identity.id;
+    // The version a pretend update installed (install_update reloads the page into it).
+    const appVersion = load<string>("updateInstalled", () => MOCK_APP_VERSION);
+    this.updater = new MockUpdater(
+      appVersion,
+      (status) => this.emitter.emit("update-status", status),
+      () => [...this.sessions.values()].some((s) => s.info.state === "connected"),
+    );
     this.local = {
       id: null,
       status: "connecting",
       displayName: this.settings.displayName,
       os: "macOS 15.2 (mock)",
-      appVersion: "0.1.0-dev",
+      appVersion,
       server: this.withPort(this.settings.server),
       fingerprint: identity.fingerprint,
     };
@@ -210,6 +221,9 @@ export class MockServer {
       this.osPermissions = defaultOsPermissions();
       save("osPermissions", this.osPermissions);
     },
+    updateAvailable: (version, options) => this.updater.available(version, options?.downloadMs),
+    updateFails: (code) => this.updater.fails(code),
+    updateUpToDate: () => this.updater.upToDate(),
     reset: () => {
       clearAll();
       location.reload();
@@ -322,6 +336,13 @@ export class MockServer {
     },
     // The browser can't show system notifications for the mock; nothing to keep.
     set_notification_labels: () => undefined,
+
+    get_update_status: () => this.updater.get(),
+    check_for_update: () => this.updater.check(),
+    install_update: () => this.updater.install(),
+    open_release_notes: () => {
+      console.info(`[mock] would open ${this.updater.releaseNotesUrl()} in the browser`);
+    },
 
     list_recent: () => this.recent,
     remove_recent: ({ peerId }) => {

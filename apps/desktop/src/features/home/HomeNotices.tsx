@@ -1,6 +1,6 @@
-import { CloudSlash, Display } from "@gravity-ui/icons";
-import { Alert, Button } from "@heroui/react";
-import { useState, type ReactNode } from "react";
+import { CircleArrowDown, CloudSlash, Display, TriangleExclamation } from "@gravity-ui/icons";
+import { Alert, Button, Spinner } from "@heroui/react";
+import { useId, useState, type ReactNode } from "react";
 import {
   dismissPermissionsBanner,
   openPermissionSettings,
@@ -9,24 +9,38 @@ import {
   refreshPermissions,
 } from "../../app/actions";
 import { useApp } from "../../app/store";
+import {
+  dismissUpdateNotice,
+  openReleaseNotes,
+  useSessionConnected,
+  useUpdateNotice,
+  type UpdateNotice as UpdateNoticeKind,
+} from "../../app/updates";
 import { useWindowFocus } from "../../hooks/useWindowFocus";
 import { useT } from "../../i18n";
+import { RestartButton } from "../updates/RestartButton";
 import { useMissingPermissions } from "./notices";
 
 /** "Try again" shows its spinner at least this long, so a quick answer still reads as a check. */
 const RETRY_MIN_MS = 900;
 
+/** At most this many notices at once, most urgent first. */
+const MAX_NOTICES = 2;
+
 /**
  * Compact notices above Home, at most two, most urgent first: the server
- * can't be reached, then (macOS) the screen permissions still missing. Each
- * is one line of title, one short line of detail and its actions; they
- * replace the first-run banner and the offline line under the address field.
- * The container is a polite live region, so a notice that appears is read.
+ * can't be reached, then (macOS) the screen permissions still missing, then
+ * a downloaded update waiting for a restart (which waits its turn when two
+ * are showing; Settings › About and the gear's dot still say so). Each is
+ * one line of title, one short line of detail and its actions; they replace
+ * the first-run banner and the offline line under the address field. The
+ * container is a polite live region, so a notice that appears is read.
  */
 export function HomeNotices() {
   const t = useT();
   const offline = useApp((s) => s.localInfo?.status === "offline");
   const missing = useMissingPermissions();
+  const update = useUpdateNotice();
   const [checking, setChecking] = useState(false);
 
   // The user usually comes back from System Settings by focusing the window.
@@ -40,41 +54,131 @@ export function HomeNotices() {
 
   const names = missing.map((kind) => t.notices[kind]).join(t.notices.and);
 
+  const notices: ReactNode[] = [];
+  if (offline) {
+    notices.push(
+      <Notice key="offline" icon={<CloudSlash className="size-4" />} title={t.notices.offlineTitle} body={t.notices.offlineBody}>
+        <Button size="sm" variant="ghost" className="rounded-full" onPress={() => openSettings("network")}>
+          {t.app.settings}
+        </Button>
+        <Button size="sm" variant="secondary" className="rounded-full" isPending={checking} onPress={() => void retry()}>
+          {t.notices.retry}
+        </Button>
+      </Notice>,
+    );
+  }
+  if (missing.length > 0) {
+    notices.push(
+      <Notice key="permissions" icon={<Display className="size-4" />} title={t.notices.permissionsTitle} body={t.notices.permissionsBody(names)}>
+        <Button size="sm" variant="ghost" className="rounded-full" onPress={dismissPermissionsBanner}>
+          {t.notices.later}
+        </Button>
+        <Button size="sm" variant="secondary" className="rounded-full" onPress={() => void openPermissionSettings(missing[0])}>
+          {t.notices.openSettings}
+        </Button>
+      </Notice>,
+    );
+  }
+  if (update) notices.push(<UpdateNotice key="update" kind={update} />);
+
   return (
     <div role="status" className="home-notices flex flex-col gap-2">
-      {offline && (
-        <Notice icon={<CloudSlash className="size-4" />} title={t.notices.offlineTitle} body={t.notices.offlineBody}>
-          <Button size="sm" variant="ghost" className="rounded-full" onPress={() => openSettings("network")}>
-            {t.app.settings}
-          </Button>
-          <Button size="sm" variant="secondary" className="rounded-full" isPending={checking} onPress={() => void retry()}>
-            {t.notices.retry}
-          </Button>
-        </Notice>
-      )}
-      {missing.length > 0 && (
-        <Notice icon={<Display className="size-4" />} title={t.notices.permissionsTitle} body={t.notices.permissionsBody(names)}>
-          <Button size="sm" variant="ghost" className="rounded-full" onPress={dismissPermissionsBanner}>
-            {t.notices.later}
-          </Button>
-          <Button size="sm" variant="secondary" className="rounded-full" onPress={() => void openPermissionSettings(missing[0])}>
-            {t.notices.openSettings}
-          </Button>
-        </Notice>
-      )}
+      {notices.slice(0, MAX_NOTICES)}
     </div>
   );
 }
 
-function Notice({ icon, title, body, children }: { icon: ReactNode; title: string; body: string; children: ReactNode }) {
+/**
+ * A downloaded update. It never interrupts: no dialog, no toast, nothing
+ * during a session but this notice on Home, where Restart waits (disabled,
+ * with the reason as its detail) until no session is connected.
+ */
+function UpdateNotice({ kind }: { kind: UpdateNoticeKind }) {
+  const t = useT();
+  const update = useApp((s) => s.update);
+  const installError = useApp((s) => s.updateInstallError);
+  const inSession = useSessionConnected();
+  const reasonId = useId();
+  if (!update) return null;
+
+  if (kind === "installing") {
+    return (
+      <Notice
+        status="default"
+        icon={<Spinner color="current" size="sm" />}
+        title={t.updates.restartingTitle}
+        body={t.updates.restartingBody}
+      />
+    );
+  }
+
+  if (kind === "failed") {
+    return (
+      <Notice
+        icon={<TriangleExclamation className="size-4" />}
+        title={t.updates.failedTitle}
+        body={t.updateErrors[update.errorCode ?? "failed"]}
+      >
+        <Button size="sm" variant="ghost" className="rounded-full" onPress={dismissUpdateNotice}>
+          {t.common.close}
+        </Button>
+      </Notice>
+    );
+  }
+
+  // Rust's own refusal counts too: it may know of a session this window doesn't.
+  const body =
+    inSession || installError === "session_active"
+      ? t.updates.finishSession
+      : installError
+        ? t.updateErrors[installError]
+        : t.updates.readyBody;
+
   return (
-    <Alert status="warning" className="home-notice home-surface glass kr-rise items-center gap-3 rounded-2xl">
+    <Notice
+      status="default"
+      icon={<CircleArrowDown className="size-4" />}
+      title={t.updates.readyTitle(update.version ?? update.currentVersion)}
+      body={body}
+      bodyId={reasonId}
+    >
+      <Button size="sm" variant="ghost" className="rounded-full" onPress={dismissUpdateNotice}>
+        {t.updates.later}
+      </Button>
+      <Button size="sm" variant="ghost" className="rounded-full" onPress={openReleaseNotes}>
+        {t.updates.whatsNew}
+      </Button>
+      <RestartButton variant="secondary" describedBy={reasonId} />
+    </Notice>
+  );
+}
+
+function Notice({
+  icon,
+  title,
+  body,
+  bodyId,
+  status = "warning",
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  body: string;
+  bodyId?: string;
+  /** Warning for a problem; default (the icon in the text colour) for news like an update. */
+  status?: "warning" | "default";
+  children?: ReactNode;
+}) {
+  return (
+    <Alert status={status} className="home-notice home-surface glass kr-rise items-center gap-3 rounded-2xl">
       <Alert.Indicator className="home-notice__icon">{icon}</Alert.Indicator>
       <Alert.Content className="min-w-0">
         <Alert.Title>{title}</Alert.Title>
-        <Alert.Description className="text-pretty">{body}</Alert.Description>
+        <Alert.Description id={bodyId} className="text-pretty">
+          {body}
+        </Alert.Description>
       </Alert.Content>
-      <div className="flex shrink-0 items-center gap-1.5">{children}</div>
+      {children && <div className="flex shrink-0 items-center gap-1.5">{children}</div>}
     </Alert>
   );
 }

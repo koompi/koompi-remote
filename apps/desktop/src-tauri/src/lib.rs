@@ -5,6 +5,7 @@
 //! * Data dir: `kr_session::default_data_dir(KR_PROFILE)`, shared with kr-cli
 //!   (`identity.key`, `settings.json`, `contacts.json`, `recent.json`).
 //! * Received files: the user's Downloads folder (never opened or run).
+//! * Updates: updater.rs (tauri-plugin-updater, used from Rust only).
 //! * Threads: commands are async (async runtime), the event pump is a task,
 //!   video sinks run on kr-session's tasks; the main thread only runs the UI.
 
@@ -20,6 +21,7 @@ mod settings;
 mod state;
 mod store;
 mod thumbnail;
+mod updater;
 mod video;
 
 use std::sync::Arc;
@@ -56,6 +58,8 @@ pub fn run() {
         // The file picker of `choose_files_to_send`, opened from Rust only:
         // no `dialog:` permission is granted to the web view.
         .plugin(tauri_plugin_dialog::init())
+        // Automatic updates (updater.rs), from Rust only: no `updater:` permission either.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| setup(app).map_err(Into::into))
         .on_menu_event(menu::on_event)
         .invoke_handler(tauri::generate_handler![
@@ -90,6 +94,10 @@ pub fn run() {
             commands::cancel_transfer,
             commands::reveal_transfer,
             commands::set_notification_labels,
+            commands::get_update_status,
+            commands::check_for_update,
+            commands::install_update,
+            commands::open_release_notes,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the KOOMPI Remote app");
@@ -178,6 +186,8 @@ fn setup(app: &mut tauri::App) -> Result<(), String> {
 
     let state = AppState::new(identity, os, app_version, stores, service);
     app.manage(state.clone());
+    // First check 10 s from now, then every 6 hours (ARCHITECTURE §5.5).
+    app.manage(updater::Updates::start(app.handle()));
     if let Some(target) = launch_target(std::env::args().skip(1)) {
         spawn_connect(state.clone(), target);
     }
@@ -313,6 +323,16 @@ mod tests {
         let area = rect(-1366, 200, 1366, 728);
         let fit = fit_in(area, rect(-1300, 150, 1196, 799), (16, 39)).unwrap();
         assert_eq!(fit, Fit { x: -1281, y: 200, inner: (1180, 689) });
+    }
+
+    #[test]
+    fn the_windows_installer_shows_the_app_icon() {
+        // Without it NSIS uses its generic installer icon for the setup .exe.
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json is JSON");
+        let icon = conf["bundle"]["windows"]["nsis"]["installerIcon"].as_str().expect("installerIcon is set");
+        assert_eq!(icon, "icons/icon.ico");
+        assert!(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(icon).is_file());
     }
 
     #[test]

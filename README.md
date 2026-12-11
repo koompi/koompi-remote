@@ -20,8 +20,10 @@ pnpm dev                               # UI only, in a browser, with a mock back
 
 ## Installers
 
-- **macOS**: `cd apps/desktop && pnpm tauri build` on a Mac (`.app` and `.dmg` in
-  `target/release/bundle/`).
+- **macOS**: `cd apps/desktop && pnpm tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'`
+  on a Mac (`.app` and `.dmg` in `target/release/bundle/`). A plain `pnpm tauri build`
+  also signs the update archive and needs the updater key: release builds follow
+  [packaging/RELEASING.md](packaging/RELEASING.md).
 - **Windows (x64)**: `packaging/windows/build-in-docker.sh` on macOS or Linux with Docker
   gives `packaging/windows/out/KOOMPI_Remote_x.y.z_x64-setup.exe`: MinGW cross-build packed
   by Tauri's NSIS bundler, the same approach as KOOMPI Lab. The first run takes about

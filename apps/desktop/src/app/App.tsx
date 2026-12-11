@@ -11,6 +11,7 @@ import { bootstrap, notifyError } from "./actions";
 import { AppFrame } from "./AppFrame";
 import { startFileTransfers } from "./files";
 import { useApp } from "./store";
+import { startUpdates } from "./updates";
 
 /** Applies settings.theme ("system" | "light" | "dark") to <html> via HeroUI's useTheme. */
 function useThemeFromSettings() {
@@ -61,6 +62,22 @@ export function App() {
         else cleanup = unlisten;
       })
       .catch((error) => console.warn("file transfer events unavailable", error));
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, []);
+
+  // Automatic updates: the current status, then `update-status` events.
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    let cancelled = false;
+    startUpdates()
+      .then((unlisten) => {
+        if (cancelled) unlisten();
+        else cleanup = unlisten;
+      })
+      .catch((error) => console.warn("update events unavailable", error));
     return () => {
       cancelled = true;
       cleanup?.();

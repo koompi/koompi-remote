@@ -17,6 +17,8 @@
  *   (identity) key / fingerprint .... កូនសោ / ស្នាមសម្គាល់កូនសោ
  *   file / folder / disk ............ ឯកសារ / ថត / ថាស  (REVIEW: added with file transfer)
  *   send / receive (a file) ......... ផ្ញើ / ទទួល
+ *   update / version ................ ធ្វើបច្ចុប្បន្នភាព / កំណែ  (REVIEW: added with updates)
+ *   restart / download / install .... ចាប់ផ្ដើមឡើងវិញ / ទាញយក / ដំឡើង
  *
  * "KOOMPI Remote", macOS pane names (System Settings, Screen Recording,
  * Accessibility), the Downloads folder and key names (Ctrl, Enter…) stay in
@@ -223,6 +225,38 @@ export const km: Strings = {
     screenRecording: "Screen Recording",
     accessibility: "Accessibility",
     later: "ពេលក្រោយ",
+  },
+
+  updates: {
+    readyTitle: (version) => `KOOMPI Remote ${version} រួចរាល់ហើយ`, // REVIEW: new (updates)
+    readyBody: "ចាប់ផ្ដើម KOOMPI Remote ឡើងវិញ ដើម្បីប្រើកំណែថ្មីនេះ។", // REVIEW: new (updates)
+    finishSession: "សូមបញ្ចប់វគ្គរបស់អ្នកជាមុនសិន។", // REVIEW: new (updates)
+    // Shorter than the English ("Restart to update"); the title and body say it updates.
+    restart: "ចាប់ផ្ដើមឡើងវិញ", // REVIEW: new (updates)
+    whatsNew: "មានអ្វីថ្មី", // REVIEW: new (updates)
+    later: "ពេលក្រោយ", // REVIEW: new (updates)
+    restartingTitle: "កំពុងចាប់ផ្ដើមឡើងវិញ ដើម្បីធ្វើបច្ចុប្បន្នភាព…", // REVIEW: new (updates)
+    restartingBody: "KOOMPI Remote នឹងបិទ ហើយបើកឡើងវិញដោយខ្លួនឯង។", // REVIEW: new (updates)
+    failedTitle: "មិនអាចធ្វើបច្ចុប្បន្នភាព KOOMPI Remote បានទេ", // REVIEW: new (updates)
+    version: (version) => `កំណែ ${version}`, // REVIEW: new (updates)
+    autoHint: "KOOMPI Remote ពិនិត្យរកកំណែថ្មីដោយខ្លួនឯង ហើយសួរអ្នកជាមុនសិន មុនពេលដំឡើង។", // REVIEW: new (updates)
+    check: "ពិនិត្យរកកំណែថ្មី", // REVIEW: new (updates)
+    checking: "កំពុងពិនិត្យរកកំណែថ្មី…", // REVIEW: new (updates)
+    upToDate: "អ្នកកំពុងប្រើកំណែថ្មីបំផុត", // REVIEW: new (updates)
+    lastChecked: (when) => `ពិនិត្យចុងក្រោយ៖ ${when}`, // REVIEW: new (updates)
+    downloading: (version) => `កំពុងទាញយកកំណែ ${version}…`, // REVIEW: new (updates)
+    downloadProgress: (done, total) => `${done} / ${total}`, // REVIEW: new (updates)
+    ready: (version) => `កំណែ ${version} រួចរាល់ហើយ`, // REVIEW: new (updates)
+    settingsLabel: "ការកំណត់ (មានកំណែថ្មីរួចរាល់)", // REVIEW: new (updates)
+    notesFailed: "មិនអាចបើកព័ត៌មានអំពីកំណែថ្មីបានទេ", // REVIEW: new (updates)
+  },
+
+  updateErrors: {
+    offline: "មិនអាចពិនិត្យរកកំណែថ្មីបានទេ។ សូមពិនិត្យការតភ្ជាប់អ៊ីនធឺណិតរបស់អ្នក។", // REVIEW: new (updates)
+    bad_signature:
+      "មិនអាចបញ្ជាក់ថាឯកសារដែលបានទាញយកមកពី KOOMPI ពិតប្រាកដទេ ដូច្នេះវាមិនត្រូវបានដំឡើងទេ។ KOOMPI Remote នឹងសាកល្បងម្ដងទៀតនៅពេលក្រោយ។", // REVIEW: new (updates)
+    session_active: "សូមបញ្ចប់វគ្គរបស់អ្នកជាមុនសិន។", // REVIEW: new (updates)
+    failed: "មិនអាចបញ្ចប់ការធ្វើបច្ចុប្បន្នភាពបានទេ។ KOOMPI Remote នឹងសាកល្បងម្ដងទៀតនៅពេលក្រោយ។", // REVIEW: new (updates)
   },
 
   session: {
@@ -632,6 +666,12 @@ export const km: Strings = {
     peerFilesOff: "ម្ខាងទៀតបិទការផ្ទេរឯកសារ", // REVIEW: new (dev menu)
     peerFilesOn: "ម្ខាងទៀតបើកការផ្ទេរឯកសារ", // REVIEW: new (dev menu)
     dragFiles: "អូសឯកសារ 2 មកលើអេក្រង់", // REVIEW: new (dev menu)
+    updates: "ការធ្វើបច្ចុប្បន្នភាព", // REVIEW: new (updates)
+    updateAvailable: "មានកំណែថ្មីជាងនេះ", // REVIEW: new (updates)
+    updateUpToDate: "គ្មានកំណែថ្មី (ថ្មីបំផុតហើយ)", // REVIEW: new (updates)
+    updateOffline: "ការពិនិត្យរកកំណែថ្មីបរាជ័យ៖ អហ្វឡាញ", // REVIEW: new (updates)
+    updateBadSignature: "ការធ្វើបច្ចុប្បន្នភាពបរាជ័យ៖ ហត្ថលេខាមិនត្រឹមត្រូវ", // REVIEW: new (updates)
+    updateFailed: "ការធ្វើបច្ចុប្បន្នភាពបរាជ័យ៖ បញ្ហាផ្សេងទៀត", // REVIEW: new (updates)
     toggleNetwork: "បិទ ឬបើកបណ្ដាញ",
     resetPermissions: "កំណត់សិទ្ធិប្រព័ន្ធឡើងវិញ",
     reset: "លុបទិន្នន័យសាកល្បង",

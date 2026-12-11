@@ -22,6 +22,8 @@ pub mod event {
     pub const OPEN_CHAT: &str = "open-chat";
     pub const FILE_TRANSFER: &str = "file-transfer";
     pub const OPEN_FILES: &str = "open-files";
+    /// Automatic updates (updater.rs).
+    pub const UPDATE_STATUS: &str = "update-status";
 }
 
 // ---------------------------------------------------------------- shared types
@@ -456,6 +458,69 @@ pub struct OpenFiles {
     pub session_id: String,
 }
 
+// ---------------------------------------------------------------- automatic updates
+
+/// contract.ts `UpdateState` (updater.rs, ARCHITECTURE §5.5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateState {
+    Idle,
+    Checking,
+    UpToDate,
+    Downloading,
+    Ready,
+    Installing,
+    Error,
+}
+
+impl UpdateState {
+    #[cfg(test)]
+    pub const ALL: [Self; 7] =
+        [Self::Idle, Self::Checking, Self::UpToDate, Self::Downloading, Self::Ready, Self::Installing, Self::Error];
+}
+
+/// contract.ts `UpdateErrorCode`. [`UpdateErrorCode::as_str`] is also what
+/// `install_update` / `open_release_notes` reject with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateErrorCode {
+    Offline,
+    BadSignature,
+    SessionActive,
+    Failed,
+}
+
+impl UpdateErrorCode {
+    #[cfg(test)]
+    pub const ALL: [Self; 4] = [Self::Offline, Self::BadSignature, Self::SessionActive, Self::Failed];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Offline => "offline",
+            Self::BadSignature => "bad_signature",
+            Self::SessionActive => "session_active",
+            Self::Failed => "failed",
+        }
+    }
+}
+
+/// The `update-status` event and the result of `get_update_status` /
+/// `check_for_update`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateStatus {
+    pub state: UpdateState,
+    /// This app's version.
+    pub current_version: String,
+    /// The newer version while downloading / ready / installing.
+    pub version: Option<String>,
+    pub downloaded: u64,
+    pub total: Option<u64>,
+    pub error_code: Option<UpdateErrorCode>,
+    /// When the last check finished (ms since the epoch).
+    pub checked_at: Option<u64>,
+}
+
 // ---------------------------------------------------------------- peer ids
 
 /// Parse a peer address as typed by the user ("123 456 789", "123-456-789").
@@ -737,6 +802,7 @@ mod tests {
             event::OPEN_CHAT,
             event::FILE_TRANSFER,
             event::OPEN_FILES,
+            event::UPDATE_STATUS,
         ]
         .iter()
         .map(|s| s.to_string())
@@ -1019,6 +1085,62 @@ mod tests {
 
         let v = serde_json::to_value(OpenFiles { session_id: "s".into() }).unwrap();
         assert_eq!(keys(&v), sorted(&["sessionId"]));
+    }
+
+    #[test]
+    fn update_status_matches_contract() {
+        let status = UpdateStatus {
+            state: UpdateState::Downloading,
+            current_version: "0.1.5".into(),
+            version: Some("0.1.6".into()),
+            downloaded: 4_096,
+            total: Some(9_627_904),
+            error_code: None,
+            checked_at: Some(1_765_440_000_000),
+        };
+        let v = serde_json::to_value(&status).unwrap();
+        let ours: std::collections::BTreeSet<String> = keys(&v).into_iter().collect();
+        assert_eq!(ours, contract_interface_keys("UpdateStatus"));
+        assert_eq!(v["state"], "downloading");
+        assert_eq!(v["currentVersion"], "0.1.5");
+        assert_eq!(v["version"], "0.1.6");
+        assert_eq!(v["downloaded"], 4_096);
+        assert_eq!(v["total"], 9_627_904);
+        assert_eq!(v["errorCode"], Value::Null);
+        assert_eq!(v["checkedAt"], 1_765_440_000_000u64);
+
+        let failed = UpdateStatus {
+            state: UpdateState::Error,
+            version: None,
+            downloaded: 0,
+            total: None,
+            error_code: Some(UpdateErrorCode::BadSignature),
+            checked_at: None,
+            ..status
+        };
+        let v = serde_json::to_value(&failed).unwrap();
+        assert_eq!(v["state"], "error");
+        assert_eq!(v["errorCode"], "bad_signature");
+        assert_eq!(v["version"], Value::Null);
+        assert_eq!(v["total"], Value::Null);
+        assert_eq!(v["checkedAt"], Value::Null);
+    }
+
+    #[test]
+    fn update_literals_match_contract_unions() {
+        let literal = |v: Value| v.as_str().unwrap().to_string();
+        let states: std::collections::BTreeSet<String> =
+            UpdateState::ALL.iter().map(|s| literal(serde_json::to_value(s).unwrap())).collect();
+        assert_eq!(states.len(), UpdateState::ALL.len());
+        assert_eq!(states, contract_union("UpdateState"));
+        let codes: std::collections::BTreeSet<String> =
+            UpdateErrorCode::ALL.iter().map(|c| literal(serde_json::to_value(c).unwrap())).collect();
+        assert_eq!(codes.len(), UpdateErrorCode::ALL.len());
+        assert_eq!(codes, contract_union("UpdateErrorCode"));
+        // the rejection text of install_update is the same literal
+        for code in UpdateErrorCode::ALL {
+            assert_eq!(literal(serde_json::to_value(code).unwrap()), code.as_str());
+        }
     }
 
     #[test]

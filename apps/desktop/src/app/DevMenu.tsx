@@ -69,6 +69,21 @@ export function DevMenu() {
         controls.fileDrag("over");
         setTimeout(() => controls.fileDrag("drop"), 2500);
         break;
+      case "update-available":
+        controls.updateAvailable();
+        break;
+      case "update-up-to-date":
+        controls.updateUpToDate();
+        break;
+      case "update-offline":
+        controls.updateFails("offline");
+        break;
+      case "update-bad-signature":
+        controls.updateFails("bad_signature");
+        break;
+      case "update-failed":
+        controls.updateFails("failed");
+        break;
       case "network":
         controls.toggleNetwork();
         break;
@@ -123,6 +138,22 @@ export function DevMenu() {
             ))}
           </Dropdown.Section>
           <Separator />
+          <Dropdown.Section>
+            <Header>{t.dev.updates}</Header>
+            {(
+              [
+                ["update-available", t.dev.updateAvailable],
+                ["update-up-to-date", t.dev.updateUpToDate],
+                ["update-offline", t.dev.updateOffline],
+                ["update-bad-signature", t.dev.updateBadSignature],
+                ["update-failed", t.dev.updateFailed],
+              ] as const
+            ).map(([id, label]) => (
+              <Dropdown.Item key={id} id={id} textValue={label}>
+                <Label>{label}</Label>
+              </Dropdown.Item>
+            ))}
+          </Dropdown.Section>          <Separator />
           <Dropdown.Section>
             <Dropdown.Item id="network" textValue={t.dev.toggleNetwork}>
               <Label>{t.dev.toggleNetwork}</Label>
