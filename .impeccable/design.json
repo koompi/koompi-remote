@@ -569,11 +569,6 @@
         "purpose": "Tile background, plate opacity and filter, dock contents."
       },
       {
-        "name": "dock-slide",
-        "value": "220ms",
-        "purpose": "Dock tucking; off under reduced motion."
-      },
-      {
         "name": "escape-hold",
         "value": "1000ms",
         "purpose": "Holding Escape releases the keyboard from the remote screen."
@@ -599,7 +594,7 @@
       },
       {
         "name": "stats",
-        "value": "1180px (width, session stats in dock)"
+        "value": "1440px (width, session stats in dock)"
       },
       {
         "name": "page-wide",
@@ -652,8 +647,8 @@
       "name": "Session Dock",
       "kind": "nav",
       "refersTo": "button-dock",
-      "description": "Floating bottom-centre dock: labelled ghost pills, End isolated by space and the only red.",
-      "html": "<div class=\"ds-dock\"><button class=\"ds-dock-btn\">Screen &amp; quality</button><button class=\"ds-dock-btn\">Keyboard &amp; clipboard</button><button class=\"ds-dock-btn\">Chat</button><span class=\"ds-dock-sep\"></span><button class=\"ds-dock-end\">End</button></div>",
+      "description": "Bottom-centre dock in its own band under the remote screen (never over it): 32px ghost pills with short labels, End isolated by space and the only red.",
+      "html": "<div class=\"ds-dock\"><button class=\"ds-dock-btn\">Screen</button><button class=\"ds-dock-btn\">Keyboard</button><button class=\"ds-dock-btn\">Chat</button><span class=\"ds-dock-sep\"></span><button class=\"ds-dock-end\">End</button></div>",
       "css": ".ds-dock{display:inline-flex;align-items:center;gap:4px;padding:8px;border-radius:9999px;background:rgba(14,42,82,0.88);border:1px solid rgba(251,251,249,0.1);box-shadow:0 20px 48px -24px rgba(8,16,28,0.85);backdrop-filter:blur(14px) saturate(1.2);font-family:'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif}.ds-dock-btn{height:40px;padding:0 16px 0 14px;border:none;border-radius:9999px;background:transparent;color:#FBFBF9;font:400 13px/1 'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif;cursor:pointer;transition:background-color 160ms}.ds-dock-btn:hover{background:rgba(251,251,249,0.08)}.ds-dock-btn:focus-visible,.ds-dock-end:focus-visible{outline:2px solid #38A7C8;outline-offset:2px}.ds-dock-sep{width:1px;height:24px;margin:0 12px 0 16px;background:rgba(251,251,249,0.09)}.ds-dock-end{height:40px;padding:0 20px 0 16px;border:none;border-radius:9999px;background:#C81E3A;color:#fff;font:500 13px/1 'Lexend Variable','Lexend','Kantumruy Pro Variable','Kantumruy Pro',system-ui,sans-serif;cursor:pointer}.ds-dock-end:hover{background:#B30F30}"
     },
     {
@@ -707,7 +702,7 @@
   ],
   "narrative": {
     "northStar": "Lacquer & Gold Leaf",
-    "overview": "KOOMPI Remote is Khmer lacquerware rendered in the KOOMPI brand's own colours. The window body is flat Remote Navy, laid with a faint tone-on-tone Kbach lattice, and the working surfaces sit on it as clear-coat glass: a tone shift under a blur, never a sheen. One accent, Saffron, is spent only on trust: this device's ID, live connections, verified keys, the host-session banner rim. Everywhere else the palette is navy, Paper and status colour used in software only. Colour proper lives inside plates (device thumbnails and the remote screen), which sit on Night so the remote desktop's own colours read true.\n\nThe system is code-led and built for Operate mode on a desktop window from 900×600 to full HD and up. Home is bilaterally symmetric and holds as few surfaces as it needs: compact notices when something needs attention, one connect surface with two equal columns (\"Get help\" with the saffron ID, \"Help someone\" with the ID field and the Connect pill) split by an inset hairline, the devices panel below, and a \"More from KOOMPI\" section when there is room. Home has no dock: Settings is the title strip's gear and Add device is the \"+\" in the devices header. A session is a remote screen on Night with one floating glass dock: Screen & quality, Keyboard & clipboard, Chat, then End, isolated by space and the only red. Density follows the room Home actually has (container queries on window height), and the thumbnail plates are fitted so the first row of tiles stays whole wherever the layout allows.\n\nProvenance: the direction was rolled with `impeccable concept-seed --scope direction --mode operate` (DIRECTION CONCEPT SEED key 6b874ae3f8f60f97f8fc90372f725173, SEED REFERENCE seed:e6d1028774540420, ASSIGNED INDEX 5, Khmer lacquerware and gold leaf; `--check-seed` reports SEED KNOWN); the owner picked the assigned card. The owner then made the KOOMPI brand guidelines 1.0 binding, which re-coloured the world: gold leaf became Saffron, the ground became flat Remote Navy, gradients went away. Interaction patterns were informed by Apple references found through Mobbin research (Apple Home tiles that restyle in place, call-app floating bottom bars with End set apart, macOS overlay title bars, Settings sidebars).",
+    "overview": "KOOMPI Remote is Khmer lacquerware rendered in the KOOMPI brand's own colours. The window body is flat Remote Navy, laid with a faint tone-on-tone Kbach lattice, and the working surfaces sit on it as clear-coat glass: a tone shift under a blur, never a sheen. One accent, Saffron, is spent only on trust: this device's ID, live connections, verified keys, the host-session banner rim. Everywhere else the palette is navy, Paper and status colour used in software only. Colour proper lives inside plates (device thumbnails and the remote screen), which sit on Night so the remote desktop's own colours read true.\n\nThe system is code-led and built for Operate mode on a desktop window from 900×600 to full HD and up. Home is bilaterally symmetric and holds as few surfaces as it needs: compact notices when something needs attention, one connect surface with two equal columns (\"Get help\" with the saffron ID, \"Help someone\" with the ID field and the Connect pill) split by an inset hairline, the devices panel below, and under them a \"More from KOOMPI\" row of editorial cards that Home scrolls to. Home has no dock: Settings is the title strip's gear and Add device is the \"+\" in the devices header. A session is a remote screen on Night with one floating glass dock: Screen & quality, Keyboard & clipboard, Chat, then End, isolated by space and the only red. Density follows the room Home actually has (container queries on window height), and the thumbnail plates are fitted so the first row of tiles stays whole wherever the layout allows.\n\nProvenance: the direction was rolled with `impeccable concept-seed --scope direction --mode operate` (DIRECTION CONCEPT SEED key 6b874ae3f8f60f97f8fc90372f725173, SEED REFERENCE seed:e6d1028774540420, ASSIGNED INDEX 5, Khmer lacquerware and gold leaf; `--check-seed` reports SEED KNOWN); the owner picked the assigned card. The owner then made the KOOMPI brand guidelines 1.0 binding, which re-coloured the world: gold leaf became Saffron, the ground became flat Remote Navy, gradients went away. Interaction patterns were informed by Apple references found through Mobbin research (Apple Home tiles that restyle in place, call-app floating bottom bars with End set apart, macOS overlay title bars, Settings sidebars).",
     "keyCharacteristics": [
       "Flat Remote Navy ground, KOOMPI Navy surfaces, Night behind the remote screen; no gradients anywhere.",
       "One accent, Saffron, on trust only, on navy only, at most about 5% of a layout.",
@@ -736,7 +731,7 @@
       },
       {
         "name": "The Colour In Plates Rule",
-        "body": "Chroma lives inside plates (thumbnails, the remote screen, and the product tiles in \"More from KOOMPI\", which are plates of another product's colour). The chrome around them stays navy, Paper and status.",
+        "body": "Chroma lives inside plates (thumbnails, the remote screen, and the card art and product tiles in \"More from KOOMPI\", which are plates of another product's world). The chrome around them stays navy, Paper and status.",
         "section": "colors"
       },
       {
@@ -766,7 +761,7 @@
       },
       {
         "name": "The First Row Wins Rule",
-        "body": "Spare room goes to the devices panel's first row before anything optional: plates shrink to keep names, status and addresses whole, and \"More from KOOMPI\" gives way before the tiles lose room.",
+        "body": "Spare room goes to the devices panel's first row before anything optional: plates shrink to keep names, status and addresses whole, and \"More from KOOMPI\" waits below the fold rather than take their room (the plates give up at most 24px, only so its header can show whole at the fold).",
         "section": "layout"
       },
       {
@@ -796,7 +791,7 @@
       "Do set Khmer at line-height 1.8 at every size, with no letter-spacing or uppercase.",
       "Do keep all text on surfaces; the Kbach lattice shows only in gutters.",
       "Do keep light-theme Home surfaces plain Paper on Canvas at rest, with 6% Ink lines inside them.",
-      "Do let optional content (\"More from KOOMPI\") give way before the first row of device tiles loses its names.",
+      "Do keep optional content (\"More from KOOMPI\") below the first screen rather than let it cost the first row of device tiles.",
       "Do restyle a tile in place for state, and always pair a status dot or ring with the state in words.",
       "Do isolate End by space and a rule, and keep it the only red in a dock.",
       "Do give every glass surface its opaque fallback (KOOMPI Navy, Paper in light) for Linux and reduced transparency.",

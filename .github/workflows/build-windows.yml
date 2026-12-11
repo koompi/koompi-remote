@@ -53,7 +53,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Test the Windows-specific crates
-        run: cargo test --locked -p kr-input -p kr-media -p kr-net -p kr-proto
+        run: cargo test --locked --no-fail-fast -p kr-input -p kr-media -p kr-net -p kr-proto
 
       - name: Build the app and installers
         working-directory: apps/desktop

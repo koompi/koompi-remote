@@ -12,6 +12,7 @@ mod contacts;
 mod dto;
 mod events;
 mod known_keys;
+mod menu;
 mod platform;
 mod recent;
 mod settings;
@@ -35,6 +36,7 @@ pub fn run() {
         .plugin(tauri_plugin_log::Builder::default().level(log::LevelFilter::Info).build())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| setup(app).map_err(Into::into))
+        .on_menu_event(menu::on_event)
         .invoke_handler(tauri::generate_handler![
             commands::get_local_info,
             commands::get_settings,
@@ -61,6 +63,7 @@ pub fn run() {
             commands::save_contact,
             commands::delete_contact,
             commands::forget_peer_key,
+            commands::set_app_menu,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the KOOMPI Remote app");

@@ -4,11 +4,14 @@ import { useEffect } from "react";
 import { BrandMark } from "../components/BrandMark";
 import { IconButton } from "../components/IconButton";
 import { KbachBackdrop } from "../components/kbach/KbachBackdrop";
+import { useAppShortcuts } from "../hooks/useAppShortcuts";
 import { HomeView } from "../features/home/HomeView";
-import { HostSessionBanner } from "../features/incoming/HostSessionBanner";
+import { ProductsView } from "../features/products/ProductsView";
+import { HostChatDrawers, HostSessionBanner } from "../features/incoming/HostSessionBanner";
 import { SessionView } from "../features/session/SessionView";
 import { useT } from "../i18n";
 import { openSettings, selectTab } from "./actions";
+import { useAppMenu } from "./appMenu";
 import { DevMenu } from "./DevMenu";
 import { NetworkChip } from "./NetworkChip";
 import { SessionTab } from "./SessionTab";
@@ -28,7 +31,10 @@ export function AppFrame() {
   const t = useT();
   const tabs = useApp((s) => s.tabs);
   const activeTab = useApp((s) => s.activeTab);
+  const homePage = useApp((s) => s.homePage);
   const fullscreen = useApp((s) => s.fullscreen);
+  useAppShortcuts();
+  useAppMenu();
 
   // Keep the selected tab visible when the strip overflows.
   useEffect(() => {
@@ -82,7 +88,7 @@ export function AppFrame() {
           <div data-tauri-drag-region className="flex shrink-0 items-center gap-2">
             <DevMenu />
             <NetworkChip />
-            <IconButton label={t.app.settings} className="text-muted hover:text-foreground" onPress={() => openSettings()}>
+            <IconButton label={t.app.settings} shortcut="," className="text-muted hover:text-foreground" onPress={() => openSettings()}>
               <Gear className="size-4.5" />
             </IconButton>
           </div>
@@ -91,7 +97,12 @@ export function AppFrame() {
         <HostSessionBanner />
 
         <Tabs.Panel id={HOME_TAB} shouldForceMount className={PANEL_CLASS}>
-          <HomeView />
+          {/* Home stays mounted under the products page, so a half-typed
+              address and the devices tab survive a visit there. */}
+          <div hidden={homePage !== "home"} className="h-full">
+            <HomeView />
+          </div>
+          {homePage === "products" && <ProductsView />}
         </Tabs.Panel>
         {tabs.map((sessionId) => (
           <Tabs.Panel key={sessionId} id={sessionId} shouldForceMount className={PANEL_CLASS}>
@@ -99,6 +110,8 @@ export function AppFrame() {
           </Tabs.Panel>
         ))}
       </Tabs>
+      {/* Outside Tabs on purpose (see HostChatDrawers). */}
+      <HostChatDrawers />
     </div>
   );
 }

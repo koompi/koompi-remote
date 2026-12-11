@@ -17,6 +17,8 @@ pub mod event {
     pub const INCOMING_REQUEST: &str = "incoming-request";
     pub const INCOMING_CANCELLED: &str = "incoming-cancelled";
     pub const AUTH_FAILED: &str = "auth-failed";
+    /// A menu bar item the UI handles (menu.rs).
+    pub const MENU_COMMAND: &str = "menu-command";
 }
 
 // ---------------------------------------------------------------- shared types
@@ -626,6 +628,7 @@ mod tests {
             event::INCOMING_REQUEST,
             event::INCOMING_CANCELLED,
             event::AUTH_FAILED,
+            event::MENU_COMMAND,
         ]
         .iter()
         .map(|s| s.to_string())

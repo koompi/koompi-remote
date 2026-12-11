@@ -132,7 +132,7 @@ export function ConnectCard() {
           <ComboBox.InputGroup>
             <Input
               placeholder={t.home.addressPlaceholder}
-              className="tabular h-16 rounded-2xl ps-6 text-[1.75rem] font-medium tracking-[0.02em] home-short:h-11 home-short:text-[1.375rem]"
+              className="home-address-input tabular h-16 rounded-2xl ps-6 text-[1.75rem] font-medium tracking-[0.02em] home-short:h-11 home-short:text-[1.375rem]"
               autoComplete="off"
               spellCheck={false}
             />

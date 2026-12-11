@@ -388,7 +388,12 @@ get_os_permissions, open_os_permission_settings, connect, disconnect,
 list_sessions, submit_password, attach_video, send_input, select_display,
 set_session_quality, send_chat, send_clipboard_text, respond_incoming,
 update_session_permissions, list_recent, remove_recent, list_contacts,
-save_contact, delete_contact`
+save_contact, delete_contact, forget_peer_key, set_app_menu`
+
+`set_app_menu` (src-tauri/src/menu.rs) builds the macOS menu bar from labels the UI
+sends in its own language (Rust holds no user-facing text), plus what the selected
+tab allows (items are disabled, never hidden). The UI sends it at start and when
+the language or the selected tab changes. It does nothing on Windows and Linux.
 
 Plus `set_clipboard_sync { sessionId, enabled }` (viewer toolbar toggle; default on
 when the host granted clipboard). `LocalInfo.fingerprint` = formatted BLAKE3 key
@@ -398,7 +403,11 @@ UI converts line/page modes (1 line = 16 px) and coalesces per animation frame.
 
 ### 5.2 Events
 `local-info, session-updated, session-displays, session-stats, session-chat,
-session-clipboard, incoming-request, incoming-cancelled`
+session-clipboard, incoming-request, incoming-cancelled, auth-failed, menu-command`
+
+`menu-command` (macOS): a menu bar item was chosen; the UI runs the same action as
+the matching button (`app/appMenu.ts`). Close Window and Report a Problem are
+handled in Rust and never reach the UI.
 
 ### 5.2.1 Behaviour the Rust side must honour (UI conventions)
 - **Reasons are codes, not text** (i18n): `SessionInfo.reasonCode` (`SessionReasonCode`,
@@ -409,6 +418,11 @@ session-clipboard, incoming-request, incoming-cancelled`
   `authenticating` with `reasonCode: null` = check in progress.
 - **Chat**: the UI does not echo its own messages — Rust emits `session-chat` with
   `from: "me"` for every message sent, and `from: "peer"` for received ones.
+  Chat works in both roles. A viewer opens it from the session dock; host sessions
+  have no tab, so the host opens it from the host banner's Chat button or the
+  new-message toast (`hostChat` in the store). Host chat drawers mount outside
+  `<Tabs>` (`HostChatDrawers`): React Aria renders Tabs' children twice to build its
+  collection, and a portal inside that hidden copy shows up as a second drawer.
 - **Clipboard**: Rust applies remote clipboard text to the OS clipboard itself;
   `session-clipboard` is informational.
 - **Incoming requests**: the UI auto-answers `respond_incoming(false)` after 30 s;
@@ -501,12 +515,12 @@ Remote Navy under clear-coat glass, a single Saffron accent only on trust; desig
    - Empty device list: line icon, "No recent connections", one sentence, quiet Add device; no inner box.
    - Light theme: Paper surfaces on Canvas with no border or shadow at rest.
 3. **Session view** — remote screen on a `<canvas>` over plain near-black (no lattice),
-   fit / 1:1. Floating glass dock, bottom centre: peer name + verified shield (fingerprint
-   popover) + stats, Screen & quality (display, quality, fit, fullscreen),
-   Keyboard & clipboard (special keys, clipboard sync), Chat (unread badge), then End
-   in red, set apart. The dock tucks to a 16px lip while working in the remote screen;
-   it reappears near the bottom edge, stays out while a popover is open, for the first
-   5 s and while keyboard focus is in it. Overlays for connecting / awaiting accept /
+   fit / 1:1, fitted ABOVE the dock's own band so the dock never covers the remote
+   screen (a Windows taskbar must stay clickable; owner 2026-12-11, the old floating,
+   tucking dock came back right over it). Slim glass dock (40px), bottom centre: peer
+   name + verified shield (fingerprint popover) + stats (≥ 1440px), Screen (display,
+   quality, fit, fullscreen), Keyboard (special keys, clipboard sync), Chat (unread
+   badge), then End in red, set apart. Overlays for connecting / awaiting accept /
    password prompt / identity changed / failed (with retry). Pointer + keyboard capture
    with normalised coords; release all keys on blur. Keyboard exit (no trap): a tap of Esc goes
    to the remote; **holding Esc for 1 s** releases all keys and moves focus to the dock's first
@@ -552,7 +566,10 @@ software (Lab, Cloud, OS), driven by JSON so the list can change without code.
 - **Data:** one file format for every KOOMPI app; schema `docs/koompi-apps.schema.json`. Built-in copy
   `apps/desktop/src/data/koompi-apps.json` ships in the app. Each app hides its own entry by `id`
   (Remote hides `remote`). Icons are not files: the app draws the official star in `star` on a tile in
-  `accent` (brand guide › Product family), so a new product needs no image.
+  `accent` (brand guide › Product family), so a new product needs no image. Card art is separate from
+  the list: `koompiArt(id)` in `lib/koompiApps.ts` maps known ids to illustrations bundled in
+  `apps/desktop/src/assets/koompi-apps/` (16:9, 960×540 WebP); an id without art shows its tile.
+  Art is never downloaded, so the online list cannot add pictures.
 - **Online copy:** set `VITE_KOOMPI_APPS_URL` at build time to an https address on koompi.com or a
   subdomain (CSP `connect-src` allows only those). Unset = no request, built-in list only. The server
   must send `Access-Control-Allow-Origin: *` (or the Tauri origins) for that file. The app fetches at most
@@ -565,9 +582,14 @@ software (Lab, Cloud, OS), driven by JSON so the list can change without code.
   `https://koompi.com` and `https://*.koompi.com`.
 - **Layout:** the section shows from the first launch, offline and during setup included (owner, 2026-12-10:
   the built-in list needs no server); only its daily online refresh waits until Home is ready (online, ID shown,
-  no permission notice), so setup sends no request. It is a card carousel (HeroUI Card per product on a scroll-snap track; arrows and dots only when cards
-  overflow; no autoplay) and the lowest-priority thing on Home: it gives way (compact cards, then hidden) before
-  the first device row loses its names; the user can hide it, and Settings › General brings it back.
+  no permission notice), so setup sends no request. It is a storefront row of editorial cards (owner,
+  2026-12-11: HeroUI Card per product, art over name and tagline, on a scroll-snap track; floating arrows
+  only while cards overflow; no autoplay) under the devices panel, and Home scrolls to it: `plateFit.ts`
+  sizes the devices panel to the first screen as if the strip were not there (`--devices-room`), so the
+  strip never costs the tiles. Where the fold lands inside the strip it is nudged to fall above it, under
+  its whole header, or 32px or more into the art (plates trimmed by at most 24px, or the panel grown via
+  `--devices-fill`). The user can hide it, and Settings › General brings it back. See all opens the KOOMPI
+  products page.
 - **To add a product:** add an entry (KOOMPI + one plain word, a reserved accent from the brand guide,
   Khmer and English taglines ≤ 90 characters, a koompi.com link) to the online file; update the built-in
   copy at the next release.

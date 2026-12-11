@@ -6,14 +6,14 @@ const MAX_RATIO = 3 / 4;
 /** Room kept free under the last visible row, against rounding. */
 const SLACK_PX = 2;
 /**
- * "More from KOOMPI" only takes room the tiles can spare: its full form while
- * plates stay near 16:9, its one-line form while plates keep a usable height;
- * otherwise it hides. The first row of tiles always wins.
+ * Where the first screen may end inside "More from KOOMPI": under its whole
+ * header row (with this much air), or at least this far into the card art;
+ * never through the header or a sliver of art. The plates give up at most
+ * PEEK_TRIM_MAX_PX to get there; otherwise the panel grows instead.
  */
-const STRIP_FULL_MIN_RATIO = 0.85;
-const STRIP_COMPACT_MIN_PX = 44;
-const STRIP_MODES = ["full", "compact", "hidden"] as const;
-type StripMode = (typeof STRIP_MODES)[number];
+const PEEK_AIR_PX = 4;
+const PEEK_ART_MIN_PX = 32;
+const PEEK_TRIM_MAX_PX = 24;
 
 const px = (value: string) => parseFloat(value) || 0;
 const isShown = (element: Element) => element.getClientRects().length > 0;
@@ -21,15 +21,39 @@ const isShown = (element: Element) => element.getClientRects().length > 0;
 interface Plan {
   /** Plate height to use. */
   height: number;
-  /** Plate height of a 16:9 thumbnail at the current width. */
-  natural: number;
-  /** The first row is whole at `height`. */
-  firstRowWhole: boolean;
 }
 
 /**
- * Plate height for the devices panel from the room it actually has above
- * the dock band, with whatever sits above and below it now:
+ * The devices panel's room: the scroll area's height less the page's top
+ * padding, the surfaces above it and, under it, the page gap (when "More
+ * from KOOMPI" follows, so the strip starts exactly at the fold) or the
+ * page's bottom padding. The strip itself is left out: Home scrolls to it
+ * (owner, 2026-12-11), so connect and devices keep the first screen.
+ */
+function roomFor(section: HTMLElement, page: HTMLElement, scroller: HTMLElement): number {
+  const pageStyle = getComputedStyle(page);
+  let others = 0;
+  let below = false;
+  let passed = false;
+  for (const child of page.children) {
+    if (child === section) {
+      passed = true;
+      continue;
+    }
+    if (!isShown(child)) continue;
+    if (passed) {
+      below = true;
+      continue;
+    }
+    const style = getComputedStyle(child);
+    others += (child as HTMLElement).offsetHeight + px(style.marginTop) + px(style.marginBottom) + px(pageStyle.rowGap);
+  }
+  const tail = below ? px(pageStyle.rowGap) : px(pageStyle.paddingBottom);
+  return scroller.clientHeight - px(pageStyle.paddingTop) - tail - px(getComputedStyle(section).marginTop) - others;
+}
+
+/**
+ * Plate height for the devices panel from its room:
  *
  * - everything fits with room to spare: plates grow, up to 4:3, so the rows
  *   use the space instead of leaving a band of nothing;
@@ -40,26 +64,12 @@ interface Plan {
  *
  * Null when the panel shows no tiles (address book, no recent devices).
  */
-function plan(section: HTMLElement, page: HTMLElement, scroller: HTMLElement): Plan | null {
+function plan(section: HTMLElement, room: number): Plan | null {
   const tile = section.querySelector<HTMLElement>(".tile[data-live]");
   const plate = tile?.querySelector<HTMLElement>(".tile__plate");
   const grid = tile?.closest("ul");
   const region = grid?.closest<HTMLElement>(".home-devices__scroll");
   if (!tile || !plate || !grid || !region) return null;
-
-  const pageStyle = getComputedStyle(page);
-  let others = 0;
-  for (const child of page.children) {
-    if (child === section || !isShown(child)) continue;
-    const style = getComputedStyle(child);
-    others += (child as HTMLElement).offsetHeight + px(style.marginTop) + px(style.marginBottom) + px(pageStyle.rowGap);
-  }
-  const room =
-    scroller.clientHeight -
-    px(pageStyle.paddingTop) -
-    px(pageStyle.paddingBottom) -
-    px(getComputedStyle(section).marginTop) -
-    others;
 
   const regionStyle = getComputedStyle(region);
   const panelChrome = section.offsetHeight - region.offsetHeight;
@@ -80,78 +90,73 @@ function plan(section: HTMLElement, page: HTMLElement, scroller: HTMLElement): P
       : fitFirst >= natural
         ? natural
         : Math.max(PLATE_MIN_PX, fitFirst);
-  return { height, natural, firstRowWhole: fitFirst >= PLATE_MIN_PX };
+  return { height };
 }
 
 /**
- * The page needs more height than the scroller has. Summed from its
- * children rather than read from scrollHeight, which leaves out the page's
- * bottom padding once its children overflow it.
+ * Caps the devices panel at its room (as `--devices-room`; CSS also makes an
+ * empty panel fill it) and fits the plates to it (as `--plate-h`). Plates
+ * are fitted to the room the panel will have, not the one it has now, so
+ * the order of the writes doesn't matter.
+ *
+ * When the panel's content stops short of its room (plates at 4:3, one
+ * row), More from KOOMPI rises into the first screen. The fold may then
+ * fall above the strip, just under its header row (title, See all, Hide: a
+ * cue to scroll), or well into the card art; never through the header or a
+ * sliver of art. Whichever moves less wins: the plates give up a few pixels
+ * (at most 24) to lift the strip, or the panel grows (as `--devices-fill`)
+ * to lower it, at most until the strip starts at the fold. Measured from
+ * scratch each time (no fill, full room), so neither feeds back.
  */
-function pageOverflows(page: HTMLElement, scroller: HTMLElement) {
-  const style = getComputedStyle(page);
-  let total = px(style.paddingTop) + px(style.paddingBottom);
-  let shown = 0;
-  for (const child of page.children) {
-    if (!isShown(child)) continue;
-    const childStyle = getComputedStyle(child);
-    total += (child as HTMLElement).offsetHeight + px(childStyle.marginTop) + px(childStyle.marginBottom);
-    shown++;
-  }
-  total += Math.max(0, shown - 1) * px(style.rowGap);
-  return total > scroller.clientHeight + 1;
-}
-
-function stripAccepts(mode: StripMode, result: Plan) {
-  if (mode === "hidden") return true;
-  if (!result.firstRowWhole) return false;
-  return mode === "full"
-    ? result.height >= result.natural * STRIP_FULL_MIN_RATIO
-    : result.height >= STRIP_COMPACT_MIN_PX;
-}
-
-/** Fits the plates (as `--plate-h` on the panel) and picks the strip's form. */
 function fit(section: HTMLElement, page: HTMLElement, scroller: HTMLElement) {
-  const strip = page.querySelector<HTMLElement>(":scope > .home-strip");
-  let result: Plan | null = null;
+  section.style.removeProperty("--devices-fill");
+  const room = Math.floor(roomFor(section, page, scroller));
+  const roomValue = `${Math.max(0, room)}px`;
+  if (section.style.getPropertyValue("--devices-room") !== roomValue) section.style.setProperty("--devices-room", roomValue);
 
-  if (strip) {
-    // Try each form, largest first; each try is measured as laid out.
-    for (const mode of STRIP_MODES) {
-      strip.dataset.mode = mode;
-      result = plan(section, page, scroller);
-      if (!result) break;
-      if (stripAccepts(mode, result)) {
-        strip.dataset.fitMode = mode;
-        break;
-      }
-    }
-    if (!result) {
-      // No tiles to protect (address book, no recent devices): keep the form
-      // the tiles last allowed, so a tab switch doesn't reshape the strip
-      // (the full form if they never had a say), and step down only while
-      // the page would have to scroll.
-      const start = STRIP_MODES.indexOf((strip.dataset.fitMode as StripMode | undefined) ?? "full");
-      for (const mode of STRIP_MODES.slice(start)) {
-        strip.dataset.mode = mode;
-        if (!pageOverflows(page, scroller)) break;
-      }
-      return;
-    }
-  } else {
-    result = plan(section, page, scroller);
-    if (!result) return;
+  const result = plan(section, room);
+  if (result) {
+    const value = `${Math.floor(result.height)}px`;
+    if (section.style.getPropertyValue("--plate-h") !== value) section.style.setProperty("--plate-h", value);
   }
 
-  const value = `${Math.floor(result.height)}px`;
-  if (section.style.getPropertyValue("--plate-h") !== value) section.style.setProperty("--plate-h", value);
+  const strip = page.querySelector<HTMLElement>(":scope > .home-strip");
+  const header = strip?.querySelector<HTMLElement>(".home-strip__header");
+  if (!strip || !header || !isShown(strip)) return;
+  const viewTop = scroller.getBoundingClientRect().top - scroller.scrollTop;
+  const stripTop = strip.getBoundingClientRect().top - viewTop;
+  const fold = scroller.clientHeight;
+  if (stripTop >= fold) return;
+  const headerEnd = header.getBoundingClientRect().bottom - viewTop + PEEK_AIR_PX;
+  const art = strip.querySelector<HTMLElement>(".koompi-card__art");
+  const artTop = art ? art.getBoundingClientRect().top - viewTop : headerEnd;
+
+  // Moves of the strip that land the fold somewhere allowed: up (> 0, the
+  // plates give way) or down (< 0, the panel grows).
+  const moves = [
+    stripTop - fold, // all of it below the fold
+    fold < headerEnd ? headerEnd - fold : fold > artTop ? artTop - fold : 0, // just the header
+    Math.max(0, artTop + PEEK_ART_MIN_PX - fold), // the header and some art
+  ].filter((move) => move <= 0 || (result !== null && move <= PEEK_TRIM_MAX_PX));
+  const move = moves.reduce((best, m) => (Math.abs(m) < Math.abs(best) || (Math.abs(m) === Math.abs(best) && m < best) ? m : best));
+  if (move === 0) return;
+
+  const natural = section.offsetHeight;
+  if (move > 0) {
+    const trimmed = Math.floor(natural - move);
+    section.style.setProperty("--devices-room", `${trimmed}px`);
+    const again = plan(section, trimmed);
+    if (again) section.style.setProperty("--plate-h", `${Math.floor(again.height)}px`);
+  } else {
+    section.style.setProperty("--devices-fill", `${Math.ceil(natural - move)}px`);
+  }
 }
 
 /**
- * Ref callback for the devices panel: keeps its plates fitted, and the
- * strip under it in the right form, while the window, the halves above it
- * (an offline note, the language) or its own rows change. Returns its
- * cleanup (React 19 ref cleanup).
+ * Ref callback for the devices panel: keeps it capped at its room and its
+ * plates fitted while the window, the halves above it (an offline note, the
+ * language) or its own rows change. Returns its cleanup (React 19 ref
+ * cleanup).
  */
 export function trackPlateFit(section: HTMLElement | null): (() => void) | undefined {
   const page = section?.parentElement;
@@ -179,7 +184,8 @@ export function trackPlateFit(section: HTMLElement | null): (() => void) | undef
     if (grid) resize.observe(grid);
   };
   watch();
-  // A tab switch, a row added or removed, or the strip coming and going.
+  // A tab switch, a row added or removed, or the strip coming and going
+  // (it moves the panel's bottom spacing from the page padding to the gap).
   const mutation = new MutationObserver(() => {
     watch();
     run();

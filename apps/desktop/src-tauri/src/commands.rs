@@ -266,3 +266,12 @@ pub async fn delete_contact(state: State<'_, AppState>, peer_id: String) -> CmdR
     state.contacts.modify(|list| contacts::remove(list, &peer_id))?;
     Ok(state.contacts.get())
 }
+
+// ---------------------------------------------------------------- menu bar
+
+/// The macOS menu bar in the UI's language, with what the selected tab allows
+/// (menu.rs). A no-op on Windows and Linux.
+#[tauri::command]
+pub async fn set_app_menu(app: AppHandle, menu: crate::menu::AppMenu) -> CmdResult<()> {
+    crate::menu::set(&app, &menu).map_err(|e| format!("cannot set the menu bar: {e}"))
+}

@@ -94,17 +94,69 @@ export const en = {
     /** Home strip promoting other KOOMPI software (lib/koompiApps.ts). */
     title: "More from KOOMPI",
     planned: "Planned",
-    /** Quiet label at the foot of each card. */
-    open: "Open",
     hide: "Hide",
     previous: "Previous",
     next: "Next",
-    pages: "Pages",
-    page: (page: number, count: number) => `Page ${page} of ${count}`,
     hidden: "Hidden from Home. Turn it back on in Settings › General.",
     /** The whole item is one button; `tagline` comes without its final full stop. */
     itemLabel: (name: string, tagline: string, planned: boolean) =>
       `${name}: ${tagline}.${planned ? " Planned." : ""} Opens in your browser.`,
+  },
+
+  products: {
+    /** The KOOMPI products page (features/products/ProductsView.tsx), in the Home tab. */
+    seeAll: "See all",
+    /** Contains the visible "See all", so speech control finds it. */
+    seeAllLabel: "See all KOOMPI products",
+    seeAllProducts: "See KOOMPI products",
+    back: "Home",
+    backLabel: "Back to Home",
+    title: "KOOMPI products",
+    lead: "Software, school computer labs and computers from KOOMPI, a technology company in Cambodia.",
+    software: "Software",
+    schools: "For schools",
+    computers: "Computers",
+    from: (usd: number) => `From $${usd}`,
+    perMinistation: (usd: number) => `From $${usd} per Ministation`,
+    pricesNote: "Starting prices in US dollars, as koompi.com listed them in December 2026. The website has today's prices.",
+    estimate: "Get an estimate",
+    visitSite: "Visit koompi.com",
+    /** Each card is one button; its description is read after this. */
+    cardLabel: (name: string, price: string | null, host: string) =>
+      `${name}${price ? `, ${price}` : ""}. Opens ${host} in your browser.`,
+    /** Facts from koompi.com (data/koompiProducts.ts); brand names stay in Latin script. */
+    items: {
+      lab: {
+        description:
+          "A teacher console for school computer labs. See every student screen, lock the room and open websites in one click. Works offline on the school network, in Khmer and English.",
+        facts: ["Free for up to 5 PCs", "Windows, macOS and Linux"],
+      },
+      os: {
+        description: "KOOMPI's open, Linux-based operating system, with immutable and mutable modes, smart updates and an app store.",
+        facts: ["Beta", "Free to download"],
+      },
+      cloud: {
+        description: "Apps, databases and servers, hosted for you by KOOMPI.",
+        facts: [] as string[],
+      },
+      onelab: {
+        description:
+          "A complete computer lab for your school: KOOMPI Ministations, an offline content server, Wi-Fi, KOOMPI Lab and a free ICT curriculum, set up by the KOOMPI team.",
+        facts: ["Installed in Phnom Penh and the provinces"],
+      },
+      ministation: {
+        description: "A 24-inch all-in-one computer for offices, classrooms and home.",
+        facts: ["Intel N150", "16 GB memory", "256 GB SSD"],
+      },
+      miniv2: {
+        description: "The second-generation KOOMPI Mini, a small PC in a 115 mm box.",
+        facts: ["Intel N150", "16 GB memory", "256 GB SSD"],
+      },
+      monitor: {
+        description: "A 24-inch IPS display at 1080p, for more documents and projects on screen at once.",
+        facts: [] as string[],
+      },
+    },
   },
 
   recent: {
@@ -209,7 +261,11 @@ export const en = {
     label: "Session controls",
     /** Session dock buttons; each opens a popover. */
     screenQuality: "Screen & quality",
+    /** Short dock label for screenQuality (which stays the button's accessible name). */
+    screen: "Screen",
     keyboardClipboard: "Keyboard & clipboard",
+    /** Short dock label for keyboardClipboard (which stays the button's accessible name). */
+    keyboard: "Keyboard",
     end: "End",
     endSession: "End session",
     display: "Display",
@@ -280,8 +336,8 @@ export const en = {
     filesHint: "Not available yet",
     notRequested: "Not requested",
     accept: "Accept",
-    dismiss: "Dismiss",
-    countdown: (s: number) => `Dismissed automatically in ${s} s`,
+    dismiss: "Decline",
+    countdown: (s: number) => `Declines automatically in ${s} s`,
     timeLeft: "Time left to answer",
     cancelled: "The connection request was withdrawn or expired",
     queued: (n: number) => `${n} more waiting`,
@@ -452,6 +508,49 @@ export const en = {
       copy: "Couldn't copy",
       forgetKey: "Couldn't replace the security key",
     },
+  },
+
+  /**
+   * The macOS menu bar (src-tauri/src/menu.rs). Title case and a trailing
+   * ellipsis where a command asks for more before it acts: macOS menu style.
+   */
+  menu: {
+    about: "About KOOMPI Remote",
+    settings: "Settings…",
+    services: "Services",
+    hide: "Hide KOOMPI Remote",
+    hideOthers: "Hide Others",
+    showAll: "Show All",
+    quit: "Quit KOOMPI Remote",
+    file: "File",
+    connect: "Connect to Address…",
+    addDevice: "Add Device…",
+    closeWindow: "Close Window",
+    edit: "Edit",
+    undo: "Undo",
+    redo: "Redo",
+    cut: "Cut",
+    copy: "Copy",
+    paste: "Paste",
+    selectAll: "Select All",
+    view: "View",
+    home: "Home",
+    previousTab: "Show Previous Tab",
+    nextTab: "Show Next Tab",
+    fullScreen: "Enter Full Screen",
+    session: "Session",
+    screen: "Screen & Quality…",
+    keyboard: "Keyboard & Clipboard…",
+    chat: "Show Chat",
+    releaseKeyboard: "Release Keyboard",
+    endSession: "End Session",
+    window: "Window",
+    minimize: "Minimize",
+    zoom: "Zoom",
+    bringAllToFront: "Bring All to Front",
+    help: "Help",
+    reportProblem: "Report a Problem…",
+    products: "KOOMPI Products",
   },
 
   dev: {

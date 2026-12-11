@@ -7,7 +7,7 @@
  *   .tile           a device tile; data-live="true" turns it solid with a
  *                   trust-coloured hairline along its top edge.
  *   .kr-rise        the one entrance: rise 4px and fade in.
- *   .kr-dock        a floating dock, bottom centre; data-tucked slides it down.
+ *   .kr-dock        the session dock, centred in .kr-dock-band under the remote screen.
  *
  * Flat colour throughout: no gradients, no sheen. Only floating things cast a
  * shadow (docks, popovers, dialogs, toasts, the host banner).
@@ -26,8 +26,8 @@
   /* Docks: KOOMPI Navy at 88 % under the blur, so labels read over any
      plate or remote screen. */
   --dock-fill: oklch(0.288 0.08 257.9 / 0.88);
-  --dock-offset: 20px;
-  --dock-height: 58px;
+  --dock-gap: 6px;
+  --dock-height: 40px;
   --home-hairline: oklch(0.199 0.036 257.7 / 0.06);
 }
 
@@ -261,23 +261,25 @@ html[data-theme="light"] .glass.trust-banner {
   line-height: 1.5;
 }
 
-/* The page fills the scroll area; the connect surface keeps its height and
-   the devices panel shrinks to the room left, never below a header and a
-   short strip of content (then the page scrolls instead). Its tab panel is
-   the scroller, padded 4px into the panel's own padding so focus rings and
-   tile rims are never clipped. */
+/* The page is at least the scroll area and grows past it: connect keeps
+   its height, the devices panel is capped at the room left in the first
+   screen (--devices-room, plateFit.ts) but never below a header and a
+   short strip of content, and "More from KOOMPI" follows, so Home scrolls
+   to it (owner, 2026-12-11). The panel's tab panel is its own scroller,
+   padded 4px into the panel's padding so focus rings and tile rims are
+   never clipped; at either end a wheel or swipe carries on to the page. */
 .home-page > * {
   flex-shrink: 0;
 }
 .home-page > .home-devices {
-  flex-shrink: 1;
-  min-height: 11rem;
+  max-height: var(--devices-room, none);
+  min-height: max(11rem, var(--devices-fill, 0px));
 }
-/* Empty: the panel fills the room and centres its empty state, and never
-   shrinks below it (the page scrolls first). */
+/* Empty: the panel fills the room and centres its empty state, and grows
+   past it rather than clip it (the page scrolls). */
 .home-page > .home-devices:has(.devices-empty) {
-  flex: 1 0 auto;
-  min-height: 0;
+  max-height: none;
+  min-height: var(--devices-room, 11rem);
 }
 .tabs__panel.home-devices__scroll {
   width: auto;
@@ -286,7 +288,6 @@ html[data-theme="light"] .glass.trust-banner {
   padding: 4px;
   border-block: 1px solid transparent;
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
 .tabs__panel.home-devices__scroll:has(> .devices-empty) {
   display: flex;
@@ -504,6 +505,20 @@ html[data-theme="light"] .glass.trust-banner {
   box-shadow: var(--field-shadow);
 }
 
+/* The "Help someone" address field shows the format as a hint (123 456 789).
+   At 28px in the muted colour it read as an address already typed in, so
+   the hint is a step lighter and regular weight: clearly a hint, and still
+   AA at the 22px short size (Ink 60% on Paper 4.7:1; Paper 50% on the dark
+   field 5.0:1). A typed address stays full colour at 500. */
+.home-address-input::placeholder {
+  color: color-mix(in srgb, var(--ink) 60%, var(--paper));
+  font-weight: 400;
+  opacity: 1;
+}
+:is(.dark, [data-theme="dark"]) .home-address-input::placeholder {
+  color: color-mix(in srgb, var(--paper) 50%, transparent);
+}
+
 /* This device's address on Home: up to 64px, shrinking with its column so
    the nine digits and the copy button always fit on one line. Before there
    is an address, muted dots hold its place. */
@@ -532,23 +547,18 @@ html[data-theme="light"] .glass.trust-banner {
 }
 
 /* ---- More from KOOMPI ------------------------------------------------- */
-/* The lowest-priority surface on Home, built like the devices panel: a
-   header row over a shelf of product cards, tone on tone. plateFit.ts sets
-   data-mode from the room left once the first row of tiles is whole: full
-   (the shelf as designed), compact (short cards) or hidden. Hidden until
-   the first fit has run. Owner, 2026-12-10: same spacing as every other
-   surface, so the page gap above it, the surface padding (--pad-b,
-   --pad-i), the 18px title and a 36px header row like the devices panel's,
-   in both forms. */
+/* A storefront row under the devices panel (owner, 2026-12-11): a header
+   row (title, See all, Hide) over a shelf of editorial cards, each a 16:9
+   illustration with the name and tagline under it. Home scrolls to it:
+   plateFit.ts gives connect and devices the first screen and the strip
+   follows, below the fold on a short window. Same spacing as every other
+   surface: the page gap above it, the surface padding (--pad-b, --pad-i),
+   the 18px title and a 36px header row like the devices panel's. */
 .home-strip {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   padding: var(--pad-b) var(--pad-i);
-}
-.home-strip:not([data-mode]),
-.home-strip[data-mode="hidden"] {
-  display: none;
 }
 .home-strip__header {
   display: flex;
@@ -559,74 +569,86 @@ html[data-theme="light"] .glass.trust-banner {
 .home-strip__title {
   white-space: nowrap;
 }
+/* See all leads; Hide stays muted. */
+.button.home-strip__all {
+  font-weight: 500;
+}
 
 /* The shelf: a scroll-snap track that runs to the surface's edges, so a
    card past the end is cut at the edge (a peek), and snaps cards to the
-   surface's inner padding. 4px above and below keep the focus ring whole. */
+   surface's inner padding. 8px above and below keep the focus ring whole
+   (2px at a 4px offset). */
+.home-strip__shelf {
+  position: relative;
+}
 .home-strip__track {
-  margin-inline: calc(-1 * var(--pad-i));
-  margin-bottom: -4px;
-  padding: 4px var(--pad-i);
+  margin: -8px calc(-1 * var(--pad-i));
+  padding: 8px var(--pad-i);
   scroll-padding-inline: var(--pad-i);
   scroll-snap-type: x mandatory;
   scroll-behavior: smooth;
   overscroll-behavior-x: contain;
 }
 /* While the cards fit, they stretch to the surface's inner edges like the
-   device tiles; once they overflow, each keeps its own width and the next
-   one peeks. */
+   device tiles; once they overflow, each keeps 300px and the next one
+   peeks. */
 .home-strip__list {
   display: flex;
-  gap: 16px;
+  gap: 20px;
   width: max-content;
   min-width: 100%;
 }
 .home-strip__slide {
   display: flex;
-  flex: 1 0 376px;
+  flex: 1 0 300px;
+  min-width: 0;
   scroll-snap-align: start;
 }
 
-/* Page dots: small, centred under the shelf, each a 24px target. */
-.home-strip__dots {
-  display: flex;
-  justify-content: center;
-}
-.button.home-strip__dot {
-  width: 24px;
-  min-width: 24px;
-  height: 24px;
+/* Arrows float over the art's centre line (--art-h, set by the shelf),
+   half over the card edge, only at an end that has more. Dock fill under
+   the blur and the float shadow: they are the one floating thing here. */
+.button.home-strip__arrow {
+  position: absolute;
+  top: calc(var(--art-h, 168px) / 2);
+  z-index: 2;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
   padding: 0;
-}
-.home-strip__dot > span {
-  width: 6px;
-  height: 6px;
   border-radius: 9999px;
-  background: color-mix(in oklab, var(--foreground) 28%, transparent);
-  transition: width 160ms var(--ease-lacquer);
+  translate: 0 -50%;
+  background: var(--dock-fill);
+  color: var(--foreground);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow:
+    var(--float-shadow),
+    inset 0 0 0 1px var(--glass-border);
 }
-.home-strip__dot[aria-current="true"] > span {
-  width: 16px;
-  background: var(--foreground);
+.home-strip__arrow--previous {
+  inset-inline-start: -16px;
+}
+.home-strip__arrow--next {
+  inset-inline-end: -16px;
 }
 
-/* A product card: tone on tone like a device tile, a lift in tone on
-   hover, no shadow. One transparent button over the whole card makes it a
-   single link-button; the card draws its hover tone and the focus ring. */
+/* A product card: no frame of its own. The art carries the colour; the
+   name and tagline sit under it on the surface. One transparent button
+   over the whole card makes it a single link-button; on hover the art
+   leans in and the ↗ brightens, and focus rings the whole card. */
 .card.koompi-card {
   flex: 1;
-  gap: 10px;
-  padding: 14px 16px;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
   border-radius: 16px;
-  background: var(--default);
+  background: transparent;
   box-shadow: none;
-  transition: background-color 160ms var(--ease-lacquer);
-}
-.koompi-card:has(.koompi-card__hit[data-hovered="true"]) {
-  background: color-mix(in oklab, var(--foreground) 10%, transparent);
 }
 .koompi-card:has(.koompi-card__hit[data-focus-visible="true"]) {
-  box-shadow: 0 0 0 2px var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
 }
 .button.koompi-card__hit {
   position: absolute;
@@ -640,14 +662,48 @@ html[data-theme="light"] .glass.trust-banner {
   box-shadow: none;
   transform: none;
 }
-.koompi-card__body {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
+.koompi-card__art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--default);
 }
+/* A hairline inside the edge, so a dark picture keeps its corners on the
+   navy surface and a light one on Paper. */
+.koompi-card__art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent);
+  pointer-events: none;
+}
+/* Out of flow, so the picture's own 960px never widens the card. */
+.koompi-card__art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 480ms var(--ease-lacquer);
+}
+.koompi-card:has(.koompi-card__hit[data-hovered="true"]) .koompi-card__art img {
+  transform: scale(1.04);
+}
+/* No art for this entry (one the online list added): its product tile. */
 .product-tile.koompi-card__tile {
-  width: 44px;
-  height: 44px;
+  width: 72px;
+  height: 72px;
+}
+.koompi-card__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-inline: 2px;
 }
 /* The name is Latin (lang="en"): its own line height, not Khmer's 1.8. */
 .card__title.koompi-card__name {
@@ -655,54 +711,36 @@ html[data-theme="light"] .glass.trust-banner {
   font-weight: 500;
   line-height: 1.5;
 }
+.koompi-card__out {
+  color: var(--muted);
+  transition:
+    color 160ms var(--ease-lacquer),
+    translate 160ms var(--ease-lacquer);
+}
+.koompi-card:has(.koompi-card__hit[data-hovered="true"]) .koompi-card__out {
+  color: var(--foreground);
+  translate: 1px -1px;
+}
 .card__description.koompi-card__tagline {
   display: -webkit-box;
-  margin-top: 2px;
   overflow: hidden;
   font-size: 14px;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
-.card__footer.koompi-card__foot {
-  justify-content: flex-end;
-  gap: 4px;
-  margin-top: auto;
-  font-size: 14px;
-  color: var(--muted);
-}
-
-/* Compact: short cards (32px tile, the name, one line of tagline, no Open
-   label) and no dots; still swipeable, arrows kept. The surface's spacing
-   and header stay as in the full form. */
-.home-strip[data-mode="compact"] .home-strip__slide {
-  flex-basis: 336px;
-}
-.home-strip[data-mode="compact"] .koompi-card {
-  padding: 8px 12px;
-}
-.home-strip[data-mode="compact"] .koompi-card__name {
-  line-height: 20px;
-}
-.home-strip[data-mode="compact"] .koompi-card__tile {
-  width: 32px;
-  height: 32px;
-}
-.home-strip[data-mode="compact"] .koompi-card__tagline {
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
-}
-.home-strip[data-mode="compact"] :is(.koompi-card__foot, .home-strip__dots) {
-  display: none;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .home-strip__track {
     scroll-behavior: auto;
   }
-  .koompi-card,
-  .home-strip__dot > span {
+  .koompi-card__art img,
+  .koompi-card__out {
     transition: none;
+  }
+  .koompi-card:has(.koompi-card__hit[data-hovered="true"]) :is(.koompi-card__art img, .koompi-card__out) {
+    transform: none;
+    translate: none;
   }
 }
 
@@ -798,6 +836,217 @@ html[data-theme="light"] .glass.trust-banner {
   }
 }
 
+/* The whole tile is one target (HIG: Buttons, Pointing devices): the plate's
+   button stretches a layer over the tile, so the name, status and address
+   connect too, and only the ⋮ menu sits above it. The button is static and
+   untransformed so its ::after is laid out on the tile, not on the plate. */
+.tile__open {
+  position: static;
+  isolation: auto;
+  transform: none;
+  will-change: auto;
+  background: transparent;
+}
+.tile__open::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 0;
+  border-radius: 16px;
+}
+.tile__menu {
+  z-index: 2;
+}
+/* Keyboard focus rings the tile, not the plate inside it. */
+.tile__open[data-focus-visible="true"] {
+  box-shadow: none;
+  outline: none;
+}
+.tile__open[data-focus-visible="true"]::after {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+/* Hover lifts the tile a tone; pressing settles it a tone further. Tone
+   only, no scale, so it reads the same with reduced motion. */
+@media (hover: hover) {
+  .tile:has(.tile__open[data-hovered="true"]) {
+    background: color-mix(in oklab, var(--tile-quiet), var(--foreground) 4%);
+  }
+  .tile[data-live="true"]:has(.tile__open[data-hovered="true"]) {
+    background: color-mix(in oklab, var(--tile-live), var(--foreground) 4%);
+  }
+}
+.tile:has(.tile__open[data-pressed="true"]) {
+  background: color-mix(in oklab, var(--tile-quiet), var(--foreground) 8%);
+}
+.tile[data-live="true"]:has(.tile__open[data-pressed="true"]) {
+  background: color-mix(in oklab, var(--tile-live), var(--foreground) 8%);
+}
+
+/* ---- KOOMPI products ------------------------------------------------- */
+/* The products page (features/products/ProductsView.tsx), in the Home tab
+   in place of Home. Home's rhythm and surfaces: the same page padding,
+   one surface for the heading and one per group, 16px apart, every word on
+   a surface. Cards are tone on tone like device tiles, one link-button
+   each; they keep their own classes, apart from More from KOOMPI's. */
+.products-page {
+  --pad-b: 20px;
+  --pad-i: 20px;
+  padding: 16px 24px 32px;
+}
+@media (min-width: 1100px) {
+  .products-page {
+    --pad-b: 24px;
+    --pad-i: 24px;
+    padding-inline: 40px;
+  }
+}
+@media (min-width: 1680px) {
+  .products-page {
+    max-width: 1520px;
+  }
+}
+.products-head,
+.products-section {
+  display: flex;
+  flex-direction: column;
+  padding: var(--pad-b) var(--pad-i);
+}
+.products-head {
+  gap: 8px;
+}
+.products-section {
+  gap: 12px;
+}
+/* Back sits on the surface's inner edge: its chevron lines up with the
+   title below it. */
+.button.products-back {
+  align-self: flex-start;
+  gap: 4px;
+  margin-inline-start: -10px;
+  padding-inline: 8px 12px;
+}
+.products-title {
+  font-size: 1.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.products-title:focus {
+  outline: none;
+}
+.products-lead {
+  max-width: 62ch;
+  margin-top: 4px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.products-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Cards fill the row like the device grid: three across down to the
+   smallest window (900px), never narrower than 240px; OneLab, alone in its
+   group, takes the whole row. */
+.products-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+}
+.products-grid[data-group="schools"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.card.product-card {
+  position: relative;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--default);
+  box-shadow: none;
+  transition: background-color 160ms var(--ease-lacquer);
+}
+.product-card:has(.product-card__hit[data-hovered="true"]) {
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+.product-card:has(.product-card__hit[data-pressed="true"]) {
+  background: color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+.product-card:has(.product-card__hit[data-focus-visible="true"]) {
+  box-shadow: 0 0 0 2px var(--focus);
+}
+.button.product-card__hit {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: auto;
+  height: auto;
+  padding: 0;
+  border-radius: inherit;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.product-card__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.product-card__tile {
+  width: 44px;
+  height: 44px;
+}
+.product-card__tile--neutral {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 22%;
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+/* The name is Latin (lang="en"): its own line height, not Khmer's 1.8. */
+.card__title.product-card__name {
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.product-card__price {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+}
+.card__description.product-card__description {
+  max-width: 68ch;
+  font-size: 14px;
+}
+.product-card__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip.product-card__fact {
+  height: 24px;
+  padding-inline: 8px;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+  color: var(--foreground);
+  font-size: 12px;
+}
+.card__footer.product-card__foot {
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: auto;
+  font-size: 14px;
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-card {
+    transition: none;
+  }
+}
+
 /* ---- Status marks ----------------------------------------------------- */
 
 /* Online: a success dot. Quiet: a hollow ring. Always next to a text label. */
@@ -829,48 +1078,27 @@ html[data-theme="light"] .glass.trust-banner {
 
 /* ---- Docks ------------------------------------------------------------ */
 
-/* Centred with margins, so transform is free for the slide. */
+/* The dock's own band under the remote screen. The screen is fitted above it,
+   so the dock never covers any of it: a Windows taskbar or a macOS Dock on the
+   remote computer stays clickable (owner, 2026-12-11). */
+.kr-dock-band {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  padding: var(--dock-gap) 12px;
+}
+
 .kr-dock {
-  position: absolute;
-  inset-inline: 0;
-  bottom: var(--dock-offset);
+  position: relative;
   z-index: 30;
   width: fit-content;
-  max-width: calc(100% - 24px);
-  margin-inline: auto;
+  max-width: 100%;
   border-radius: 9999px;
-  transition: transform 220ms var(--ease-lacquer);
 }
 
 .kr-dock.glass {
   background: var(--dock-fill);
   box-shadow: var(--float-shadow);
-}
-
-.kr-dock > * {
-  transition: opacity 160ms var(--ease-lacquer);
-}
-
-/* Tucked: slides down, leaving a 16px lip with a grabber in view, so it is
-   still plainly there; pointer-near-bottom or focus brings it back. */
-.kr-dock[data-tucked="true"] {
-  transform: translate3d(0, calc(100% + var(--dock-offset) - 16px), 0);
-}
-
-.kr-dock[data-tucked="true"] > * {
-  opacity: 0;
-}
-
-.kr-dock[data-tucked="true"]::after {
-  content: "";
-  position: absolute;
-  top: 6px;
-  left: 50%;
-  width: 40px;
-  height: 4px;
-  margin-left: -20px;
-  border-radius: 9999px;
-  background: color-mix(in oklab, var(--foreground) 45%, transparent);
 }
 
 /* ---- Motion: one grammar ---------------------------------------------- */
@@ -896,8 +1124,6 @@ html[data-theme="light"] .glass.trust-banner {
   .kr-rise {
     animation: none;
   }
-  .kr-dock,
-  .kr-dock > *,
   .tile,
   .tile__plate {
     transition: none;
@@ -1032,10 +1258,10 @@ html[data-theme="light"] .glass.trust-banner {
   background: transparent;
 }
 
-/* Toasts stack above the session dock (20px from the bottom, 58px tall)
-   while a session is showing, so they never cover it. Home has no dock. */
+/* Toasts stack above the session dock's band while a session is showing, so
+   they never cover the dock. Home has no dock. */
 body:has(.tabs__panel:not([data-inert="true"]) .kr-dock) .toast-region--bottom-end {
-  bottom: 92px;
+  bottom: calc(var(--dock-height) + 2 * var(--dock-gap) + 8px);
 }
 
 /* Browser surfaces in the palette. */

@@ -17,16 +17,17 @@ import { ThisDeviceCard } from "./ThisDeviceCard";
  * Home, as few surfaces as it needs: any notices (offline, macOS
  * permissions); one connect surface, "Get help" (this device's address) and
  * "Help someone" (connect) split by a hairline; "Your devices", which also
- * holds Add device; and, once Home is set up, the More from KOOMPI strip.
- * Settings is the title strip's gear. Text never sits on the bare lattice:
- * it shows only in the gutters and margins between the surfaces.
+ * holds Add device; and, under them, the More from KOOMPI cards. Settings is
+ * the title strip's gear. Text never sits on the bare lattice: it shows only
+ * in the gutters and margins between the surfaces.
  *
- * The devices panel takes the room left and no more: it is as tall as its
- * content up to that room, and its tiles or table scroll inside it, so its
- * frame is always whole. Plates are sized to that room (plateFit.ts), so the
- * first row of tiles always shows whole. With nothing in it the panel fills
- * the room and centres its empty state, and never shrinks below it. The page
- * itself scrolls only when the window is too short even for that.
+ * Connect and devices own the first screen. The devices panel takes the
+ * room left there and no more: it is as tall as its content up to that
+ * room, and its tiles or table scroll inside it, so its frame is always
+ * whole. Plates are sized to that room (plateFit.ts), so the first row of
+ * tiles always shows whole. With nothing in it the panel fills the room and
+ * centres its empty state. More from KOOMPI follows below, so Home scrolls
+ * to it (owner, 2026-12-11); on a tall window it shows without scrolling.
  *
  * Plain overflow (no ScrollShadow): a mask on the scroller would stop the
  * glass panels from blurring the lattice behind the window.
@@ -41,7 +42,7 @@ export function HomeView() {
       </div>
       <div className="home-root relative flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <div className="home-page mx-auto flex min-h-0 w-full max-w-[1360px] flex-auto flex-col gap-4">
+          <div className="home-page mx-auto flex w-full max-w-[1360px] flex-auto flex-col gap-4">
             <div id="home-halves" className="home-connect home-surface glass kr-rise grid grid-cols-2 rounded-2xl">
               <ThisDeviceCard />
               <ConnectCard />

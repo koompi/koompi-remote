@@ -22,6 +22,7 @@ import {
   refreshPermissions,
   setUnattendedDialogOpen,
   setUnattendedPassword,
+  showProducts,
   updateSettings,
 } from "../../app/actions";
 import { useApp } from "../../app/store";
@@ -364,6 +365,10 @@ export function AboutSettings() {
         <img src={appIcon} alt="" width={64} height={64} draggable={false} className="size-16" />
         <BrandMark />
         <span className="text-sm text-muted">{t.settings.tagline}</span>
+        {/* Closes Settings and opens the products page in the Home tab. */}
+        <Button size="sm" variant="secondary" onPress={showProducts} className="rounded-full">
+          {t.products.seeAllProducts}
+        </Button>
       </div>
       <SettingSection>
         <SettingRow label={t.settings.version}>

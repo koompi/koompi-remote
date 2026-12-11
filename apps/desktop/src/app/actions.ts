@@ -17,7 +17,7 @@ import {
 } from "../lib/bridge";
 import { clockTime, displayPeerId } from "../lib/format";
 import type { ScaleMode } from "../lib/video/geometry";
-import { HOME_TAB, appStore, omit, type DevicesTab, type SessionView, type SettingsTab } from "./store";
+import { HOME_TAB, appStore, omit, type DevicesTab, type DockPanel, type SessionView, type SettingsTab } from "./store";
 
 const { get, set } = appStore;
 
@@ -56,6 +56,7 @@ function defaultView(info: SessionInfo): SessionView {
     quality: get().settings?.quality ?? "balanced",
     clipboardSync: info.granted?.clipboard ?? true,
     chatOpen: false,
+    panel: null,
   };
 }
 
@@ -148,7 +149,13 @@ function onSessionUpdated(info: SessionInfo) {
 
   if (info.role === "host") {
     if (!isLive(info)) {
-      set((s) => ({ sessions: omit(s.sessions, info.sessionId) }));
+      closeChatToasts(info.sessionId);
+      set((s) => ({
+        sessions: omit(s.sessions, info.sessionId),
+        chat: omit(s.chat, info.sessionId),
+        unread: omit(s.unread, info.sessionId),
+        hostChat: s.hostChat === info.sessionId ? null : s.hostChat,
+      }));
       // A declined/expired prompt never connected: no "session ended" toast for it.
       if (previous?.state === "connected") {
         const t = getT();
@@ -196,11 +203,21 @@ function onSessionUpdated(info: SessionInfo) {
   }
 }
 
+/** Open "new message" toasts per session, closed once its chat opens or it ends. */
+const chatToasts = new Map<string, string[]>();
+
+function closeChatToasts(sessionId: string) {
+  for (const key of chatToasts.get(sessionId) ?? []) toast.close(key);
+  chatToasts.delete(sessionId);
+}
+
 function onChat(message: ChatMessage) {
   if (dismissed.has(message.sessionId)) return;
   const state = get();
-  const view = state.views[message.sessionId];
-  const visible = state.activeTab === message.sessionId && view?.chatOpen;
+  const host = isHostSession(message.sessionId);
+  const visible = host
+    ? state.hostChat === message.sessionId
+    : state.activeTab === message.sessionId && state.views[message.sessionId]?.chatOpen;
   set((s) => ({
     chat: { ...s.chat, [message.sessionId]: [...(s.chat[message.sessionId] ?? []), message] },
     unread:
@@ -208,9 +225,11 @@ function onChat(message: ChatMessage) {
         ? { ...s.unread, [message.sessionId]: (s.unread[message.sessionId] ?? 0) + 1 }
         : s.unread,
   }));
-  if (message.from === "peer" && state.activeTab !== message.sessionId) {
+  // A toast unless the message can already be seen: a host with that chat open, or a
+  // viewer in that session's tab (its dock shows the unread count).
+  if (message.from === "peer" && (host ? !visible : state.activeTab !== message.sessionId)) {
     const info = state.sessions[message.sessionId];
-    toast(getT().chat.newMessage(info ? sessionLabel(info) : getT().common.unknown), {
+    const key = toast(getT().chat.newMessage(info ? sessionLabel(info) : getT().common.unknown), {
       description: message.text,
       actionProps: {
         children: getT().chat.open,
@@ -218,6 +237,7 @@ function onChat(message: ChatMessage) {
         onPress: () => openChat(message.sessionId),
       },
     });
+    chatToasts.set(message.sessionId, [...(chatToasts.get(message.sessionId) ?? []), key]);
   }
 }
 
@@ -225,6 +245,16 @@ function onChat(message: ChatMessage) {
 
 export function selectTab(tab: string) {
   set((s) => (tab === HOME_TAB || s.tabs.includes(tab) ? { activeTab: tab } : {}));
+}
+
+/** Home itself, in the Home tab (the menu bar's Home, ⌘1, Back on the products page). */
+export function showHome() {
+  set({ activeTab: HOME_TAB, homePage: "home" });
+}
+
+/** The KOOMPI products page, in the Home tab ("See all" in More from KOOMPI, the menu bar, About). */
+export function showProducts() {
+  set({ activeTab: HOME_TAB, homePage: "products", settingsOpen: false });
 }
 
 /**
@@ -287,6 +317,7 @@ function waitForOnline(timeoutMs: number): Promise<void> {
 
 function forget(sessionId: string) {
   dismissed.add(sessionId);
+  closeChatToasts(sessionId);
   connectArgs.delete(sessionId);
   set((s) => ({
     sessions: omit(s.sessions, sessionId),
@@ -295,6 +326,7 @@ function forget(sessionId: string) {
     chat: omit(s.chat, sessionId),
     unread: omit(s.unread, sessionId),
     views: omit(s.views, sessionId),
+    hostChat: s.hostChat === sessionId ? null : s.hostChat,
   }));
 }
 
@@ -433,14 +465,31 @@ export async function sendClipboardText(sessionId: string) {
   if (ok) toast.success(getT().keys.clipboardSent);
 }
 
+/** Host sessions (someone connected to this device) live in the banner, not in a tab. */
+function isHostSession(sessionId: string) {
+  return get().sessions[sessionId]?.role === "host";
+}
+
+/** Open (or close, with null) one of the session dock's popovers. */
+export function setDockPanel(sessionId: string, panel: DockPanel | null) {
+  patchView(sessionId, { panel });
+}
+
 export function openChat(sessionId: string) {
-  selectTab(sessionId);
+  if (!isHostSession(sessionId)) selectTab(sessionId);
   setChatOpen(sessionId, true);
 }
 
 export function setChatOpen(sessionId: string, chatOpen: boolean) {
-  patchView(sessionId, { chatOpen });
-  if (chatOpen) set((s) => ({ unread: omit(s.unread, sessionId) }));
+  if (isHostSession(sessionId)) {
+    set((s) => ({ hostChat: chatOpen ? sessionId : s.hostChat === sessionId ? null : s.hostChat }));
+  } else {
+    patchView(sessionId, { chatOpen });
+  }
+  if (chatOpen) {
+    set((s) => ({ unread: omit(s.unread, sessionId) }));
+    closeChatToasts(sessionId);
+  }
 }
 
 export async function sendChat(sessionId: string, text: string): Promise<boolean> {

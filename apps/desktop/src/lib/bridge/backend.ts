@@ -1,4 +1,4 @@
-import type { CommandName, Commands, EventName, Events, NetworkStatus } from "./contract";
+import type { CommandName, Commands, EventName, Events, MenuCommand, NetworkStatus } from "./contract";
 
 export type Unlisten = () => void;
 
@@ -16,6 +16,8 @@ export interface MockControls {
   /** Host side: someone typed a wrong unattended password (`auth-failed`). */
   simulateAuthFailed(): void;
   peerChat(): void;
+  /** Stands in for the macOS menu bar, which the browser doesn't have. */
+  menuCommand(command: MenuCommand): void;
   toggleNetwork(): void;
   /**
    * Holds the rendezvous status where it is put (no automatic recovery);

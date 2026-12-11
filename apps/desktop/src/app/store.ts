@@ -19,15 +19,23 @@ export const HOME_TAB = "home";
 
 export type SettingsTab = "general" | "security" | "network" | "display" | "permissions" | "about";
 
+/** The session dock's popovers (at most one open). */
+export type DockPanel = "security" | "screen" | "keys";
+
 /** Per viewer-session UI state (not part of the Rust contract). */
 export interface SessionView {
   scale: ScaleMode;
   quality: Quality;
   clipboardSync: boolean;
   chatOpen: boolean;
+  /** Here, not in the dock, so the macOS menu bar can open a panel too. */
+  panel: DockPanel | null;
 }
 
 export type DevicesTab = "recent" | "contacts";
+
+/** What the Home tab shows: Home itself, or the KOOMPI products page. */
+export type HomePage = "home" | "products";
 
 export interface ContactEditor {
   contact: Contact;
@@ -52,11 +60,14 @@ export interface AppState {
   tabs: string[];
   /** HOME_TAB or a viewer sessionId. */
   activeTab: string;
+  homePage: HomePage;
   displays: Record<string, SessionDisplays>;
   stats: Record<string, SessionStats>;
   chat: Record<string, ChatMessage[]>;
   unread: Record<string, number>;
   views: Record<string, SessionView>;
+  /** Host side: the incoming session whose chat drawer is open (host sessions have no tab). */
+  hostChat: string | null;
 
   /** Host side: pending connection requests, oldest first. */
   incoming: IncomingRequest[];
@@ -81,11 +92,13 @@ export const appStore = createStore<AppState>({
   sessions: {},
   tabs: [],
   activeTab: HOME_TAB,
+  homePage: "home",
   displays: {},
   stats: {},
   chat: {},
   unread: {},
   views: {},
+  hostChat: null,
   incoming: [],
   recent: [],
   contacts: [],

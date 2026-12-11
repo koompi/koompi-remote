@@ -85,8 +85,8 @@ spacing:
   page: "24px"
   panel-roomy: "32px"
   page-wide: "40px"
-  dock-offset: "20px"
-  dock-height: "58px"
+  dock-gap: "6px"
+  dock-height: "40px"
   titlebar-height: "48px"
 components:
   button-primary:
@@ -111,8 +111,8 @@ components:
   button-dock:
     textColor: "{colors.paper}"
     rounded: "{rounded.pill}"
-    height: "40px"
-    padding: "0 16px 0 14px"
+    height: "32px"
+    padding: "0 14px 0 12px"
     typography: "{typography.label}"
   button-end:
     backgroundColor: "{colors.danger}"
@@ -168,7 +168,7 @@ components:
 
 KOOMPI Remote is Khmer lacquerware rendered in the KOOMPI brand's own colours. The window body is flat Remote Navy, laid with a faint tone-on-tone Kbach lattice, and the working surfaces sit on it as clear-coat glass: a tone shift under a blur, never a sheen. One accent, Saffron, is spent only on trust: this device's ID, live connections, verified keys, the host-session banner rim. Everywhere else the palette is navy, Paper and status colour used in software only. Colour proper lives inside plates (device thumbnails and the remote screen), which sit on Night so the remote desktop's own colours read true.
 
-The system is code-led and built for Operate mode on a desktop window from 900×600 to full HD and up. Home is bilaterally symmetric and holds as few surfaces as it needs: compact notices when something needs attention, one connect surface with two equal columns ("Get help" with the saffron ID, "Help someone" with the ID field and the Connect pill) split by an inset hairline, the devices panel below, and a "More from KOOMPI" section when there is room. Home has no dock: Settings is the title strip's gear and Add device is the "+" in the devices header. A session is a remote screen on Night with one floating glass dock: Screen & quality, Keyboard & clipboard, Chat, then End, isolated by space and the only red. Density follows the room Home actually has (container queries on window height), and the thumbnail plates are fitted so the first row of tiles stays whole wherever the layout allows.
+The system is code-led and built for Operate mode on a desktop window from 900×600 to full HD and up. Home is bilaterally symmetric and holds as few surfaces as it needs: compact notices when something needs attention, one connect surface with two equal columns ("Get help" with the saffron ID, "Help someone" with the ID field and the Connect pill) split by an inset hairline, the devices panel below, and under them a "More from KOOMPI" row of editorial cards that Home scrolls to. Home has no dock: Settings is the title strip's gear and Add device is the "+" in the devices header. A session is a remote screen on Night with one floating glass dock: Screen & quality, Keyboard & clipboard, Chat, then End, isolated by space and the only red. Density follows the room Home actually has (container queries on window height), and the thumbnail plates are fitted so the first row of tiles stays whole wherever the layout allows.
 
 Provenance: the direction was rolled with `impeccable concept-seed --scope direction --mode operate` (DIRECTION CONCEPT SEED key 6b874ae3f8f60f97f8fc90372f725173, SEED REFERENCE seed:e6d1028774540420, ASSIGNED INDEX 5, Khmer lacquerware and gold leaf; `--check-seed` reports SEED KNOWN); the owner picked the assigned card. The owner then made the KOOMPI brand guidelines 1.0 binding, which re-coloured the world: gold leaf became Saffron, the ground became flat Remote Navy, gradients went away. Interaction patterns were informed by Apple references found through Mobbin research (Apple Home tiles that restyle in place, call-app floating bottom bars with End set apart, macOS overlay title bars, Settings sidebars).
 
@@ -207,7 +207,7 @@ A navy body with one warm trust accent; neutrals are the brand's papers and inks
 - Borders and separators are the text colour at 12% and 9%; glass rims at 10%. Lines inside a Home surface (the centre hairline, the rule above the unattended row, a tile's rim on a Paper panel) are a softer hairline: Ink at 6% in light, Paper at 10% in dark.
 
 ### Product accents
-- "More from KOOMPI" draws each product as the official KOOMPI star on a tile in that product's own brand accent, with a star colour the data must hold at 4.5:1 or better. These accents are content, not system tokens, and appear nowhere else in the chrome; never Saffron.
+- "More from KOOMPI" draws each product as the official KOOMPI star on a tile in that product's own brand accent, with a star colour the data must hold at 4.5:1 or better. These accents are content, not system tokens, and appear nowhere else in the chrome except the same tiles on the KOOMPI products page; never Saffron.
 
 ### Status
 - **Success** (#12805C), **Warning** (#B4590A), **Danger** (#C81E3A) are fills, dots and icons. On navy, text and the small glyphs beside it use lifted tints in the same hue: #47A781, #DC7E3D, #FF5F69 (all at least 4.8:1). Status titles stay in the main text colour; the hue goes on the icon.
@@ -219,7 +219,7 @@ A navy body with one warm trust accent; neutrals are the brand's papers and inks
 
 **The Red Means Stop Rule.** Danger red is for hanging up and identity problems only. A mistyped field is a nudge and shows amber; the invalid ring is remapped from danger to warning.
 
-**The Colour In Plates Rule.** Chroma lives inside plates (thumbnails, the remote screen, and the product tiles in "More from KOOMPI", which are plates of another product's colour). The chrome around them stays navy, Paper and status.
+**The Colour In Plates Rule.** Chroma lives inside plates (thumbnails, the remote screen, and the card art and product tiles in "More from KOOMPI", which are plates of another product's world). The chrome around them stays navy, Paper and status.
 
 ## Typography
 
@@ -260,14 +260,14 @@ Notices sit in their own row above Home, aligned with the page (16px top, 12px w
 
 The connect surface is one surface in two equal columns with no gap, the hairline centred between them and inset to the surface's block padding. The devices grid runs 2, 3, then 4 columns (at 860px and 1140px) with 16px gaps, 24px when wide. The devices panel takes the room left and no more (never below 11rem); its tiles or table scroll inside it, with a flat rule at whichever edge has more content. Thumbnail plates are fitted to that room (`plateFit.ts`): they grow up to 4:3 when everything fits, stay 16:9 when the first row fits, and shrink (to a 32px floor) so the first row's names, status and addresses show at rest. With nothing in it the panel fills the room and centres its empty state.
 
-"More from KOOMPI" sits under the devices panel as a card carousel (owner request): a Home surface with a header (title, Hide, ‹ › arrows) and one HeroUI Card per product inside as tone-on-tone tiles (product tile, name, tagline, "Open ↗"). The track is CSS scroll-snap, so trackpad swipes are native; arrows and page dots appear only when cards overflow; no autoplay. It keeps the same spacing as every other surface (owner, 2026-12-10): the page gap above it, the shared surface padding, an 18px title in a 36px header row, and cards that stretch to the surface's inner edges while they fit, aligned with the device tiles. Full cards (about 376px) where room allows, shorter compact cards otherwise, hidden when even those would cost the first row. It only takes room the tiles can spare: it gives way before the first row of tiles loses its names. It shows from the first launch, offline and during setup included, because the built-in list needs no server (owner, 2026-12-10); only its once-a-day online refresh waits until Home is ready (online, an address shown, no permission notice). The user can hide it, and Settings › General has a switch to bring it back.
+"More from KOOMPI" sits under the devices panel as a storefront row (owner, 2026-12-11, after the App Store's editorial rows): a Home surface with a header (title, See all, Hide) over a shelf of editorial cards, each a 16:9 illustration with the product name and a two-line tagline under it. Home scrolls to it (owner's choice): connect and devices keep the first screen exactly as before, and the strip follows them, below the fold on most windows and in view on tall ones. Where the first screen ends inside the strip, it ends above it, just under its whole header row (a cue to scroll), or at least 32px into the art; never through the header or on a sliver of art (`plateFit.ts` lifts the strip by trimming the plates at most 24px, or lowers it by letting the panel grow, whichever moves less). The track is CSS scroll-snap, so trackpad swipes are native; while cards overflow, a 40px round arrow floats on the art's centre line at each end that has more (dock fill under the blur, float shadow), and the next card peeks; no autoplay, no page dots. It keeps the same spacing as every other surface (owner, 2026-12-10): the page gap above it, the shared surface padding and an 18px title in a 36px header row; cards stretch to the surface's inner edges while they fit (300px each once they overflow), 20px apart. It shows from the first launch, offline and during setup included, because the built-in list needs no server (owner, 2026-12-10); only its once-a-day online refresh waits until Home is ready (online, an address shown, no permission notice). The user can hide it, and Settings › General has a switch to bring it back.
 
 ### Named Rules
 **The Mirrored Halves Rule.** Getting help and giving help are equal: two columns of equal width and weight in one surface, never a primary/secondary pair.
 
-**The First Row Wins Rule.** Spare room goes to the devices panel's first row before anything optional: plates shrink to keep names, status and addresses whole, and "More from KOOMPI" gives way before the tiles lose room.
+**The First Row Wins Rule.** Spare room goes to the devices panel's first row before anything optional: plates shrink to keep names, status and addresses whole, and "More from KOOMPI" waits below the fold rather than take their room (the plates give up at most 24px, only so its header can show whole at the fold).
 
-**The Reserved Band Rule.** The session dock floats over the remote screen in a band of its own, and toasts stack 92px up while it shows so they never cover it. Home has no dock.
+**The Reserved Band Rule.** The session dock sits in a band of its own under the remote screen, and the remote screen is fitted above that band, so the dock never covers any of it: a Windows taskbar or macOS Dock on the remote computer stays clickable (owner, 2026-12-11). Toasts stack just above the band while a session shows. Home has no dock.
 
 ## Elevation & Depth
 
@@ -298,8 +298,8 @@ Calm, round and labelled; the eye finds the one ivory pill.
 - **Shape:** full pill (9999px).
 - **Primary:** Remote Ivory with Remote Navy text in dark, Remote Navy with ivory text in light; 44px tall, 16px 500 with a trailing arrow (Connect). Hover shifts the tone a step.
 - **Primary, disabled** (Connect while offline): the same pill in the address field's own tone and edge, with its label and arrow muted, at full opacity, so it reads "not ready yet" and sits with the field; never a washed-out primary.
-- **Dock buttons:** ghost pills 40px tall, icon plus 13px label, never icon-only; the button whose popover is open wears the default tint.
-- **End / danger:** the danger fill with white text (5.7:1), 40px in the session dock, 36px in the host banner. It is the only red in a dock.
+- **Dock buttons:** ghost pills 32px tall, icon plus a short 13px label (Screen, Keyboard, Chat; the full name stays the accessible name and the popover's title), never icon-only; the button whose popover is open wears the default tint.
+- **End / danger:** the danger fill with white text (5.7:1), 32px in the session dock, 36px in the host banner. It is the only red in a dock.
 - **Secondary / ghost:** HeroUI secondary and ghost variants in the theme's tones; compact inline actions are 36px.
 - **Icon buttons:** round secondary buttons (the copy-ID button is 40px; Add device, the "+" in the devices header, is 36px).
 
@@ -312,12 +312,14 @@ Apple Home-style tiles that restyle in place.
 - **Live** (online): solid (KOOMPI Navy a tone lighter in dark, Paper in light), the saffron (navy in light) 2px inlay along the top, the name in 16px 500, a success dot with the word for the state.
 - **Quiet** (offline or unknown): translucent (clear in dark, Stone 50% in light), plate dimmed to 55% to 62% and desaturated, the name muted at 400, a hollow ring beside the state word. Hovering a quiet tile lifts its plate to 85%.
 - **Plate:** 8px corners, Night (dark) or Stone (light), thumbnail or OS glyph; transitions run 160ms on the lacquer ease.
+- **One target:** the whole tile connects, not only the plate (the plate's button stretches a layer over the tile; only the ⋮ menu sits above it). Hover lifts the tile 4% toward the text colour, pressing 8%; tone only, no scale. Keyboard focus rings the whole tile. Right-click anywhere on a tile opens its actions menu at the pointer, the same menu as ⋮.
 
 ### Home Surfaces
 - **Corner Style:** 16px.
 - **Background:** dark, the glass tint (KOOMPI Navy 70%) under a 14px blur with a 1px rim at 10%, opaque fallback as above; light, plain Paper with no rim and no blur.
 - **Shadow Strategy:** none at rest.
 - **Internal Padding:** one padding for every surface, following the Home rhythm tiers (20, 24, 32, 40px; 12 by 20px when short).
+- **Address hint:** the ID field's placeholder (`123 456 789`) is regular weight and a step lighter than muted text (Ink 60% on Paper, 4.7:1; Paper 50% on the dark field, 5.0:1), so it never reads as an address already typed in.
 - **Connect surface:** "Get help" (title, helper line, the ID with its copy button, the device name, unattended access) and "Help someone" (title, helper line, the ID field, Use password, Connect) as two columns, split by the inset Home hairline. Before there is an address, muted dots (`••• ••• •••`, 45% of the muted colour) hold the ID's place, so nothing moves when it arrives.
 - **Unattended access:** a list-style row at the foot of "Get help": the Home hairline above it, then a 44px ghost row (lock icon, name, state in the muted colour, chevron) whose text aligns with the column.
 
@@ -328,19 +330,22 @@ Compact HeroUI warning alerts in a row above Home, at most two, most urgent firs
 No box of its own: a 28px line icon, a 16px 500 title, one sentence in the muted colour and a quiet ghost Add device, centred in the room the devices panel gives it. It is a size container, so the icon, then the action, give way only when the room cannot hold them.
 
 ### More from KOOMPI
-The lowest-priority thing on Home, under the devices panel (its layout is being rebuilt; only what stays true is recorded here).
+The lowest-priority thing on Home: a storefront row under the devices panel that Home scrolls to (layout under Home rhythm).
 - **Data:** one JSON list shared by every KOOMPI app (schema `docs/koompi-apps.schema.json`, built-in copy `src/data/koompi-apps.json`, read by `lib/koompiApps.ts`); the app hides its own entry. An optional online copy on koompi.com replaces it only when it validates.
 - **Safety:** everything from the network is untrusted: checked field by field (KOOMPI names, `#RRGGBB` colours, star on accent at 4.5:1 or better, https koompi.com links only, short taglines without control or bidi characters), rendered as text, no remote images. Links open in the default browser.
-- **Product tiles:** the official KOOMPI star in the entry's star colour on its brand accent, drawn rather than downloaded.
-- **Visibility:** from the first launch whenever there is room (offline and setup included; only the online refresh waits for Home to be ready); it gives way before the first device row; the user can hide it, and a Settings › General switch brings it back.
+- **Cards:** one HeroUI Card per product with no frame of its own: the art (16px corners, a 10% hairline inside the edge so dark art keeps its corners on navy and light art on Paper), then the name in Lexend 500 at 16px (like a device name, a clear step under the 18px section title) with a muted ↗ (it opens the browser), then the tagline at 14px in the muted colour, two lines at most. The whole card is one link-button; on hover the art leans in (scale 1.04 over 480ms) and the ↗ brightens; focus rings the whole card (2px at a 4px offset). No label above the name: the brand bans spaced-out uppercase, and Khmer has no capitals.
+- **Card art:** editorial illustrations bundled with the app, by id (`assets/koompi-apps/`, 960×540 WebP, about 35 to 115 KB each), never downloaded. Cambodian scenes in daylight or lamplight, ink linework and flat colour with a paper grain, mostly paper neutrals and navy with the product accent as a small detail; no logos, letters or stars (the star is never redrawn). Lab: a school computer lab, a student's hand up. Cloud: a developer at dusk beside a small server rack, a pagoda roof outside. OS: a student at a laptop on a shaded balcony. Made with Magnific One and the KOOMPI brand kit (2026-12-11); real classroom photographs can replace them later.
+- **Product tiles:** the official KOOMPI star in the entry's star colour on its brand accent, drawn rather than downloaded. A card whose entry has no bundled art (one the online list added) shows its tile at 72px, centred on a plain tone plate.
+- **See all** opens the KOOMPI Products page (below); Hide hides the row.
+- **Visibility:** from the first launch (offline and setup included; only the online refresh waits for Home to be ready), below connect and devices; the user can hide it, and a Settings › General switch brings it back.
 
 ### Docks (signature)
-A call-app-style floating bar over the remote screen, bottom centre, 20px up, pill shaped, KOOMPI Navy at 88% under the blur (Paper 88% in light), float shadow. There is one dock, in sessions; Home has none.
-- **Session dock:** identity (name, verified shield, view-only chip, stats on wide windows), a separator, Screen & quality, Keyboard & clipboard, Chat (with an unread badge), then a wider gap and rule and End in red. Panels open as popovers above it and stop 56px below the window top.
-- **Tucking:** while the remote screen has focus the dock slides down (220ms) leaving a 16px lip with a grabber; pointer near the bottom, keyboard focus or an open popover brings it back. Holding Escape for one second hands the keyboard back from the remote screen; a tap passes Escape through.
+A call-app-style pill in its own band under the remote screen (6px above and below it), bottom centre, 40px tall, KOOMPI Navy at 88% under the blur (Paper 88% in light), float shadow. There is one dock, in sessions; Home has none.
+- **Session dock:** identity (name, verified shield, view-only chip, stats at 1440px and wider in a fixed 176px slot held from the start, because Lexend's digits are proportional and a slot sized to its text moved every button each second), a separator, Screen & quality, Keyboard & clipboard, Chat (with an unread badge), then a wider gap and rule and End in red. Panels open as popovers above it and stop 56px below the window top.
+- **No tucking** (owner, 2026-12-11): the dock used to float over the remote screen and slide down to a 16px lip, but it came back whenever the pointer neared the bottom edge, which is exactly where a Windows taskbar is, so reaching for the taskbar brought the dock over it. Now it simply stays in its band. Holding Escape for one second hands the keyboard back from the remote screen; a tap passes Escape through.
 
 ### Host Session Banner (signature)
-Whenever someone is on this computer: a floating navy island (always dark themed, solid Remote Navy in light) with a saffron rim and float shadow, saying who, what they may do, and offering End.
+Whenever someone is on this computer: a floating navy island (always dark themed, solid Remote Navy in light) with a saffron rim and float shadow, saying who, what they may do, and offering Chat and End. Host sessions have no tab, so the banner's Chat button (with the unread count as a badge, like the dock's) and the new-message toast are where the person at this computer opens the chat drawer; the drawers mount outside the tabs (`HostChatDrawers`).
 
 ### Brand Marks
 - **Title strip:** the KOOMPI Remote full logo, the REMOTE wordmark at 16px cap height, at least 8px clear. On navy (dark) the mark is the plain star with its Saffron pointer at 30px, gap 7px: the official KOOMPI logo's proportions (cap 0.53, gap 0.22 of the star), because a navy tile vanishes on the navy strip. On light it is the app icon tile at 32px, gap 10px. Both marks stay in the DOM and the theme hides one (`.brand-app`). REMOTE is drawn in the KOOMPI wordmark's lettering (geometric heavy monoline capitals, circular O), never typed in a font: `components/RemoteWordmark.tsx`, source `assets/brand/remote-wordmark.svg`, `currentColor` (ivory on navy, Ink on light).
@@ -350,8 +355,19 @@ Whenever someone is on this computer: a floating navy island (always dark themed
 ### Kbach Lattice
 A diamond lattice of Kbach flowers behind the whole window (solid flowers at cell centres, outline flowers at corners). Pitch follows the window's short side (55px to 125px). Dark: Paper at 4% (outlines about 2.4%) on Remote Navy; light: Stone at 35% on Canvas (lowered from 7% / 60% at the owner's request, so content leads). It is static, one flat colour, contained so it never repaints, and covered by the Night stage in sessions.
 
+### KOOMPI Products
+A page about what KOOMPI makes (`features/products/ProductsView.tsx`), shown in the Home tab in place of Home, so the title strip and tabs stay as they are. Ways in: See all in the "More from KOOMPI" header, View › KOOMPI Products in the macOS menu bar, and See KOOMPI products in Settings › About (the way in on Windows and Linux when the strip is hidden). Ways out: Back (‹ Home) at the top, Home ⌘1, ⌘[ (Back, as in Safari and Finder), ⌘L, and Add Device. Home stays mounted underneath, so a half-typed address and the devices tab survive the visit. Arriving, focus goes to the page title; leaving, back to See all.
+- **Layout:** Home's rhythm and surfaces: the same page padding, one surface for the heading (Back, a 28px title, a one-line lead, "Visit koompi.com ↗") and one per group (Software; For schools; Computers), 16px apart, every word on a surface. Cards run three across down to the 900px window (240px minimum); OneLab, alone in its group, takes the whole row.
+- **Cards:** one HeroUI Card per product, tone on tone like device tiles, each a single link-button that opens the product's page in the browser; its foot names the site it opens (koompi.com, koompi.cloud) or, for OneLab, "Get an estimate". Software has its star tile on the product accent, the same as More from KOOMPI; OneLab gets an outline icon on a neutral tile, since only software has a product colour; computers have no tile, and the price leads. Facts are small 6px-radius tags.
+- **Content:** built in, with no request and no remote images (`data/koompiProducts.ts`, words in i18n `products`). Every fact comes from koompi.com's own data (December 2026): KOOMPI Lab, OS and Cloud; KOOMPI OneLab; Ministation, Mini v2 and Monitor with starting prices in US dollars, which are labelled with the month they were read and point to the website for today's price. Nothing invented: no customers, figures or quotes. Links are fixed https addresses on koompi.com, or koompi.cloud itself for KOOMPI Cloud; they are checked again before opening (`lib/productLinks.ts`), and the opener's scope allows only those hosts.
+
+### Keyboard
+Shortcuts people already know from Safari and System Settings (`hooks/useAppShortcuts.ts`), ⌘ on macOS and Ctrl elsewhere: ⌘, Settings; ⌘L the "Help someone" address field from anywhere; ⌘1 Home, ⌘2 to ⌘8 the session tabs in order, ⌘9 the last tab; ⌘[ Back, from the KOOMPI products page to Home. Tooltips show the shortcut beside the name (HeroUI `Kbd`), and the buttons carry `aria-keyshortcuts`.
+
+On macOS the same commands also live in a native menu bar (`app/appMenu.ts`, `src-tauri/src/menu.rs`), in the app's language: KOOMPI Remote (About, Settings… ⌘,, Services, Hide, Quit), File (Connect to Address… ⌘L, Add Device…, Close Window ⇧⌘W), Edit (the system's), View (Home ⌘1, KOOMPI Products, Show Previous/Next Tab ⇧⌘[ ⇧⌘], Enter Full Screen), Session (the dock's buttons in the dock's order: Screen & Quality…, Keyboard & Clipboard…, Show Chat, then Release Keyboard, then End Session ⌘W, as Safari's Close Tab), Window and Help (Report a Problem…). Menu items use macOS title case; the window keeps sentence case. Items that can't act on the selected tab are disabled, never hidden. Windows and Linux have no menu bar. While the remote screen has the keyboard every key goes to the remote computer and none of these run; holding Escape hands the keyboard back.
+
 ### Motion
-One entrance (`kr-rise`): rise 4px and fade in over 160ms on `cubic-bezier(0.22, 1, 0.36, 1)`. State transitions run 160ms; the dock slide 220ms. Under `prefers-reduced-motion` the entrance and all dock and tile transitions are off.
+One entrance (`kr-rise`): rise 4px and fade in over 160ms on `cubic-bezier(0.22, 1, 0.36, 1)`. State transitions run 160ms. Under `prefers-reduced-motion` the entrance and tile transitions are off.
 
 ## Do's and Don'ts
 
@@ -361,7 +377,7 @@ One entrance (`kr-rise`): rise 4px and fade in over 160ms on `cubic-bezier(0.22,
 - **Do** set Khmer at line-height 1.8 at every size, with no letter-spacing or uppercase.
 - **Do** keep all text on surfaces; the Kbach lattice shows only in gutters.
 - **Do** keep light-theme Home surfaces plain Paper on Canvas at rest, with 6% Ink lines inside them.
-- **Do** let optional content ("More from KOOMPI") give way before the first row of device tiles loses its names.
+- **Do** keep optional content ("More from KOOMPI") below the first screen rather than let it cost the first row of device tiles.
 - **Do** restyle a tile in place for state, and always pair a status dot or ring with the state in words.
 - **Do** isolate End by space and a rule, and keep it the only red in a dock.
 - **Do** give every glass surface its opaque fallback (KOOMPI Navy, Paper in light) for Linux and reduced transparency.

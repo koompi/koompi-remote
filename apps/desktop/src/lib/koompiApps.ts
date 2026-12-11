@@ -1,4 +1,7 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
+import cloudArt from "../assets/koompi-apps/cloud.webp";
+import labArt from "../assets/koompi-apps/lab.webp";
+import osArt from "../assets/koompi-apps/os.webp";
 import builtIn from "../data/koompi-apps.json";
 import type { Language } from "./bridge/contract";
 import { isTauri } from "./bridge";
@@ -11,7 +14,8 @@ import { createStore, useStore } from "./store";
  * most once a day and replaces it only when it validates. Everything that
  * comes from the network is untrusted: it is checked field by field, text is
  * rendered as text, and there are no remote images (each app is drawn as the
- * KOOMPI star on its accent colour).
+ * KOOMPI star on its accent colour), except the card art below, which ships
+ * inside the app.
  */
 
 export interface KoompiApp {
@@ -216,6 +220,19 @@ export interface ShownKoompiApp extends Omit<KoompiApp, "tagline"> {
   tagline: string;
   /** The tagline's own language: `language`, or the other one as a fallback. */
   taglineLang: Language;
+  /** Bundled card art, if this app has one (koompiArt). */
+  art: string | undefined;
+}
+
+/**
+ * Card art: 16:9 editorial illustrations bundled with the app (960×540
+ * WebP, assets/koompi-apps/), keyed by id. Never downloaded: an entry the
+ * online list adds without art here gets its product tile instead.
+ */
+const ART: Record<string, string> = { lab: labArt, cloud: cloudArt, os: osArt };
+
+export function koompiArt(id: string): string | undefined {
+  return Object.hasOwn(ART, id) ? ART[id] : undefined;
 }
 
 /** The family minus this app, with each tagline in `language` (or the other one). */
@@ -225,7 +242,7 @@ export function shownApps(apps: KoompiApp[], language: Language): ShownKoompiApp
     .filter((app) => app.id !== OWN_ID)
     .map((app) => {
       const taglineLang = app.tagline[language] !== undefined ? language : other;
-      return { ...app, tagline: app.tagline[taglineLang] ?? "", taglineLang };
+      return { ...app, tagline: app.tagline[taglineLang] ?? "", taglineLang, art: koompiArt(app.id) };
     });
 }
 

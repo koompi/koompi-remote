@@ -1,16 +1,19 @@
-import { Copy, Hand, PersonsLock, PlugConnection } from "@gravity-ui/icons";
-import { Button, Switch } from "@heroui/react";
+import { Comment, Copy, Hand, PersonsLock, PlugConnection } from "@gravity-ui/icons";
+import { Badge, Button, Switch } from "@heroui/react";
 import { useMemo, type ReactNode } from "react";
-import { endHostSession, updateHostPermissions } from "../../app/actions";
+import { endHostSession, openChat, updateHostPermissions } from "../../app/actions";
 import { useApp } from "../../app/store";
 import { useT } from "../../i18n";
 import type { SessionInfo } from "../../lib/bridge";
 import { clockTime, displayPeerId } from "../../lib/format";
+import { ChatDrawer } from "../session/ChatDrawer";
 
 /**
  * Host side: a saffron-rimmed navy banner, top centre, for every session that is
- * on this device: who, what they may do, and End. Always shown while anyone is
- * connected (full screen included); never collapses.
+ * on this device: who, what they may do, Chat and End. Always shown while anyone
+ * is connected (full screen included); never collapses. Host sessions have no
+ * tab, so their chat opens from here (and from the new-message toast); the
+ * drawers themselves are in {@link HostChatDrawers}.
  */
 export function HostSessionBanner() {
   const t = useT();
@@ -32,6 +35,30 @@ export function HostSessionBanner() {
       ))}
     </div>
   );
+}
+
+/**
+ * Chat drawers for the sessions on this device. Mount OUTSIDE `<Tabs>`: React Aria
+ * renders a Tabs' children a second time, hidden, to build its collection, and a
+ * drawer's portal escapes that copy, so the banner (which sits inside Tabs) would
+ * get two drawers fighting over focus. Tab panels are skipped in that pass, which
+ * is why the viewer's drawer in SessionView is fine.
+ */
+export function HostChatDrawers() {
+  const sessions = useApp((s) => s.sessions);
+  const hostChat = useApp((s) => s.hostChat);
+  const hosts = useMemo(
+    () => Object.values(sessions).filter((s) => s.role === "host" && s.state === "connected"),
+    [sessions],
+  );
+  return hosts.map((session) => (
+    <ChatDrawer
+      key={session.sessionId}
+      sessionId={session.sessionId}
+      who={session.peerName ?? displayPeerId(session.peerId)}
+      isOpen={hostChat === session.sessionId}
+    />
+  ));
 }
 
 function CompactSwitch({
@@ -64,6 +91,7 @@ function HostSessionRow({ session }: { session: SessionInfo }) {
   const t = useT();
   const granted = session.granted ?? { view: true, controlInput: false, clipboard: false, fileTransfer: false };
   const who = session.peerName ?? displayPeerId(session.peerId);
+  const unread = useApp((s) => s.unread[session.sessionId] ?? 0);
   const set = (patch: Partial<typeof granted>) => void updateHostPermissions(session.sessionId, { ...granted, ...patch });
 
   return (
@@ -91,6 +119,23 @@ function HostSessionRow({ session }: { session: SessionInfo }) {
           isSelected={granted.clipboard}
           onChange={(clipboard) => set({ clipboard })}
         />
+        <Badge.Anchor>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="h-9 gap-2 rounded-full ps-3.5 pe-4"
+            aria-label={unread > 0 ? `${t.toolbar.chat} (${unread})` : undefined}
+            onPress={() => openChat(session.sessionId)}
+          >
+            <Comment className="size-4" />
+            {t.toolbar.chat}
+          </Button>
+          {unread > 0 && (
+            <Badge color="accent" size="sm" aria-hidden="true" className="tabular">
+              {unread}
+            </Badge>
+          )}
+        </Badge.Anchor>
         <Button variant="danger" size="sm" className="h-9 gap-2 rounded-full ps-3.5 pe-4" onPress={() => endHostSession(session.sessionId)}>
           <PlugConnection className="size-4" />
           {t.hostBanner.end}

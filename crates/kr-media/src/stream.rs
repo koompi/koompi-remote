@@ -471,13 +471,20 @@ mod tests {
         }
         /// Change a 16x16 block of display `d` at (x, y).
         fn paint(&self, d: usize, x: u32, y: u32, v: u8) {
+            self.paint_many(d, &[(x, y, v)]);
+        }
+        /// Change several 16x16 blocks of display `d` as one screen update (one
+        /// version bump, one wake-up), so the capture thread sees all or none.
+        fn paint_many(&self, d: usize, blocks: &[(u32, u32, u8)]) {
             let mut s = self.0.lock().unwrap();
             let (w, _, buf) = &mut s.frames[d];
             let w = *w;
-            for yy in y..y + 16 {
-                for xx in x..x + 16 {
-                    let i = ((yy * w + xx) * 4) as usize;
-                    buf[i..i + 3].fill(v);
+            for &(x, y, v) in blocks {
+                for yy in y..y + 16 {
+                    for xx in x..x + 16 {
+                        let i = ((yy * w + xx) * 4) as usize;
+                        buf[i..i + 3].fill(v);
+                    }
                 }
             }
             s.version += 1;
@@ -558,9 +565,12 @@ mod tests {
 
             assert!(next(&mut stream).await.is_none(), "no change => no frame (push={push})");
 
-            // Two changes while the consumer is not asking: one delta covers both.
-            screen.paint(0, 0, 0, 99);
-            screen.paint(0, 200, 100, 42);
+            // Two changes in one screen update: one delta covers both. (They must
+            // land together: the timed-out call above left its demand outstanding,
+            // so the capture thread may grab the moment the first change appears,
+            // as it did on GitHub's Windows runner. A later change then goes out
+            // in the next frame, which the cancellation test covers.)
+            screen.paint_many(0, &[(0, 0, 99), (200, 100, 42)]);
             let f1 = next(&mut stream).await.expect("delta");
             assert!(!f1.keyframe);
             assert!(covers(&f1, 5, 5) && covers(&f1, 205, 105), "push={push}: {:?}", f1.rects);

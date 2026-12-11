@@ -38,7 +38,7 @@ import {
   setQuality,
   setScale,
 } from "../../app/actions";
-import { useApp, type SessionView } from "../../app/store";
+import { useApp, type DockPanel, type SessionView } from "../../app/store";
 import { VerifiedShield } from "../../components/VerifiedShield";
 import { useT, type Strings } from "../../i18n";
 import type { Permissions, Quality, SessionStats } from "../../lib/bridge";
@@ -64,7 +64,7 @@ const QUALITIES: { id: Quality; label: (t: Strings) => string; hint: (t: Strings
   { id: "best", label: (t) => t.toolbar.qualityBest, hint: (t) => t.toolbar.qualityBestHint },
 ];
 
-export type DockPanel = "security" | "screen" | "keys";
+export type { DockPanel } from "../../app/store";
 
 /** A tall popover stops this far from the window top: the 48px title strip plus 8px. */
 const STRIP_CLEARANCE_PX = 56;
@@ -77,16 +77,16 @@ interface SessionDockProps {
   /** Verified key fingerprint of the remote device (SessionInfo.peerFingerprint). */
   fingerprint: string | null;
   stats: SessionStats | undefined;
-  tucked: boolean;
-  /** Which popover is open; the dock never tucks while one is. */
+  /** Which popover is open. */
   panel: DockPanel | null;
   onPanelChange: (panel: DockPanel | null) => void;
-  onFocusWithinChange: (focused: boolean) => void;
 }
 
 /**
- * The session's floating control bar. Identity sits on the left; the three
- * panels and chat follow; the hang-up button is spaced off at the far end.
+ * The session's control bar, in its own band under the remote screen (never over
+ * it). Identity sits on the left; the panels and chat follow; the hang-up button
+ * is spaced off at the far end. Compact: 32px buttons with short labels (the full
+ * names are their accessible names and the popovers' titles).
  */
 export function SessionDock({
   sessionId,
@@ -95,10 +95,8 @@ export function SessionDock({
   granted,
   fingerprint,
   stats,
-  tucked,
   panel,
   onPanelChange,
-  onFocusWithinChange,
 }: SessionDockProps) {
   const t = useT();
   const unread = useApp((s) => s.unread[sessionId] ?? 0);
@@ -110,25 +108,16 @@ export function SessionDock({
     : null;
 
   return (
-    <div
-      className="kr-dock glass p-2"
-      data-tucked={tucked}
-      // Keyboard focus (focus-visible) holds the dock out; a mouse click on a
-      // dock button does not, or the dock would never tuck after one.
-      onFocus={(event) => onFocusWithinChange((event.target as Element).matches?.(":focus-visible") ?? true)}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onFocusWithinChange(false);
-      }}
-    >
-      <Toolbar aria-label={t.toolbar.label} className="flex items-center gap-1">
+    <div className="kr-dock glass p-1">
+      <Toolbar aria-label={t.toolbar.label} className="flex items-center gap-0.5">
         {/* Who, how safe, how fast. */}
-        <div className="flex min-w-0 items-center gap-1 ps-3">
+        <div className="flex min-w-0 items-center gap-1 ps-2.5">
           <span className="max-w-44 truncate text-sm font-medium">{who}</span>
           <Popover isOpen={panel === "security"} onOpenChange={openChange("security")}>
             <Button isIconOnly size="sm" variant="ghost" aria-label={t.session.securityInfo} className="size-8 rounded-full">
               <VerifiedShield className="size-4" muted={!fingerprint} />
             </Button>
-            <Popover.Content placement="top" offset={14} className="w-80">
+            <Popover.Content placement="top" offset={10} className="w-80">
               <Popover.Dialog className="flex flex-col gap-2 p-4">
                 <Popover.Heading className="flex items-center gap-2 text-sm font-medium">
                   <VerifiedShield className="size-4" muted={!fingerprint} />
@@ -156,16 +145,25 @@ export function SessionDock({
               <Tooltip.Content placement="top">{t.session.viewOnlyHint}</Tooltip.Content>
             </Tooltip>
           )}
-          {statsText && (
-            <span className="tabular hidden pe-1 text-xs whitespace-nowrap text-muted min-[1180px]:inline">{statsText}</span>
-          )}
+          {/* A fixed slot, held from the start: Lexend's digits are
+              proportional, so a slot sized to its text grew when stats
+              arrived and twitched every second after, moving every dock
+              button under the pointer. */}
+          <span className="tabular hidden w-44 shrink-0 truncate pe-1 text-xs whitespace-nowrap text-muted min-[1440px]:inline-block">
+            {statsText}
+          </span>
         </div>
 
-        <Separator orientation="vertical" className="mx-1 h-6" />
+        <Separator orientation="vertical" className="mx-1 h-5" />
 
         <Popover isOpen={panel === "screen"} onOpenChange={openChange("screen")}>
-          <DockButton icon={<Display className="size-4" />} label={t.toolbar.screenQuality} active={panel === "screen"} />
-          <Popover.Content placement="top" offset={14} className="w-80">
+          <DockButton
+            icon={<Display className="size-4" />}
+            label={t.toolbar.screen}
+            ariaLabel={t.toolbar.screenQuality}
+            active={panel === "screen"}
+          />
+          <Popover.Content placement="top" offset={10} className="w-80">
             <Popover.Dialog className="p-4" aria-label={t.toolbar.screenQuality}>
               <ScreenPanel sessionId={sessionId} view={view} statsText={statsText} />
             </Popover.Dialog>
@@ -173,12 +171,17 @@ export function SessionDock({
         </Popover>
 
         <Popover isOpen={panel === "keys"} onOpenChange={openChange("keys")}>
-          <DockButton icon={<Keyboard className="size-4" />} label={t.toolbar.keyboardClipboard} active={panel === "keys"} />
+          <DockButton
+            icon={<Keyboard className="size-4" />}
+            label={t.toolbar.keyboard}
+            ariaLabel={t.toolbar.keyboardClipboard}
+            active={panel === "keys"}
+          />
           {/* Sized to its content; on a short window it is capped below the
               title strip and scrolls, with a flat edge band as the cue. */}
           <Popover.Content
             placement="top"
-            offset={14}
+            offset={10}
             containerPadding={STRIP_CLEARANCE_PX}
             className="w-[22rem] overflow-y-auto overscroll-contain"
           >
@@ -205,11 +208,11 @@ export function SessionDock({
 
         {/* Set apart from everything else (a rule and a wider gap than any
             other in the dock), and the only red in it. */}
-        <Separator orientation="vertical" className="ms-4 me-3 h-6" />
+        <Separator orientation="vertical" className="ms-3 me-2 h-5" />
         <Button
           variant="danger"
           aria-label={t.toolbar.endSession}
-          className="h-10 gap-2 rounded-full ps-4 pe-5"
+          className="h-8 gap-2 rounded-full ps-3.5 pe-4 text-[13px]"
           onPress={() => closeTab(sessionId)}
         >
           <PlugConnection className="size-4" />
@@ -238,7 +241,7 @@ function DockButton({
       variant="ghost"
       aria-label={ariaLabel}
       onPress={onPress}
-      className={`h-10 gap-2 rounded-full ps-3.5 pe-4 text-[13px] whitespace-nowrap ${active ? "bg-default" : ""}`}
+      className={`h-8 gap-1.5 rounded-full ps-3 pe-3.5 text-[13px] whitespace-nowrap ${active ? "bg-default" : ""}`}
     >
       {icon}
       {label}

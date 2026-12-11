@@ -115,16 +115,10 @@ export const km: Strings = {
     title: "កម្មវិធីផ្សេងទៀតពី KOOMPI",
     // REVIEW: "Planned"
     planned: "គ្រោងនឹងមាន",
-    // REVIEW: "Open"
-    open: "បើក",
     // REVIEW: "Previous"
     previous: "មុន",
     // REVIEW: "Next"
     next: "បន្ទាប់",
-    // REVIEW: "Pages"
-    pages: "ទំព័រ",
-    // REVIEW: "Page 2 of 3"
-    page: (page, count) => `ទំព័រ ${page} នៃ ${count}`,
     // REVIEW: "Hide"
     hide: "លាក់",
     // REVIEW: "Hidden from Home. Turn it back on in Settings › General."
@@ -132,6 +126,81 @@ export const km: Strings = {
     // REVIEW: "{name}: {tagline}. [Planned.] Opens in your browser."
     itemLabel: (name, tagline, planned) =>
       `${name}៖ ${tagline}។${planned ? " គ្រោងនឹងមាន។" : ""} បើកក្នុងកម្មវិធីរុករករបស់អ្នក។`,
+  },
+
+  products: {
+    // REVIEW: "See all"
+    seeAll: "មើលទាំងអស់",
+    // REVIEW: "See all KOOMPI products"
+    seeAllLabel: "មើលទាំងអស់ ផលិតផល KOOMPI",
+    // REVIEW: "See KOOMPI products"
+    seeAllProducts: "មើលផលិតផល KOOMPI",
+    back: "ទំព័រដើម",
+    // REVIEW: "Back to Home"
+    backLabel: "ត្រឡប់ទៅទំព័រដើម",
+    // REVIEW: "KOOMPI products"
+    title: "ផលិតផល KOOMPI",
+    // REVIEW: "Software, school computer labs and computers from KOOMPI, a technology company in Cambodia."
+    lead: "កម្មវិធី បន្ទប់កុំព្យូទ័រសម្រាប់សាលារៀន និងកុំព្យូទ័រ ពី KOOMPI ក្រុមហ៊ុនបច្ចេកវិទ្យានៅកម្ពុជា។",
+    software: "កម្មវិធី",
+    // REVIEW: "For schools"
+    schools: "សម្រាប់សាលារៀន",
+    computers: "កុំព្យូទ័រ",
+    // REVIEW: "From $470"
+    from: (usd) => `ចាប់ពី $${usd}`,
+    // REVIEW: "From $470 per Ministation"
+    perMinistation: (usd) => `ចាប់ពី $${usd} ក្នុងមួយ Ministation`,
+    // REVIEW: "Starting prices in US dollars, as koompi.com listed them in December 2026. The website has today's prices."
+    pricesNote: "តម្លៃចាប់ផ្ដើមជាដុល្លារអាមេរិក តាមគេហទំព័រ koompi.com ក្នុងខែធ្នូ ឆ្នាំ 2026។ តម្លៃថ្ងៃនេះមាននៅលើគេហទំព័រ។",
+    // REVIEW: "Get an estimate"
+    estimate: "ប៉ាន់ស្មានតម្លៃ",
+    // REVIEW: "Visit koompi.com"
+    visitSite: "ចូលមើល koompi.com",
+    cardLabel: (name, price, host) => `${name}${price ? ` ${price}` : ""}។ បើក ${host} ក្នុងកម្មវិធីរុករករបស់អ្នក។`,
+    items: {
+      lab: {
+        // REVIEW: "A teacher console for school computer labs. See every student screen, lock the room and open websites in one click. Works offline on the school network, in Khmer and English."
+        description:
+          "កម្មវិធីសម្រាប់គ្រូ ដើម្បីគ្រប់គ្រងបន្ទប់កុំព្យូទ័ររបស់សាលា។ មើលអេក្រង់សិស្សទាំងអស់ ចាក់សោបន្ទប់ និងបើកគេហទំព័រ ដោយចុចតែម្ដង។ ដំណើរការលើបណ្ដាញសាលាដោយគ្មានអ៊ីនធឺណិត ជាភាសាខ្មែរ និងអង់គ្លេស។",
+        // REVIEW: "Free for up to 5 PCs", "Windows, macOS and Linux"
+        facts: ["ឥតគិតថ្លៃ រហូតដល់ 5 គ្រឿង", "Windows, macOS និង Linux"],
+      },
+      os: {
+        // REVIEW: "KOOMPI's open, Linux-based operating system, with immutable and mutable modes, smart updates and an app store."
+        description:
+          "ប្រព័ន្ធប្រតិបត្តិការបើកចំហរបស់ KOOMPI ដែលផ្អែកលើ Linux មានរបៀបមិនអាចកែប្រែ និងអាចកែប្រែបាន ការអាប់ដេតឆ្លាតវៃ និងហាងកម្មវិធី។",
+        // REVIEW: "Beta", "Free to download"
+        facts: ["បេតា", "ទាញយកឥតគិតថ្លៃ"],
+      },
+      cloud: {
+        // REVIEW: "Apps, databases and servers, hosted for you by KOOMPI."
+        description: "កម្មវិធី មូលដ្ឋានទិន្នន័យ និងម៉ាស៊ីនមេ ដែល KOOMPI បង្ហោះជូនអ្នក។",
+        facts: [],
+      },
+      onelab: {
+        // REVIEW: "A complete computer lab for your school: KOOMPI Ministations, an offline content server, Wi-Fi, KOOMPI Lab and a free ICT curriculum, set up by the KOOMPI team."
+        description:
+          "បន្ទប់កុំព្យូទ័រពេញលេញសម្រាប់សាលារបស់អ្នក៖ KOOMPI Ministation ម៉ាស៊ីនមេមាតិកាដែលប្រើបានដោយគ្មានអ៊ីនធឺណិត Wi-Fi, KOOMPI Lab និងកម្មវិធីសិក្សា ICT ឥតគិតថ្លៃ ដំឡើងដោយក្រុមការងារ KOOMPI។",
+        // REVIEW: "Installed in Phnom Penh and the provinces"
+        facts: ["ដំឡើងនៅភ្នំពេញ និងតាមខេត្ត"],
+      },
+      ministation: {
+        // REVIEW: "A 24-inch all-in-one computer for offices, classrooms and home."
+        description: "កុំព្យូទ័រគ្រប់មុខងារក្នុងមួយ (all-in-one) ទំហំ 24 អ៊ីញ សម្រាប់ការិយាល័យ ថ្នាក់រៀន និងផ្ទះ។",
+        // REVIEW: "16 GB memory"
+        facts: ["Intel N150", "អង្គចងចាំ 16 GB", "256 GB SSD"],
+      },
+      miniv2: {
+        // REVIEW: "The second-generation KOOMPI Mini, a small PC in a 115 mm box."
+        description: "KOOMPI Mini ជំនាន់ទីពីរ កុំព្យូទ័រតូចក្នុងប្រអប់ទំហំ 115 មីលីម៉ែត្រ។",
+        facts: ["Intel N150", "អង្គចងចាំ 16 GB", "256 GB SSD"],
+      },
+      monitor: {
+        // REVIEW: "A 24-inch IPS display at 1080p, for more documents and projects on screen at once."
+        description: "អេក្រង់ IPS ទំហំ 24 អ៊ីញ គុណភាព 1080p សម្រាប់បើកឯកសារ និងគម្រោងច្រើនលើអេក្រង់ក្នុងពេលតែមួយ។",
+        facts: [],
+      },
+    },
   },
 
   recent: {
@@ -236,8 +305,12 @@ export const km: Strings = {
     label: "ការបញ្ជាវគ្គ",
     // REVIEW:
     screenQuality: "អេក្រង់ និងគុណភាព",
+    // REVIEW: short dock label (first word of screenQuality)
+    screen: "អេក្រង់",
     // REVIEW:
     keyboardClipboard: "ក្ដារចុច និងក្ដារតម្បៀតខ្ទាស់",
+    // REVIEW: short dock label (first word of keyboardClipboard)
+    keyboard: "ក្ដារចុច",
     // REVIEW:
     end: "បញ្ចប់",
     endSession: "បញ្ចប់វគ្គ",
@@ -483,6 +556,57 @@ export const km: Strings = {
       copy: "មិនអាចចម្លងបានទេ",
       forgetKey: "មិនអាចប្ដូរកូនសោសុវត្ថិភាពបានទេ",
     },
+  },
+
+  // The macOS menu bar. "KOOMPI Remote" stays in Latin script.
+  menu: {
+    about: "អំពី KOOMPI Remote",
+    settings: "ការកំណត់…",
+    // REVIEW: macOS "Services" submenu
+    services: "សេវាកម្ម",
+    hide: "លាក់ KOOMPI Remote",
+    // REVIEW
+    hideOthers: "លាក់កម្មវិធីផ្សេង",
+    showAll: "បង្ហាញទាំងអស់",
+    // REVIEW: "Quit" (close the app completely)
+    quit: "ចាកចេញពី KOOMPI Remote",
+    file: "ឯកសារ",
+    connect: "ភ្ជាប់ទៅលេខសម្គាល់…",
+    addDevice: "បន្ថែមឧបករណ៍…",
+    // REVIEW
+    closeWindow: "បិទផ្ទាំងវីនដូ",
+    edit: "កែសម្រួល",
+    // REVIEW: Undo / Redo
+    undo: "មិនធ្វើវិញ",
+    redo: "ធ្វើវិញ",
+    cut: "កាត់",
+    copy: "ចម្លង",
+    paste: "បិទភ្ជាប់",
+    selectAll: "ជ្រើសទាំងអស់",
+    // REVIEW: the "View" menu
+    view: "ទិដ្ឋភាព",
+    home: "ទំព័រដើម",
+    // REVIEW: previous / next tab (title-strip tabs)
+    previousTab: "បង្ហាញផ្ទាំងមុន",
+    nextTab: "បង្ហាញផ្ទាំងបន្ទាប់",
+    fullScreen: "ពេញអេក្រង់",
+    session: "វគ្គ",
+    screen: "អេក្រង់ និងគុណភាព…",
+    keyboard: "ក្ដារចុច និងក្ដារតម្បៀតខ្ទាស់…",
+    chat: "បង្ហាញការជជែក",
+    // REVIEW: stop sending this keyboard to the other computer
+    releaseKeyboard: "ឈប់ផ្ញើក្ដារចុចទៅម្ខាងទៀត",
+    endSession: "បញ្ចប់វគ្គ",
+    window: "វីនដូ",
+    // REVIEW: Minimize / Zoom (window)
+    minimize: "បង្រួម",
+    zoom: "ពង្រីក",
+    // REVIEW
+    bringAllToFront: "នាំវីនដូទាំងអស់មកខាងមុខ",
+    help: "ជំនួយ",
+    reportProblem: "រាយការណ៍បញ្ហា…",
+    // REVIEW: "KOOMPI Products" (View menu)
+    products: "ផលិតផល KOOMPI",
   },
 
   dev: {

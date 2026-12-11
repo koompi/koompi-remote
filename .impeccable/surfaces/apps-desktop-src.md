@@ -45,7 +45,7 @@ pointer in the star's centre opening. Colour lives only inside plates (thumbnail
 
 STORY: On opening, anyone sees they can get help (read out the saffron ID) or help someone (type an
 ID, Connect), and that saved computers are one click away. In a session they work on the remote
-screen while one floating glass dock holds Screen & quality, Keyboard & clipboard, Chat and, set
+screen while one slim glass dock, in its own band below the screen, holds Screen, Keyboard, Chat and, set
 apart, End. Whenever someone is on their computer, a saffron-rimmed banner says who, what they may
 do, and how to stop it.
 
@@ -56,9 +56,9 @@ inset neutral hairline: left "Get help" with the ID at ~64px in Saffron,
 copy (muted ••• ••• ••• until an ID exists), unattended-access list row; right "Help someone" with the ID field, Use password, and the ivory
 Connect pill (primary action). Below, "Your devices" (Recent / Address book, "+" Add device in the header): online tiles solid with
 a straight saffron inlay hairline and a labelled status, offline tiles translucent and dimmer,
-restyled in place; a boxless empty state. More from KOOMPI cards whenever there is room, from the first launch. No Home
+restyled in place; a boxless empty state. More from KOOMPI editorial cards (16:9 art, name, tagline) under devices, which Home scrolls to, from the first launch. No Home
 dock (owner feedback on the real first run, Apple-informed). Session:
-remote canvas on Night; floating glass dock bottom centre: Screen & quality, Keyboard & clipboard,
+remote canvas on Night, fitted above the dock's band so nothing covers it; glass dock bottom centre: Screen, Keyboard,
 Chat, a separator and gap, then End in red.
 
 FORM: Lacquer & Gold Leaf, position 5 of the ordered grounded list; seed:e6d1028774540420.

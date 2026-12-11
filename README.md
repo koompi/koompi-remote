@@ -83,7 +83,7 @@ KR_REMOTE_SERVER=wss://koompiremote-nid5.public.koompi.cloud \
 ## Licence
 
 KOOMPI Remote's code is dual-licensed under [MIT](LICENSE-MIT) or
-[Apache-2.0](LICENSE-APACHE), at your option. Two exceptions:
+[Apache-2.0](LICENSE-APACHE), at your option. Three exceptions:
 
 - The KOOMPI and KOOMPI Remote names, logos and icons (`apps/desktop/src/assets/brand/`,
   `apps/desktop/src-tauri/icons/`) are KOOMPI's trademarks and are not licensed for
@@ -91,3 +91,6 @@ KOOMPI Remote's code is dual-licensed under [MIT](LICENSE-MIT) or
 - The Kbach Khmer ornaments (`apps/desktop/src/assets/kbach/`) are © Suon May Sophanith,
   used in KOOMPI Remote with the author's permission
   ([ATTRIBUTION.md](apps/desktop/src/assets/kbach/ATTRIBUTION.md)).
+- The KOOMPI product illustrations on Home (`apps/desktop/src/assets/koompi-apps/`) are KOOMPI
+  brand imagery and, like the logos, are not licensed for reuse
+  ([ATTRIBUTION.md](apps/desktop/src/assets/koompi-apps/ATTRIBUTION.md)).

@@ -284,7 +284,80 @@ export interface Commands {
    * "identity_changed" warning). The next connect pins the new key.
    */
   forget_peer_key: { args: { peerId: PeerIdString }; result: void };
+
+  /**
+   * The macOS menu bar, in the UI's language (src-tauri/src/menu.rs). Sent at
+   * start and whenever the language or the selected tab changes; the menu is
+   * rebuilt each time. A no-op on Windows and Linux.
+   */
+  set_app_menu: { args: { menu: AppMenu }; result: void };
 }
+
+/** Every label of the macOS menu bar (`i18n` `menu`). */
+export interface MenuLabels {
+  about: string;
+  settings: string;
+  services: string;
+  hide: string;
+  hideOthers: string;
+  showAll: string;
+  quit: string;
+  file: string;
+  connect: string;
+  addDevice: string;
+  closeWindow: string;
+  edit: string;
+  undo: string;
+  redo: string;
+  cut: string;
+  copy: string;
+  paste: string;
+  selectAll: string;
+  view: string;
+  home: string;
+  products: string;
+  previousTab: string;
+  nextTab: string;
+  fullScreen: string;
+  session: string;
+  screen: string;
+  keyboard: string;
+  chat: string;
+  releaseKeyboard: string;
+  endSession: string;
+  window: string;
+  minimize: string;
+  zoom: string;
+  bringAllToFront: string;
+  help: string;
+  reportProblem: string;
+}
+
+export interface AppMenu {
+  labels: MenuLabels;
+  /** A viewer session's tab is selected (End Session). */
+  sessionTab: boolean;
+  /** …and it is connected (Screen, Keyboard, Chat, Release Keyboard). */
+  sessionLive: boolean;
+  /** At least one session tab is open (Previous / Next Tab). */
+  hasTabs: boolean;
+}
+
+/** Menu bar items the UI handles; Close Window and Report a Problem stay in Rust. */
+export type MenuCommand =
+  | "about"
+  | "settings"
+  | "connect"
+  | "add-device"
+  | "show-home"
+  | "show-products"
+  | "previous-tab"
+  | "next-tab"
+  | "session-screen"
+  | "session-keys"
+  | "session-chat"
+  | "release-keyboard"
+  | "end-session";
 
 export type CommandName = keyof Commands;
 
@@ -306,6 +379,8 @@ export interface Events {
    * the local user. `lockedUntilMs` set ⇒ password logins are paused until then.
    */
   "auth-failed": { peerId: PeerIdString; peerName: string | null; failures: number; lockedUntilMs: number | null };
+  /** macOS: a menu bar item was chosen; run the same action as its button. */
+  "menu-command": { command: MenuCommand };
 }
 
 export type EventName = keyof Events;

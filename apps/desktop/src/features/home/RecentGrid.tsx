@@ -1,6 +1,6 @@
 import { ArrowRight, Display, EllipsisVertical, PersonPlus, Plus, TrashBin } from "@gravity-ui/icons";
 import { Button, Dropdown, EmptyState, Label, type Key } from "@heroui/react";
-import { useMemo } from "react";
+import { useMemo, useRef, useState, type MouseEvent } from "react";
 import { connect, editContact, removeRecent, sessionLabel } from "../../app/actions";
 import { useApp } from "../../app/store";
 import { OsIcon } from "../../components/OsIcon";
@@ -97,23 +97,45 @@ function RecentTile({
     if (key === "remove") void removeRecent(item.peerId);
   };
 
+  // Right-click anywhere on the tile opens its actions at the pointer, as a
+  // context menu does on the desktop; the ⋮ button opens the same menu.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [atPointer, setAtPointer] = useState(false);
+  const pointerAnchor = useRef<HTMLSpanElement>(null);
+  const onContextMenu = (event: MouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    const anchor = pointerAnchor.current;
+    if (anchor) {
+      const box = event.currentTarget.getBoundingClientRect();
+      anchor.style.left = `${event.clientX - box.left}px`;
+      anchor.style.top = `${event.clientY - box.top}px`;
+    }
+    setAtPointer(true);
+    setMenuOpen(true);
+  };
+
   return (
-    <article className="tile flex h-full flex-col" data-live={live}>
+    <article className="tile flex h-full flex-col" data-live={live} onContextMenu={onContextMenu}>
+      <span ref={pointerAnchor} aria-hidden="true" className="pointer-events-none absolute size-0" />
       <div className="flex p-3 pb-0">
+        {/* The whole tile connects (its ::after covers the tile); the name
+            and address are part of the target, not dead space. */}
         <Button
           variant="ghost"
           aria-label={`${t.common.connect} — ${name}`}
           onPress={() => void connect(item.peerId, null)}
-          className="tile__plate relative aspect-video h-auto min-h-0 w-full overflow-hidden rounded-lg bg-plate p-0 text-plate-foreground shadow-[inset_0_0_0_1px_var(--glass-border)] data-[hovered=true]:bg-plate data-[pressed=true]:scale-100"
+          className="tile__open h-auto min-h-0 w-full rounded-lg p-0"
         >
-          {item.thumbnail ? (
-            <img src={item.thumbnail} alt="" className="absolute inset-0 size-full object-cover" draggable={false} />
-          ) : (
-            <span className="flex flex-col items-center gap-2 text-[13px] text-plate-foreground">
-              <OsIcon os={item.os} className="size-7" />
-              <span className="tile__plate-label">{t.recent.noPreview}</span>
-            </span>
-          )}
+          <span className="tile__plate relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg bg-plate text-plate-foreground shadow-[inset_0_0_0_1px_var(--glass-border)]">
+            {item.thumbnail ? (
+              <img src={item.thumbnail} alt="" className="absolute inset-0 size-full object-cover" draggable={false} />
+            ) : (
+              <span className="flex flex-col items-center gap-2 text-[13px] text-plate-foreground">
+                <OsIcon os={item.os} className="size-7" />
+                <span className="tile__plate-label">{t.recent.noPreview}</span>
+              </span>
+            )}
+          </span>
         </Button>
       </div>
 
@@ -127,11 +149,21 @@ function RecentTile({
         <div className="tile__meta flex min-w-0 items-center gap-2 text-[13px] text-muted">
           <span className="tabular min-w-0 tracking-[0.02em]">{displayPeerId(item.peerId)}</span>
           <span className="ms-auto shrink-0 text-end whitespace-nowrap">{relativeTime(item.lastConnectedMs, now)}</span>
-          <Dropdown>
-            <Button isIconOnly size="sm" variant="ghost" className="-my-1 size-7 min-w-7" aria-label={t.recent.actions(name)}>
+          <Dropdown
+            isOpen={menuOpen}
+            onOpenChange={(open) => {
+              setMenuOpen(open);
+              if (!open) setAtPointer(false);
+            }}
+          >
+            <Button isIconOnly size="sm" variant="ghost" className="tile__menu -my-1 size-7 min-w-7" aria-label={t.recent.actions(name)}>
               <EllipsisVertical className="size-4" />
             </Button>
-            <Dropdown.Popover placement="bottom end">
+            <Dropdown.Popover
+              placement={atPointer ? "bottom start" : "bottom end"}
+              triggerRef={atPointer ? pointerAnchor : undefined}
+              offset={atPointer ? 2 : undefined}
+            >
               <Dropdown.Menu onAction={onAction} disabledKeys={inContacts ? ["contact"] : []}>
                 <Dropdown.Item id="connect" textValue={t.common.connect}>
                   <ArrowRight className="size-4" />

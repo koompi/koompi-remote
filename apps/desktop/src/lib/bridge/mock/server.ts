@@ -144,9 +144,11 @@ export class MockServer {
       });
     },
     peerChat: () => {
-      const session = [...this.sessions.values()].find((s) => s.info.role === "viewer" && s.info.state === "connected");
+      const live = [...this.sessions.values()].filter((s) => s.info.state === "connected");
+      const session = live.find((s) => s.info.role === "viewer") ?? live.find((s) => s.info.role === "host");
       if (session) this.peerSays(session, PEER_REPLIES[session.replies++ % PEER_REPLIES.length]);
     },
+    menuCommand: (command) => this.emitter.emit("menu-command", { command }),
     toggleNetwork: () => {
       const online = this.local.status === "online";
       this.setLocal({ status: online ? "offline" : "connecting" });
@@ -166,6 +168,8 @@ export class MockServer {
   };
 
   private readonly handlers: Handlers = {
+    // The browser has no menu bar; `menuCommand` in the dev controls stands in for it.
+    set_app_menu: () => undefined,
     get_local_info: () => this.local,
     get_settings: () => this.settings,
     update_settings: ({ settings }) => this.updateSettings(settings),
