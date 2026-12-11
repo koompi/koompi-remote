@@ -1,7 +1,7 @@
 //! `kr-cli` — headless KOOMPI Remote host / viewer (ARCHITECTURE §4.6).
 //!
 //! ```text
-//! kr-cli [--server HOST[:PORT]] [--profile NAME] id
+//! kr-cli [--server HOST[:PORT] | --server wss://HOST[:PORT][/BASE]] [--profile NAME] id
 //! kr-cli ... host [--password P] [--accept-all] [--allow-input] [--clipboard] [--quality q]
 //! kr-cli ... view <ID> [--password P] [--frames N] [--save-dir DIR] [--quality q]
 //!                      [--send-test-input] [--clipboard]
@@ -31,7 +31,7 @@ use tokio::sync::mpsc;
 #[derive(Debug, Parser)]
 #[command(name = "kr-cli", version, about = "KOOMPI Remote headless host / viewer")]
 struct Cli {
-    /// Rendezvous server, "host" or "host:port".
+    /// Rendezvous server: "host[:port]" (raw TCP) or "wss://host[:port][/base]" (WebSocket, TLS).
     #[arg(long, global = true, env = "KR_SERVER", default_value = "127.0.0.1:47800")]
     server: String,
     /// Profile name: separate identity and data dir (like the app's KR_PROFILE).

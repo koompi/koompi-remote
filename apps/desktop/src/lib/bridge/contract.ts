@@ -49,7 +49,7 @@ export interface Permissions {
 
 export interface Settings {
   displayName: string;
-  /** "host" or "host:port"; port defaults to 47800 */
+  /** "host", "host:port" (port defaults to 47800) or "wss://host[:port]" */
   server: string;
   /** whether an unattended-access password is set (the password itself never leaves Rust) */
   unattendedPasswordSet: boolean;

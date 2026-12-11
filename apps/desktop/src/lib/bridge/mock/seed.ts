@@ -55,7 +55,7 @@ export function randomFingerprint(): string {
 export function defaultSettings(): Settings {
   return {
     displayName: "Studio MacBook",
-    server: "127.0.0.1:47800",
+    server: "wss://koompiremote-nid5.public.koompi.cloud",
     unattendedPasswordSet: false,
     alwaysAsk: false,
     defaultPermissions: { view: true, controlInput: true, clipboard: true, fileTransfer: false },

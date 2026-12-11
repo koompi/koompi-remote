@@ -304,7 +304,7 @@ mod tests {
         let info = state.local_info();
         assert_eq!(info.id, None);
         assert_eq!(info.status, NetworkStatus::Offline);
-        assert_eq!(info.server, "127.0.0.1:47800");
+        assert_eq!(info.server, crate::settings::DEFAULT_SERVER);
         assert_eq!(info.fingerprint, identity.fingerprint());
 
         let id = identity.peer_id();

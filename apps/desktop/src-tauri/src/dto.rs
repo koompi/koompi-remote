@@ -48,7 +48,8 @@ pub struct LocalInfo {
     pub display_name: String,
     pub os: String,
     pub app_version: String,
-    /// Canonical `host:port` of the rendezvous server in use.
+    /// Canonical address of the rendezvous server in use: `host:port`, or
+    /// `wss://host[:port][/base]` behind an HTTPS proxy.
     pub server: String,
     pub fingerprint: String,
 }

@@ -68,9 +68,69 @@ Rules:
   - channel binding signs `"koompi-remote/v1/channel-binding\0" || role ('I' viewer / 'R' host) || handshake_hash`
   - Noise prologue = `"koompi-remote/v1/noise\0" || token`
 - The relay only accepts server-minted tokens, each role once per token. An empty
-  `RelayAddr.host` resolves to the rendezvous server's IP. A connection superseded
+  TCP relay host resolves to the rendezvous server's IP. A connection superseded
   by the same key re-registering gets `Error{IdConflict}` and backs off to 30 s,
   so two instances sharing one identity don't flap.
+
+### 2.1 Transports: raw TCP and WebSocket (`wss://`)
+
+One server can run behind a single HTTPS address (e.g. KOOMPI Cloud, which has no
+public IP and terminates TLS in its proxy). Raw TCP stays the default for LAN and
+self-hosting; both transports run side by side on one server.
+
+```
+ client ──wss:// (TLS, rustls) ──▶ HTTPS proxy ──ws:// (plain) ──▶ kr-server --ws 0.0.0.0:8080
+                                                                   GET /v1/rendezvous  (upgrade)
+                                                                   GET /v1/relay       (upgrade)
+                                                                   GET /health → 200 "ok", else 404
+```
+
+- **Server address** (app setting, `kr-cli --server`, `spawn_rendezvous`): `host[:port]`
+  (raw TCP, default 47800) or `wss://host[:port][/base]` (default port 443; `ws://` for a
+  plain LAN proxy / tests, default 80). Parsed by `kr_net::ServerAddr`; canonical form
+  drops default ports and trailing slashes. URLs with user info, query or fragment, and
+  other schemes (`http(s)://`) are rejected.
+- **Same bytes on every transport.** A WebSocket is used as a byte stream
+  (`kr_net::WsStream`): bytes travel in binary messages (≤ 64 KiB each; message
+  boundaries mean nothing), so the control channel keeps its u32-length frames and the
+  relay keeps `RelayHello` + Noise. `channel.rs` and the server handlers are
+  transport-agnostic. Text frames are a protocol error. WebSocket has no half-close:
+  once either side sends a close frame the other can no longer write (the session
+  protocol never relies on half-close).
+- **TLS** is client ↔ proxy only: rustls with ring and the compiled-in Mozilla roots
+  (`webpki-roots`), TLS 1.2/1.3, ALPN `http/1.1`, SNI = the URL host. No OpenSSL /
+  native-tls. It protects rendezvous metadata; the session stays end-to-end Noise XX
+  with identity binding, unchanged, whatever the transport.
+- **Keep-alive.** The KOOMPI Cloud proxy drops connections after 150 s without traffic.
+  Both ends send WebSocket pings every 25 s (`WS_PING_INTERVAL`, server:
+  `ServerConfig::ws_ping_interval`); pongs are automatic. Pings are not payload:
+  they never refresh the server's relay idle timer (≥ 512 payload bytes) or the 60 s
+  rendezvous idle timer (app-level `Ping` every 15 s still does that).
+- **Relay address per transport (protocol version 2).** `RelayAddr` is an enum:
+  `Tcp { host, port }` (empty host = the IP the client used for the rendezvous) or
+  `WebSocket { url }` (empty url = "my own rendezvous base URL + `/v1/relay`"). Each
+  side of a session is told a relay on the transport it registered with: TCP clients
+  get the TCP relay (`--public-relay-host/port`), WebSocket clients get
+  `<--public-url>/v1/relay`, or the empty URL when `--public-url` is unset. The relay
+  only splices bytes, so a host on TCP and a viewer on `wss://` (or the reverse) pair
+  normally. `PROTOCOL_VERSION` is 2; v1 clients get `VersionMismatch` at registration.
+- **Relay allowlist** applies to URL hosts too: a `wss://` relay is dialled only if its
+  host is the rendezvous host/IP or in `relay_allowlist` (ports and paths free). **No
+  TLS downgrade:** a client registered over `wss://` refuses `ws://` and raw-TCP relays
+  (`RelayNotAllowed`).
+- **Trusted proxies / real client IP.** Behind the proxy every connection comes from the
+  proxy (`172.30.0.1` on KOOMPI Cloud). `X-Forwarded-For` is believed **only** when the
+  TCP peer is inside a `--trusted-proxy` CIDR; it is then read right to left, skipping
+  trusted proxies, and the first untrusted address is the client (entries a client
+  wrote further left are never reached; unparsable entries stop the walk). That IP
+  drives every per-IP limit: connection rate, per-IP concurrency, `Connect` rate.
+  Untrusted peers are limited by their own IP at accept time, exactly like TCP; trusted
+  proxy connections hold one of 1024 handshake slots until the head is read, then are
+  admitted by the forwarded IP (over the limit ⇒ `503`).
+- **Limits on the WebSocket listener:** request head ≤ 8 KiB (`431`) within
+  `handshake_timeout` (10 s), WebSocket message/frame ≤ 256 KiB (both ends), no
+  extensions (no compression; Noise ciphertext does not compress), then the usual
+  `Register` / `RelayHello` timeouts.
 
 ## 3. Session lifecycle (inside the E2E channel)
 
@@ -109,6 +169,7 @@ pub struct ConnectOffer  { pub target: PeerId, pub target_public_key: [u8;32], p
 pub enum RendezvousEvent { Status(NetStatus), Incoming(IncomingOffer) }
 
 /// Persistent control connection; reconnects with exponential backoff (1s..30s).
+/// `server`: "host[:port]" (raw TCP) or "wss://host[:port][/base]" (§2.1).
 pub fn spawn_rendezvous(server: String, identity: Arc<Identity>)
     -> (RendezvousHandle, tokio::sync::mpsc::Receiver<RendezvousEvent>);
 impl RendezvousHandle {                     // Clone
@@ -136,6 +197,20 @@ plus `--public-relay-port`, `--pairing-timeout-secs`, `--relay-idle-timeout-secs
 (all also settable as `KR_*` env vars). Docker: `docker build -f crates/kr-server/Dockerfile .`
 (distroless, non-root, ~10 MB).
 
+WebSocket transport (§2.1), all optional; the TCP listeners always run:
+
+| Flag | Env | Meaning |
+|---|---|---|
+| `--ws ADDR` | `KR_WS` | Plain HTTP/WebSocket listener, e.g. `0.0.0.0:8080` (TLS in the proxy). Routes `/v1/rendezvous`, `/v1/relay`, `/health`. |
+| `--trusted-proxy CIDR` (repeatable) | `KR_TRUSTED_PROXY` (comma-separated) | Peers whose `X-Forwarded-For` is believed, e.g. `172.30.0.1/32`. Unset ⇒ header ignored. |
+| `--public-url wss://HOST[:PORT][/BASE]` | `KR_PUBLIC_URL` | Relay URL sent to WebSocket clients = `<url>/v1/relay`. Unset ⇒ empty URL = "same base as your rendezvous URL". |
+
+Library: `ServerConfig::{ws_addr, trusted_proxies, public_url, ws_ping_interval}`,
+`Server::ws_addr()`, `kr_server::IpCidr`, `kr_server::proxy::client_ip`. KOOMPI Cloud:
+`kr-server --ws 0.0.0.0:8080 --trusted-proxy 172.30.0.1/32 --public-url
+wss://koompiremote-nid5.public.koompi.cloud`, clients use
+`wss://koompiremote-nid5.public.koompi.cloud`.
+
 **Security hardening (after the 2026-12-10 review):**
 - **First-come ID binding**: the first key to register an ID owns it, persisted in
   `<data_dir>/id-bindings.jsonl` (`--data-dir`/`KR_DATA_DIR`, Docker `/data` volume). Any
@@ -154,7 +229,12 @@ plus `--public-relay-port`, `--pairing-timeout-secs`, `--relay-idle-timeout-secs
 As built, kr-net also exposes `RendezvousConfig` + `spawn_rendezvous_with`,
 `RendezvousHandle::{status_watch, shutdown}`, `RendezvousEvent::ServerError`,
 `Identity::{generate, fingerprint}`, `SecureChannel::{send, recv, peer_id}` and the
-lower-level `dial_relay` / `establish_channel`. Notes for callers: `connect()` fails
+lower-level `dial_relay` (returns a `kr_net::Transport`: TCP, ws or wss byte stream) /
+`establish_channel`. Transport layer (§2.1): `ServerAddr::{parse, host, port, is_tls,
+rendezvous_url, relay_url}` (+ `Display` = canonical form), `parse_server_addr` (host +
+port of either form), `WsStream` (WebSocket → `AsyncRead`/`AsyncWrite` with keep-alive
+pings), `transport::{ws_config, tls_client_config, tls_connector_for}`,
+`relay_host_allowed` (accepts a `ws(s)://` URL), `NetError::{Tls, WebSocket}`. Notes for callers: `connect()` fails
 with `NotConnected` unless Online; the rendezvous event receiver **must be drained**;
 `SessionReceiver::recv` is cancel-safe and skips undecodable (newer) messages;
 `SessionSender::send` resolves once written (natural backpressure). Session-level
@@ -292,7 +372,8 @@ the `System*`/`Null*` backend structs, packet constants. Semantics worth knowing
 
 ### 4.6 kr-cli
 `kr-cli id`, `kr-cli host [--password P] [--accept-all]`, `kr-cli view <ID> [--password P]
-[--frames N] [--save-dir DIR]`, all with `--server` and `--profile`. Uses kr-session.
+[--frames N] [--save-dir DIR]`, all with `--server` (`host[:port]` or
+`wss://host[:port][/base]`) and `--profile`. Uses kr-session.
 
 ## 5. Frontend ⇄ Rust bridge (Tauri)
 
@@ -494,7 +575,7 @@ software (Lab, Cloud, OS), driven by JSON so the list can change without code.
 ## 7. Dev workflow
 
 ```sh
-# server
+# server (add `-- --ws 127.0.0.1:8080` for the WebSocket listener; clients then use ws://127.0.0.1:8080)
 cargo run -p kr-server
 # app (two instances, two IDs)
 cd apps/desktop && pnpm tauri dev
@@ -514,7 +595,8 @@ and Accessibility permission.
   chat, accept prompt + unattended password, address book, recent sessions.
 - **M2**: H.264 (openh264) + WebCodecs decode, adaptive bitrate; file transfer;
   direct LAN connection (mDNS discovery) and UDP hole punching; fingerprint
-  verification UI in the address book; TLS on the rendezvous channel; **longer IDs**
+  verification UI in the address book; TLS on the raw-TCP rendezvous channel (done for
+  `wss://` behind an HTTPS proxy, §2.1); **longer IDs**
   (9-digit key-derived IDs are ~30 bits: grindable in minutes, and with first-come
   binding a legitimate newcomer can be refused once ~30k devices exist — the app must
   offer a fresh identity on a pre-Online `IdConflict`); **PAKE** (e.g. SPAKE2/OPAQUE)

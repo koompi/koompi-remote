@@ -2,17 +2,20 @@
 //!
 //! ```text
 //! kr-server [--rendezvous 0.0.0.0:47800] [--relay 0.0.0.0:47801] [--public-relay-host HOST]
+//!           [--ws 0.0.0.0:8080 [--trusted-proxy CIDR]... [--public-url wss://HOST[:PORT]]]
 //! ```
 //! Every flag can also be set through the environment (`KR_RENDEZVOUS`, `KR_RELAY`,
-//! `KR_PUBLIC_RELAY_HOST`, ...). Log filtering via `RUST_LOG` (default `info`).
+//! `KR_PUBLIC_RELAY_HOST`, `KR_WS`, `KR_TRUSTED_PROXY` (comma-separated), `KR_PUBLIC_URL`,
+//! ...). Log filtering via `RUST_LOG` (default `info`).
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use anyhow::Context;
+use anyhow::{Context, bail};
 use clap::{Parser, ValueEnum};
-use kr_server::{RateLimit, Server, ServerConfig};
+use kr_net::ServerAddr;
+use kr_server::{IpCidr, RateLimit, Server, ServerConfig};
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum LogFormat {
@@ -104,14 +107,80 @@ struct Args {
     #[arg(long, env = "KR_RELAY_MAX_SESSION", default_value_t = 0)]
     relay_max_session_secs: u64,
 
+    /// WebSocket listen address (plain HTTP; terminate TLS in a proxy in front):
+    /// GET /v1/rendezvous and /v1/relay upgrade, GET /health answers "ok".
+    /// Off unless set, e.g. 0.0.0.0:8080.
+    #[arg(long = "ws", env = "KR_WS", value_name = "ADDR")]
+    ws: Option<String>,
+
+    /// Proxy address range whose X-Forwarded-For is trusted on the WebSocket
+    /// listener (repeatable; env: comma-separated), e.g. 172.30.0.0/16.
+    #[arg(
+        long = "trusted-proxy",
+        env = "KR_TRUSTED_PROXY",
+        value_name = "CIDR",
+        value_delimiter = ','
+    )]
+    trusted_proxy: Vec<String>,
+
+    /// Public base URL of the WebSocket listener, wss://host[:port][/base].
+    /// Clients connected over WebSocket are sent <base>/v1/relay as the relay.
+    #[arg(long, env = "KR_PUBLIC_URL", value_name = "URL")]
+    public_url: Option<String>,
+
     /// Log output format.
     #[arg(long, env = "KR_LOG_FORMAT", value_enum, default_value_t = LogFormat::Text)]
     log_format: LogFormat,
 }
 
+/// `None` for an unset or blank value (empty env vars count as unset).
+fn non_blank(v: &Option<String>) -> Option<&str> {
+    v.as_deref().map(str::trim).filter(|v| !v.is_empty())
+}
+
 impl Args {
-    fn config(&self) -> ServerConfig {
-        ServerConfig {
+    fn config(&self) -> anyhow::Result<ServerConfig> {
+        let ws_addr = match non_blank(&self.ws) {
+            Some(v) => Some(
+                v.parse::<SocketAddr>()
+                    .with_context(|| format!("--ws / KR_WS: invalid listen address {v:?}"))?,
+            ),
+            None => None,
+        };
+        let trusted_proxies = self
+            .trusted_proxy
+            .iter()
+            .map(|v| v.trim())
+            .filter(|v| !v.is_empty())
+            .map(|v| v.parse::<IpCidr>().map_err(anyhow::Error::msg))
+            .collect::<anyhow::Result<Vec<_>>>()
+            .context("--trusted-proxy / KR_TRUSTED_PROXY")?;
+        let public_url = match non_blank(&self.public_url) {
+            Some(v) => {
+                let url = ServerAddr::parse(v).with_context(|| {
+                    format!(
+                        "--public-url / KR_PUBLIC_URL: expected wss://host[:port][/base], got {v:?}"
+                    )
+                })?;
+                if !url.is_websocket() {
+                    bail!(
+                        "--public-url / KR_PUBLIC_URL: expected wss://host[:port][/base], got {v:?}"
+                    );
+                }
+                Some(url)
+            }
+            None => None,
+        };
+        if ws_addr.is_none() && (public_url.is_some() || !trusted_proxies.is_empty()) {
+            tracing::warn!("--public-url / --trusted-proxy have no effect without --ws");
+        }
+        if ws_addr.is_some() && trusted_proxies.is_empty() {
+            tracing::info!(
+                "no --trusted-proxy: X-Forwarded-For is ignored; behind a proxy every \
+                 WebSocket client would share the proxy's per-IP limits"
+            );
+        }
+        Ok(ServerConfig {
             rendezvous_addr: self.rendezvous,
             relay_addr: self.relay,
             public_relay_host: self
@@ -141,8 +210,11 @@ impl Args {
             relay_max_rate: self.relay_max_rate,
             relay_max_session: (self.relay_max_session_secs > 0)
                 .then(|| Duration::from_secs(self.relay_max_session_secs)),
+            ws_addr,
+            trusted_proxies,
+            public_url,
             ..ServerConfig::default()
-        }
+        })
     }
 }
 
@@ -186,18 +258,26 @@ async fn shutdown_signal() {
 async fn main() -> anyhow::Result<()> {
     let args = Args::parse();
     init_tracing(args.log_format);
-    let cfg = args.config();
+    let cfg = args.config()?;
     let server = Server::bind(cfg.clone()).await.with_context(|| {
         format!(
-            "failed to start (rendezvous {}, relay {}, data dir {:?})",
-            cfg.rendezvous_addr, cfg.relay_addr, cfg.data_dir
+            "failed to start (rendezvous {}, relay {}, websocket {:?}, data dir {:?})",
+            cfg.rendezvous_addr, cfg.relay_addr, cfg.ws_addr, cfg.data_dir
         )
     })?;
+    let trusted: Vec<String> = cfg
+        .trusted_proxies
+        .iter()
+        .map(ToString::to_string)
+        .collect();
     tracing::info!(
         version = env!("CARGO_PKG_VERSION"),
         protocol = kr_proto::PROTOCOL_VERSION,
         rendezvous = %server.rendezvous_addr(),
         relay = %server.relay_addr(),
+        websocket = %server.ws_addr().map(|a| a.to_string()).unwrap_or_else(|| "<off>".into()),
+        public_url = %cfg.public_url.as_ref().map(|u| u.to_string()).unwrap_or_else(|| "<same as client's>".into()),
+        trusted_proxies = %trusted.join(","),
         public_relay_host = cfg.public_relay_host.as_deref().unwrap_or("<same as rendezvous>"),
         data_dir = %cfg.data_dir.as_deref().map(|d| d.display().to_string()).unwrap_or_else(|| "<memory>".into()),
         "kr-server listening"

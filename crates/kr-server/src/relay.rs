@@ -13,12 +13,11 @@ use kr_net::framing::{RELAY_HELLO_MAX_LEN, read_frame};
 use kr_proto::PROTOCOL_VERSION;
 use kr_proto::rendezvous::{RelayHello, RelayRole, RelayToken};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
-use tokio::net::TcpStream;
 use tokio::sync::oneshot;
 use tracing::Instrument;
 
 use crate::ratelimit::lock;
-use crate::{ConnGuard, Shared, Waiting, token_expired, token_tag};
+use crate::{ConnGuard, RelayIo, Shared, Waiting, token_expired, token_tag};
 
 const COPY_BUF: usize = 64 * 1024;
 /// Bytes that must flow before the idle timer is refreshed, so a trickle of a
@@ -35,9 +34,12 @@ struct PipeLimits {
     max_session: Option<Duration>,
 }
 
+/// Serve one relay connection: a TCP socket or an upgraded WebSocket. The
+/// two sockets of a pair may use different transports; bytes are spliced
+/// unchanged.
 pub(crate) async fn handle(
     shared: Arc<Shared>,
-    stream: TcpStream,
+    stream: RelayIo,
     addr: SocketAddr,
     guard: ConnGuard,
 ) {
@@ -45,10 +47,7 @@ pub(crate) async fn handle(
     serve(shared, stream, guard).instrument(span).await
 }
 
-async fn serve(shared: Arc<Shared>, mut stream: TcpStream, guard: ConnGuard) {
-    if stream.set_nodelay(true).is_err() {
-        return;
-    }
+async fn serve(shared: Arc<Shared>, mut stream: RelayIo, guard: ConnGuard) {
     // Read exactly the hello frame (no buffering: the next bytes belong to the peer).
     let mut buf = Vec::new();
     match tokio::time::timeout(
@@ -156,7 +155,7 @@ fn claim(shared: &Shared, token: &RelayToken, role: RelayRole) -> bool {
     true
 }
 
-async fn pipe(a: TcpStream, b: TcpStream, limits: PipeLimits) {
+async fn pipe(a: RelayIo, b: RelayIo, limits: PipeLimits) {
     let activity = Arc::new(Activity::new());
     let quota = Arc::new(Quota {
         max: limits.max_bytes,

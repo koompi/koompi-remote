@@ -261,6 +261,7 @@ export class MockServer {
   // ------------------------------------------------------------------ local / settings
 
   private withPort(server: string) {
+    if (/^wss?:\/\//.test(server)) return server;
     return /:\d+$/.test(server) ? server : `${server}:47800`;
   }
 
@@ -271,7 +272,7 @@ export class MockServer {
 
   private updateSettings(next: Settings): Settings {
     const server = next.server.trim();
-    if (!/^[A-Za-z0-9.-]+(:\d{1,5})?$/.test(server)) throw new Error("Invalid server address");
+    if (!/^(?:wss?:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?(?:\/\S*)?|[A-Za-z0-9.-]+(?::\d{1,5})?)$/.test(server)) throw new Error("Invalid server address");
     const previous = this.settings;
     this.settings = { ...next, server, unattendedPasswordSet: previous.unattendedPasswordSet };
     save("settings", this.settings);

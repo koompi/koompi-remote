@@ -17,3 +17,52 @@ cd apps/desktop && pnpm install
 pnpm tauri dev                         # desktop app
 pnpm dev                               # UI only, in a browser, with a mock backend
 ```
+
+## Running the server behind an HTTPS proxy
+
+`kr-server` can also serve both services over WebSocket on one plain-HTTP port, so it
+works behind a single HTTPS address (a reverse proxy or a PaaS such as KOOMPI Cloud).
+The proxy terminates TLS and forwards plain HTTP/WebSocket to the server:
+
+```sh
+kr-server --ws 0.0.0.0:8080 \
+          --trusted-proxy 172.30.0.1/32 \
+          --public-url wss://remote.example.org
+# same with env vars: KR_WS=0.0.0.0:8080 KR_TRUSTED_PROXY=172.30.0.1/32 KR_PUBLIC_URL=wss://remote.example.org
+```
+
+- Routes on the WebSocket port: `GET /v1/rendezvous` and `GET /v1/relay` (WebSocket
+  upgrade), `GET /health` (`200 ok`, for the proxy's health check); everything else is 404.
+- Clients use the HTTPS address as their server: `wss://remote.example.org` (app
+  Settings › Network, or `kr-cli --server wss://remote.example.org ...`). TLS is
+  checked against the built-in Mozilla root store. Sessions stay end-to-end encrypted.
+- `--trusted-proxy` (repeatable, or comma-separated in `KR_TRUSTED_PROXY`): the
+  address range of your proxy. Only connections from it may set the client IP via
+  `X-Forwarded-For`, which the per-IP rate limits then use. Without it every client
+  would share the proxy's limits; never list ranges that untrusted clients can
+  connect from.
+- `--public-url`: the public `wss://` base URL; WebSocket clients are sent
+  `<url>/v1/relay` as the relay. If unset they reuse the URL they connected with.
+- Both sides send WebSocket pings every 25 s, so proxies with idle timeouts (KOOMPI
+  Cloud: 150 s) keep connections open.
+- The raw TCP ports (47800/47801) keep working for LAN clients; a TCP client and a
+  `wss://` client can still connect to each other.
+- Proxy requirements: WebSocket upgrade support and binary frames up to 256 KiB
+  (the server sends at most 64 KiB per frame).
+
+### KOOMPI's public server
+
+The app's default server is `wss://koompiremote-nid5.public.koompi.cloud`: the VPS
+`koompi-remote-server` in the koompi-x organization on KOOMPI Cloud (Micro, Ubuntu).
+`kr-server` runs there under pm2 as the unprivileged user `kr`
+(`/opt/koompi-remote/ecosystem.config.js`, data in `/var/lib/koompi-remote`), with the
+flags above and the raw TCP ports bound to 127.0.0.1 (they are not reachable from
+outside on KOOMPI Cloud).
+
+To check a deployed server end to end (two in-process devices with a fake screen; nothing
+real is captured, injected or put on the clipboard):
+
+```sh
+KR_REMOTE_SERVER=wss://koompiremote-nid5.public.koompi.cloud \
+    cargo test -p kr-session --test remote_smoke -- --ignored --nocapture
+```

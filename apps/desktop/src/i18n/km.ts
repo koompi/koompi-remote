@@ -361,8 +361,10 @@ export const km: Strings = {
 
     // REVIEW: "rendezvous server" — literally "connection server".
     server: "ម៉ាស៊ីនមេតភ្ជាប់",
-    serverHint: "host ឬ host:port — port លំនាំដើមគឺ 47800។",
-    serverInvalid: "បញ្ចូលឈ្មោះម៉ាស៊ីន ឬ IP ហើយអាចបន្ថែម :port",
+    // REVIEW: wss:// hint
+    serverHint: "host:port ឬអាសយដ្ឋាន wss:// សម្រាប់ម៉ាស៊ីនមេនៅពីក្រោយ HTTPS — port លំនាំដើមគឺ 47800។",
+    // REVIEW: wss:// error
+    serverInvalid: "បញ្ចូលឈ្មោះម៉ាស៊ីន ឬ IP (អាចបន្ថែម :port) ឬអាសយដ្ឋាន wss://",
     serverStatus: "ស្ថានភាព",
     serverApplied: "បានប្ដូរម៉ាស៊ីនមេ — កំពុងភ្ជាប់ឡើងវិញ",
 

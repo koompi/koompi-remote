@@ -1,7 +1,9 @@
 //! Client <-> rendezvous server messages, plus the relay hello.
 //!
 //! Flow (see docs/ARCHITECTURE.md for the sequence diagram):
-//! 1. Client opens TCP to the rendezvous port; server sends [`ServerMsg::Hello`]
+//! 1. Client opens TCP to the rendezvous port (or a WebSocket to
+//!    [`crate::WS_RENDEZVOUS_PATH`]; the same length-delimited frames then
+//!    travel inside binary WebSocket messages); server sends [`ServerMsg::Hello`]
 //!    with a random challenge.
 //! 2. Client answers [`ClientMsg::Register`] with its ed25519 public key and a
 //!    signature over `challenge`. Server derives the [`PeerId`] from the key and
@@ -61,11 +63,48 @@ pub enum ServerMsg {
     Pong { nonce: u64 },
 }
 
-/// Where to dial the relay. `host` empty means "same host as the rendezvous server".
+/// Where to dial the relay, including the transport (protocol version 2).
+///
+/// The relay only splices bytes, so the two peers of one session may use
+/// different transports (e.g. host on TCP, viewer on WebSocket).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RelayAddr {
-    pub host: String,
-    pub port: u16,
+pub enum RelayAddr {
+    /// Raw TCP. `host` empty means "the IP the client used for the rendezvous server".
+    Tcp { host: String, port: u16 },
+    /// WebSocket: `wss://host[:port]/path` (TLS) or `ws://...` (plain). Empty
+    /// means "the client's own rendezvous base URL + [`crate::WS_RELAY_PATH`]";
+    /// only valid for clients that reached the rendezvous over WebSocket.
+    WebSocket { url: String },
+}
+
+impl RelayAddr {
+    /// Raw TCP relay address.
+    pub fn tcp(host: impl Into<String>, port: u16) -> Self {
+        RelayAddr::Tcp {
+            host: host.into(),
+            port,
+        }
+    }
+
+    /// WebSocket relay URL.
+    pub fn websocket(url: impl Into<String>) -> Self {
+        RelayAddr::WebSocket { url: url.into() }
+    }
+}
+
+impl std::fmt::Display for RelayAddr {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RelayAddr::Tcp { host, port } if host.contains(':') && !host.starts_with('[') => {
+                write!(f, "[{host}]:{port}")
+            }
+            RelayAddr::Tcp { host, port } => write!(f, "{host}:{port}"),
+            RelayAddr::WebSocket { url } if url.is_empty() => {
+                f.write_str("<same WebSocket server>")
+            }
+            RelayAddr::WebSocket { url } => f.write_str(url),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -101,4 +140,34 @@ pub enum RelayRole {
     Initiator,
     /// The host being controlled (Noise responder).
     Responder,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn relay_addr_roundtrip_and_display() {
+        for relay in [
+            RelayAddr::tcp("", 47801),
+            RelayAddr::tcp("relay.example.org", 9000),
+            RelayAddr::websocket(""),
+            RelayAddr::websocket("wss://remote.example.org/v1/relay"),
+        ] {
+            let msg = ServerMsg::ConnectReady {
+                request_id: 7,
+                target_public_key: [1; 32],
+                token: [2; 16],
+                relay: relay.clone(),
+            };
+            let back: ServerMsg = crate::decode(&crate::encode(&msg).unwrap()).unwrap();
+            assert_eq!(back, msg);
+        }
+        assert_eq!(RelayAddr::tcp("::1", 5).to_string(), "[::1]:5");
+        assert_eq!(RelayAddr::tcp("h", 5).to_string(), "h:5");
+        assert_eq!(
+            RelayAddr::websocket("wss://h/v1/relay").to_string(),
+            "wss://h/v1/relay"
+        );
+    }
 }

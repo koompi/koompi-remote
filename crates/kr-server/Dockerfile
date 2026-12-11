@@ -11,8 +11,15 @@
 # ID ownership survives container re-creation:
 #   docker run -d -v kr-data:/data -p 47800:47800 -p 47801:47801 koompi/kr-server
 #
+# Behind an HTTPS proxy (one address, TLS terminated by the proxy, e.g. KOOMPI Cloud
+# forwarding https://HOST to container port 8080): enable the WebSocket listener.
+#   docker run -d -v kr-data:/data -p 8080:8080 \
+#       -e KR_WS=0.0.0.0:8080 -e KR_TRUSTED_PROXY=172.30.0.1/32 \
+#       -e KR_PUBLIC_URL=wss://HOST koompi/kr-server
+# Clients then use wss://HOST as the server address. Health check: GET /health -> 200 "ok".
+#
 # All flags are also env vars: KR_RENDEZVOUS, KR_RELAY, KR_PUBLIC_RELAY_HOST,
-# KR_PUBLIC_RELAY_PORT, KR_DATA_DIR, KR_BINDING_TTL_DAYS, KR_PAIRING_TIMEOUT,
+# KR_PUBLIC_RELAY_PORT, KR_WS, KR_TRUSTED_PROXY, KR_PUBLIC_URL, KR_DATA_DIR, KR_BINDING_TTL_DAYS, KR_PAIRING_TIMEOUT,
 # KR_RELAY_IDLE_TIMEOUT, KR_RELAY_MAX_BYTES, KR_RELAY_MAX_RATE, KR_RELAY_MAX_SESSION,
 # KR_MAX_CONNECTIONS, KR_MAX_CONNS_PER_IP, KR_MAX_PENDING_PER_TARGET,
 # KR_MAX_PENDING_PER_PAIR, KR_CONN_RATE_*, KR_CONNECT_RATE_*, KR_LOG_FORMAT;
@@ -39,6 +46,7 @@ ENV RUST_LOG=info \
     KR_LOG_FORMAT=json \
     KR_DATA_DIR=/data
 VOLUME ["/data"]
-EXPOSE 47800/tcp 47801/tcp
+# 8080 = WebSocket listener, only when KR_WS / --ws is set.
+EXPOSE 47800/tcp 47801/tcp 8080/tcp
 USER nonroot:nonroot
 ENTRYPOINT ["/usr/local/bin/kr-server"]

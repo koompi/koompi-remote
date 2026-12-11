@@ -35,7 +35,8 @@ import { LANGUAGE_NAMES, toLanguage, useT, type Strings } from "../../i18n";
 import type { OsPermissions, PermissionState, Quality, Settings, ThemePref } from "../../lib/bridge";
 import { SettingRow, SettingSection } from "./SettingRow";
 
-const SERVER_RE = /^[A-Za-z0-9.-]+(:\d{1,5})?$/;
+/** host, host:port, or a wss:// address (the backend validates fully). */
+const SERVER_RE = /^(?:wss?:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?(?:\/\S*)?|[A-Za-z0-9.-]+(?::\d{1,5})?)$/;
 
 function SwitchControl({
   label,

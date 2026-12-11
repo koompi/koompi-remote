@@ -9,6 +9,13 @@
 //!   `Initiator` and a `Responder` presenting the same server-minted token
 //!   (30 s pairing timeout), then pipes bytes blindly (5 min idle timeout,
 //!   optional byte quota / rate / max duration). It only ever sees Noise ciphertext.
+//! * **WebSocket** (optional, plain HTTP, e.g. :8080 behind an HTTPS proxy):
+//!   `GET /v1/rendezvous` and `GET /v1/relay` upgrade to WebSocket and then
+//!   carry exactly the bytes of the TCP services (same handlers); `GET /health`
+//!   answers `200 ok`. The relay pairs sockets regardless of transport. Clients
+//!   are told a relay address on their own transport (see [`ServerConfig::public_url`]).
+//!   Per-IP limits use the real client IP: `X-Forwarded-For` is honoured only
+//!   from `trusted_proxies` (see [`proxy`]).
 //! * **ID bindings**: the first key to register an ID owns it; other keys get
 //!   `IdConflict` until the binding expires (`binding_ttl` after the owner was
 //!   last seen). Persisted under `data_dir` (see [`bindings`]).
@@ -29,9 +36,11 @@
 //! and every connection task.
 
 pub mod bindings;
+pub mod proxy;
 mod ratelimit;
 mod relay;
 mod rendezvous;
+pub mod ws;
 
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
@@ -41,12 +50,15 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use kr_net::ServerAddr;
 use kr_proto::PeerId;
 use kr_proto::rendezvous::{RelayAddr, RelayToken};
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 
 pub use bindings::BindingStore;
+pub use proxy::IpCidr;
 use ratelimit::lock;
 pub use ratelimit::{RateLimit, RateLimiter, ip_key};
 
@@ -97,6 +109,20 @@ pub struct ServerConfig {
     pub relay_max_rate: u64,
     /// Absolute maximum duration of a relayed session (`None` = unlimited). Default `None`.
     pub relay_max_session: Option<Duration>,
+    /// Optional WebSocket listener (plain HTTP/WebSocket; TLS is the job of a
+    /// proxy in front): `/v1/rendezvous`, `/v1/relay`, `/health`. Default `None`.
+    pub ws_addr: Option<SocketAddr>,
+    /// Peers whose `X-Forwarded-For` header is believed on the WebSocket
+    /// listener (the HTTPS proxy). Default empty: the header is ignored.
+    pub trusted_proxies: Vec<IpCidr>,
+    /// Public WebSocket base URL (`wss://host[:port][/base]`). When set,
+    /// clients registered over WebSocket are told the relay is at
+    /// `<base>/v1/relay`; when `None` they get an empty WebSocket relay URL,
+    /// which means "the base URL you used for the rendezvous". Clients
+    /// registered over TCP always get the TCP relay. Default `None`.
+    pub public_url: Option<ServerAddr>,
+    /// WebSocket ping interval on server-side connections. Default 25 s.
+    pub ws_ping_interval: Duration,
     /// How an ID is derived from a key. Always [`kr_net::peer_id_for_key`] in
     /// production (clients verify it); overridable only so tests can simulate
     /// ID collisions.
@@ -132,6 +158,10 @@ impl Default for ServerConfig {
             relay_max_bytes: 0,
             relay_max_rate: 0,
             relay_max_session: None,
+            ws_addr: None,
+            trusted_proxies: Vec::new(),
+            public_url: None,
+            ws_ping_interval: kr_net::WS_PING_INTERVAL,
             id_for_key: kr_net::peer_id_for_key,
         }
     }
@@ -141,18 +171,31 @@ impl Default for ServerConfig {
 pub struct Server {
     rendezvous: TcpListener,
     relay: TcpListener,
+    ws: Option<TcpListener>,
     shared: Arc<Shared>,
 }
 
 impl Server {
-    /// Bind both listeners (use port 0 for ephemeral ports in tests).
+    /// Bind the listeners (use port 0 for ephemeral ports in tests).
     pub async fn bind(cfg: ServerConfig) -> std::io::Result<Self> {
+        if let Some(url) = &cfg.public_url
+            && !url.is_websocket()
+        {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                format!("public URL must be wss://host[:port][/base] or ws://..., got {url}"),
+            ));
+        }
         let rendezvous = TcpListener::bind(cfg.rendezvous_addr).await?;
         let relay = TcpListener::bind(cfg.relay_addr).await?;
-        let relay_public = RelayAddr {
-            host: cfg.public_relay_host.clone().unwrap_or_default(),
-            port: cfg.public_relay_port.unwrap_or(relay.local_addr()?.port()),
+        let ws = match cfg.ws_addr {
+            Some(addr) => Some(TcpListener::bind(addr).await?),
+            None => None,
         };
+        let relay_public = RelayAddr::tcp(
+            cfg.public_relay_host.clone().unwrap_or_default(),
+            cfg.public_relay_port.unwrap_or(relay.local_addr()?.port()),
+        );
         let ttl = cfg.binding_ttl;
         let bindings = match cfg.data_dir.clone() {
             Some(dir) => tokio::task::spawn_blocking(move || BindingStore::open(&dir, ttl))
@@ -167,6 +210,7 @@ impl Server {
         Ok(Self {
             rendezvous,
             relay,
+            ws,
             shared,
         })
     }
@@ -185,12 +229,19 @@ impl Server {
             .unwrap_or(self.shared.cfg.relay_addr)
     }
 
+    /// Actual WebSocket listen address, if enabled.
+    pub fn ws_addr(&self) -> Option<SocketAddr> {
+        let ws = self.ws.as_ref()?;
+        ws.local_addr().ok().or(self.shared.cfg.ws_addr)
+    }
+
     /// Accept and serve connections forever. Dropping this future (e.g.
     /// aborting its task) closes the listeners and aborts all connection tasks.
     pub async fn run(self) {
         let Server {
             rendezvous,
             relay,
+            ws,
             shared,
         } = self;
         let mut tasks = JoinSet::new();
@@ -199,17 +250,30 @@ impl Server {
             tokio::select! {
                 accepted = rendezvous.accept() => match accepted {
                     Ok((stream, addr)) => match shared.admit(addr.ip()) {
-                        Some(guard) => { tasks.spawn(rendezvous::handle(shared.clone(), stream, addr, guard)); }
+                        Some(guard) => {
+                            let _ = stream.set_nodelay(true);
+                            tasks.spawn(rendezvous::handle(shared.clone(), stream, addr, guard, ClientTransport::Tcp));
+                        }
                         None => tracing::debug!(%addr, "rendezvous connection rejected (connection limits)"),
                     },
                     Err(e) => accept_backoff("rendezvous", e).await,
                 },
                 accepted = relay.accept() => match accepted {
                     Ok((stream, addr)) => match shared.admit(addr.ip()) {
-                        Some(guard) => { tasks.spawn(relay::handle(shared.clone(), stream, addr, guard)); }
+                        Some(guard) => {
+                            let _ = stream.set_nodelay(true);
+                            tasks.spawn(relay::handle(shared.clone(), Box::new(stream), addr, guard));
+                        }
                         None => tracing::debug!(%addr, "relay connection rejected (connection limits)"),
                     },
                     Err(e) => accept_backoff("relay", e).await,
+                },
+                accepted = accept_optional(ws.as_ref()) => match accepted {
+                    Ok((stream, addr)) => match shared.admit_ws(addr.ip()) {
+                        Some(admission) => { tasks.spawn(ws::handle(shared.clone(), stream, addr, admission)); }
+                        None => tracing::debug!(%addr, "WebSocket connection rejected (connection limits)"),
+                    },
+                    Err(e) => accept_backoff("websocket", e).await,
                 },
                 Some(done) = tasks.join_next(), if !tasks.is_empty() => {
                     if let Err(e) = done
@@ -224,6 +288,16 @@ impl Server {
     }
 }
 
+/// Accept on an optional listener (pending forever without one).
+async fn accept_optional(
+    listener: Option<&TcpListener>,
+) -> std::io::Result<(TcpStream, SocketAddr)> {
+    match listener {
+        Some(l) => l.accept().await,
+        None => std::future::pending().await,
+    }
+}
+
 /// Transient accept errors (EMFILE, ECONNABORTED...) must not kill the server
 /// or spin the CPU.
 async fn accept_backoff(which: &'static str, e: std::io::Error) {
@@ -231,10 +305,18 @@ async fn accept_backoff(which: &'static str, e: std::io::Error) {
     tokio::time::sleep(Duration::from_millis(100)).await;
 }
 
+/// How a client reached the rendezvous service (decides the relay address it is sent).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ClientTransport {
+    Tcp,
+    WebSocket,
+}
+
 /// Registry entry for an online peer.
 pub(crate) struct PeerEntry {
     pub public_key: [u8; 32],
     pub conn_id: u64,
+    pub transport: ClientTransport,
     pub tx: tokio::sync::mpsc::Sender<kr_proto::rendezvous::ServerMsg>,
 }
 
@@ -343,14 +425,27 @@ struct ConnCounts {
     total: usize,
 }
 
+/// A relay-side byte stream: a TCP socket or a WebSocket ([`kr_net::WsStream`]).
+pub(crate) trait ByteStream:
+    tokio::io::AsyncRead + tokio::io::AsyncWrite + Send + Unpin
+{
+}
+impl<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Send + Unpin> ByteStream for T {}
+pub(crate) type RelayIo = Box<dyn ByteStream>;
+
 /// First relay socket of a pair, waiting for its partner.
 pub(crate) struct Waiting {
-    pub tx: tokio::sync::oneshot::Sender<(tokio::net::TcpStream, ConnGuard)>,
+    pub tx: tokio::sync::oneshot::Sender<(RelayIo, ConnGuard)>,
 }
 
 pub(crate) struct Shared {
     pub cfg: ServerConfig,
-    pub relay_public: RelayAddr,
+    /// Relay address sent to clients registered over TCP.
+    pub relay_tcp: RelayAddr,
+    /// Relay address sent to clients registered over WebSocket.
+    pub relay_ws: RelayAddr,
+    /// Handshake slots for connections from trusted proxies (see [`ws`]).
+    pub ws_handshakes: Arc<Semaphore>,
     pub registry: Mutex<HashMap<PeerId, PeerEntry>>,
     pub bindings: Arc<BindingStore>,
     pub tokens: Mutex<Tokens>,
@@ -364,9 +459,17 @@ pub(crate) struct Shared {
 }
 
 impl Shared {
-    fn new(cfg: ServerConfig, relay_public: RelayAddr, bindings: BindingStore) -> Self {
+    fn new(cfg: ServerConfig, relay_tcp: RelayAddr, bindings: BindingStore) -> Self {
+        let relay_ws = RelayAddr::websocket(
+            cfg.public_url
+                .as_ref()
+                .and_then(ServerAddr::relay_url)
+                .unwrap_or_default(),
+        );
         Self {
-            relay_public,
+            relay_tcp,
+            relay_ws,
+            ws_handshakes: Arc::new(Semaphore::new(ws::MAX_PENDING_PROXY_HANDSHAKES)),
             registry: Mutex::new(HashMap::new()),
             bindings: Arc::new(bindings),
             tokens: Mutex::new(Tokens::default()),
@@ -396,9 +499,33 @@ impl Shared {
         self.next_conn_id.fetch_add(1, Ordering::Relaxed)
     }
 
+    /// The relay address for a client on `transport`.
+    pub fn relay_for(&self, transport: ClientTransport) -> RelayAddr {
+        match transport {
+            ClientTransport::Tcp => self.relay_tcp.clone(),
+            ClientTransport::WebSocket => self.relay_ws.clone(),
+        }
+    }
+
+    /// Admission at accept time on the WebSocket listener: untrusted peers
+    /// like TCP (by their IP); trusted proxies get a handshake slot and are
+    /// admitted by the forwarded client IP once the request head is read.
+    fn admit_ws(self: &Arc<Self>, peer: IpAddr) -> Option<ws::Admission> {
+        match ws::early_admission_ip(self, peer) {
+            Some(ip) => self.admit(ip).map(ws::Admission::Admitted),
+            None => self
+                .ws_handshakes
+                .clone()
+                .try_acquire_owned()
+                .ok()
+                .map(ws::Admission::Pending),
+        }
+    }
+
     /// Apply the global cap, the per-IP connection rate limit and the
-    /// per-IP concurrency cap.
-    fn admit(self: &Arc<Self>, ip: IpAddr) -> Option<ConnGuard> {
+    /// per-IP concurrency cap. `ip` is the real client IP (for WebSocket
+    /// connections via a trusted proxy: from `X-Forwarded-For`).
+    pub(crate) fn admit(self: &Arc<Self>, ip: IpAddr) -> Option<ConnGuard> {
         if lock(&self.conn_counts).total >= self.cfg.max_connections {
             self.warn_cap();
             return None;
@@ -447,6 +574,7 @@ impl Shared {
         id: PeerId,
         public_key: [u8; 32],
         conn_id: u64,
+        transport: ClientTransport,
         tx: tokio::sync::mpsc::Sender<kr_proto::rendezvous::ServerMsg>,
     ) -> RegisterOutcome {
         let mut reg = lock(&self.registry);
@@ -463,6 +591,7 @@ impl Shared {
             PeerEntry {
                 public_key,
                 conn_id,
+                transport,
                 tx,
             },
         );
@@ -534,14 +663,7 @@ mod tests {
     fn shared() -> Shared {
         let cfg = ServerConfig::default();
         let store = BindingStore::in_memory(cfg.binding_ttl);
-        Shared::new(
-            cfg,
-            RelayAddr {
-                host: String::new(),
-                port: 1,
-            },
-            store,
-        )
+        Shared::new(cfg, RelayAddr::tcp("", 1), store)
     }
 
     #[test]
@@ -551,21 +673,25 @@ mod tests {
         let (tx1, _rx1) = mpsc::channel(1);
         let (tx2, mut rx2) = mpsc::channel(1);
         let (tx3, _rx3) = mpsc::channel(1);
-        assert_eq!(s.register(id, [1; 32], 1, tx1), RegisterOutcome::New);
+        let tcp = ClientTransport::Tcp;
+        assert_eq!(s.register(id, [1; 32], 1, tcp, tx1), RegisterOutcome::New);
         // A different key claiming the same (online) ID is refused.
         assert_eq!(
-            s.register(id, [2; 32], 2, tx2.clone()),
+            s.register(id, [2; 32], 2, tcp, tx2.clone()),
             RegisterOutcome::Conflict
         );
-        // The same key replaces the stale connection.
-        assert_eq!(s.register(id, [1; 32], 3, tx3), RegisterOutcome::Replaced);
+        // The same key replaces the stale connection (on any transport).
+        assert_eq!(
+            s.register(id, [1; 32], 3, ClientTransport::WebSocket, tx3),
+            RegisterOutcome::Replaced
+        );
         // The old connection's cleanup must not remove the new entry.
         s.unregister(id, 1);
         assert!(lock(&s.registry).contains_key(&id));
         s.unregister(id, 3);
         assert!(!lock(&s.registry).contains_key(&id));
         // Once offline, another key may take the ID.
-        assert_eq!(s.register(id, [2; 32], 4, tx2), RegisterOutcome::New);
+        assert_eq!(s.register(id, [2; 32], 4, tcp, tx2), RegisterOutcome::New);
         drop(s);
         assert!(rx2.try_recv().is_err());
     }
@@ -578,14 +704,7 @@ mod tests {
         };
         cfg.conn_rate = RateLimit::UNLIMITED;
         let store = BindingStore::in_memory(cfg.binding_ttl);
-        let s = Arc::new(Shared::new(
-            cfg,
-            RelayAddr {
-                host: String::new(),
-                port: 1,
-            },
-            store,
-        ));
+        let s = Arc::new(Shared::new(cfg, RelayAddr::tcp("", 1), store));
         let ip: IpAddr = "10.1.1.1".parse().unwrap();
         let a = s.admit(ip).unwrap();
         let _b = s.admit(ip).unwrap();
@@ -602,14 +721,7 @@ mod tests {
             ..ServerConfig::default()
         };
         let store = BindingStore::in_memory(cfg.binding_ttl);
-        let s = Arc::new(Shared::new(
-            cfg,
-            RelayAddr {
-                host: String::new(),
-                port: 1,
-            },
-            store,
-        ));
+        let s = Arc::new(Shared::new(cfg, RelayAddr::tcp("", 1), store));
         let guards: Vec<_> = ["10.0.0.1", "10.0.0.2", "10.0.0.3"]
             .iter()
             .map(|ip| s.admit(ip.parse().unwrap()).unwrap())

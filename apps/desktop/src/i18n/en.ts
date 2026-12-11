@@ -329,8 +329,8 @@ export const en = {
     passwordCleared: "Unattended access turned off",
 
     server: "Rendezvous server",
-    serverHint: "host or host:port — the port defaults to 47800.",
-    serverInvalid: "Enter a host name or IP, optionally followed by :port",
+    serverHint: "host:port, or a wss:// address for a server behind HTTPS. The port defaults to 47800.",
+    serverInvalid: "Enter a host name or IP (optionally :port), or a wss:// address",
     serverStatus: "Status",
     serverApplied: "Server updated — reconnecting",
 

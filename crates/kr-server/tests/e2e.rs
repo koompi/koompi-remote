@@ -8,8 +8,9 @@ use bytes::Bytes;
 use futures::{SinkExt, StreamExt};
 use kr_net::{
     ChannelRole, ConnectFailure, ErrorCode, Identity, IncomingOffer, NetError, NetStatus, PeerId,
-    RelayRole, RendezvousConfig, RendezvousEvent, RendezvousHandle, SessionMsg, dial_relay,
-    establish_channel, open_host_channel, open_viewer_channel, spawn_rendezvous_with,
+    RelayAddr, RelayRole, RendezvousConfig, RendezvousEvent, RendezvousHandle, SessionMsg,
+    Transport, dial_relay, establish_channel, open_host_channel, open_viewer_channel,
+    spawn_rendezvous_with,
 };
 use kr_proto::rendezvous::{ClientMsg, RelayHello, ServerMsg};
 use kr_proto::session::{
@@ -17,7 +18,7 @@ use kr_proto::session::{
     VideoCodec, VideoFrame,
 };
 use kr_server::{RateLimit, Server, ServerConfig};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
@@ -168,10 +169,10 @@ async fn full_session_with_multi_megabyte_messages_both_ways() {
     assert_eq!(offer.target, host.identity.peer_id());
     assert_eq!(offer.target_public_key, host.identity.public_key());
     assert_eq!(
-        offer.relay.host, "127.0.0.1",
+        offer.relay,
+        RelayAddr::tcp("127.0.0.1", server.relay.port()),
         "empty relay host resolves to the rendezvous IP"
     );
-    assert_eq!(offer.relay.port, server.relay.port());
 
     let incoming = next_incoming(&mut host.events).await;
     assert_eq!(incoming.from, viewer.identity.peer_id());
@@ -1047,7 +1048,7 @@ async fn global_connection_cap_covers_rendezvous_and_relay() {
 }
 
 /// Broker a connection, then dial the relay with raw sockets on both ends.
-async fn raw_relay_pair(server: &TestServer) -> (TcpStream, TcpStream) {
+async fn raw_relay_pair(server: &TestServer) -> (Transport, Transport) {
     let viewer = online_client(server.rendezvous).await;
     let mut host = online_client(server.rendezvous).await;
     let offer = viewer
@@ -1066,7 +1067,7 @@ async fn raw_relay_pair(server: &TestServer) -> (TcpStream, TcpStream) {
 }
 
 /// Read until EOF/error; returns (bytes read, time of EOF).
-async fn drain(mut s: TcpStream) -> (usize, Instant) {
+async fn drain<S: AsyncRead + Unpin>(mut s: S) -> (usize, Instant) {
     let mut total = 0;
     let mut buf = vec![0u8; 64 * 1024];
     loop {
@@ -1261,11 +1262,11 @@ async fn foreign_relay_address_is_refused_unless_allowlisted() {
         .connect(host.identity.peer_id())
         .await
         .unwrap();
-    assert_eq!(offer.relay.host, "192.0.2.1");
-    assert_eq!(
-        next_incoming(&mut host.events).await.relay.host,
-        "192.0.2.1"
-    );
+    assert!(matches!(&offer.relay, RelayAddr::Tcp { host, .. } if host == "192.0.2.1"));
+    assert!(matches!(
+        &next_incoming(&mut host.events).await.relay,
+        RelayAddr::Tcp { host, .. } if host == "192.0.2.1"
+    ));
     server.stop().await;
 }
 

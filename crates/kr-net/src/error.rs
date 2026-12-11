@@ -20,7 +20,7 @@ pub enum NetError {
     #[error("identity file {path}: {reason}")]
     IdentityFile { path: PathBuf, reason: String },
 
-    /// `host[:port]` could not be parsed.
+    /// `host[:port]` or `wss://host[:port][/base]` could not be parsed.
     #[error("invalid server address {0:?}")]
     InvalidAddress(String),
 
@@ -86,6 +86,15 @@ pub enum NetError {
     /// The secure channel is closed (peer went away or a write failed earlier).
     #[error("secure channel closed")]
     ChannelClosed,
+
+    /// TLS failure on a `wss://` connection (handshake, certificate, ...).
+    #[error("TLS error: {0}")]
+    Tls(String),
+
+    /// WebSocket handshake or protocol failure (e.g. the server answered
+    /// HTTP 404 instead of upgrading).
+    #[error("WebSocket error: {0}")]
+    WebSocket(String),
 }
 
 impl NetError {

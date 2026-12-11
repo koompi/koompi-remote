@@ -5,15 +5,16 @@ use std::time::Duration;
 use kr_proto::PROTOCOL_VERSION;
 use kr_proto::rendezvous::{RelayAddr, RelayHello, RelayRole, RelayToken};
 use tokio::io::AsyncWriteExt;
-use tokio::net::TcpStream;
 
 use crate::NetError;
 use crate::channel::{ChannelOptions, ChannelRole, SecureChannel, establish_channel_with};
 use crate::framing::write_frame;
 use crate::identity::Identity;
 use crate::rendezvous::{ConnectOffer, IncomingOffer};
+use crate::transport::{self, ServerAddr, Transport};
 
-/// Timeout for the TCP connect to the relay.
+/// Timeout for connecting to the relay (TCP connect, plus TLS and the
+/// WebSocket upgrade for `wss://` relays).
 pub const RELAY_DIAL_TIMEOUT: Duration = Duration::from_secs(10);
 /// Overall budget for dial + relay pairing + Noise handshake + identity
 /// binding. Larger than the server's 30 s pairing timeout so a slow peer is
@@ -84,29 +85,38 @@ pub async fn open_host_channel_with(
     .map_err(|_| NetError::Timeout("opening the secure channel"))?
 }
 
-/// Connect to the relay and send the `RelayHello`. The returned stream is
-/// paired with the peer by the relay once the peer arrives (there is no
-/// explicit acknowledgement; if pairing times out the relay closes it).
+/// Connect to the relay (raw TCP or a `ws://` / `wss://` URL) and send the
+/// `RelayHello`. The returned stream is paired with the peer by the relay
+/// once the peer arrives (there is no explicit acknowledgement; if pairing
+/// times out the relay closes it).
 ///
-/// `relay.host` must be non-empty; offers from [`crate::RendezvousHandle`]
-/// always have it filled in.
+/// The address must be resolved (non-empty TCP host, non-empty URL); offers
+/// from [`crate::RendezvousHandle`] always are.
 pub async fn dial_relay(
     relay: &RelayAddr,
     token: &RelayToken,
     role: RelayRole,
-) -> Result<TcpStream, NetError> {
-    let host = relay.host.trim_start_matches('[').trim_end_matches(']');
-    if host.is_empty() || relay.port == 0 {
-        return Err(NetError::InvalidAddress(format!(
-            "{}:{}",
-            relay.host, relay.port
-        )));
-    }
-    let mut stream =
-        tokio::time::timeout(RELAY_DIAL_TIMEOUT, TcpStream::connect((host, relay.port)))
+) -> Result<Transport, NetError> {
+    let addr = match relay {
+        RelayAddr::Tcp { host, port } => {
+            let host = host.trim().trim_start_matches('[').trim_end_matches(']');
+            if host.is_empty() || *port == 0 {
+                return Err(NetError::InvalidAddress(relay.to_string()));
+            }
+            ServerAddr::Tcp {
+                host: host.to_string(),
+                port: *port,
+            }
+        }
+        RelayAddr::WebSocket { url } => match ServerAddr::parse(url) {
+            Ok(addr @ ServerAddr::WebSocket { .. }) => addr,
+            _ => return Err(NetError::InvalidAddress(relay.to_string())),
+        },
+    };
+    let (mut stream, _peer_ip) =
+        tokio::time::timeout(RELAY_DIAL_TIMEOUT, transport::dial(&addr, ""))
             .await
             .map_err(|_| NetError::Timeout("connecting to the relay"))??;
-    stream.set_nodelay(true)?;
     let hello = RelayHello {
         version: PROTOCOL_VERSION,
         token: *token,

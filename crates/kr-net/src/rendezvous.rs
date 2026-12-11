@@ -2,15 +2,14 @@
 
 use std::collections::HashMap;
 use std::fmt;
-use std::net::{IpAddr, SocketAddr};
+use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::Bytes;
 use futures::{SinkExt, StreamExt};
 use kr_proto::rendezvous::{ClientMsg, ErrorCode, RelayAddr, RelayToken, ServerMsg};
-use kr_proto::{DEFAULT_RENDEZVOUS_PORT, PROTOCOL_VERSION, PeerId};
-use tokio::net::TcpStream;
+use kr_proto::{PROTOCOL_VERSION, PeerId, WS_RENDEZVOUS_PATH};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::Instant;
 use tokio_util::codec::{Framed, LengthDelimitedCodec};
@@ -18,6 +17,7 @@ use tokio_util::codec::{Framed, LengthDelimitedCodec};
 use crate::NetError;
 use crate::framing::control_codec;
 use crate::identity::{Identity, peer_id_for_key};
+use crate::transport::{self, ServerAddr, Transport};
 
 /// Connection state of the rendezvous client.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,8 +39,8 @@ pub struct IncomingOffer {
     /// The viewer's key as reported by the server. Verified to hash to `from`.
     pub from_public_key: [u8; 32],
     pub token: RelayToken,
-    /// Always has a non-empty `host` (filled with the rendezvous server's IP if
-    /// the server sent an empty host).
+    /// Resolved and checked: never an empty TCP host or an empty WebSocket
+    /// URL (those are filled in from the rendezvous server address).
     pub relay: RelayAddr,
 }
 
@@ -52,7 +52,7 @@ pub struct ConnectOffer {
     /// The host's key as reported by the server. Verified to hash to `target`.
     pub target_public_key: [u8; 32],
     pub token: RelayToken,
-    /// Always has a non-empty `host`.
+    /// Resolved and checked, like [`IncomingOffer::relay`].
     pub relay: RelayAddr,
 }
 
@@ -116,11 +116,12 @@ pub struct RendezvousConfig {
     /// How long [`RendezvousHandle::connect`] waits for the server's answer (default 15 s).
     pub connect_timeout: Duration,
     /// Extra relay hosts (names or IPs, case-insensitive, any port) the client
-    /// may dial when the server's offer names them. By default (empty) only an
-    /// empty host (= the rendezvous server's IP), the configured rendezvous
-    /// host name, or the rendezvous server's IP are dialled, so a malicious
-    /// server cannot make clients connect to arbitrary hosts. Add the value of
-    /// the server's `--public-relay-host` here if it differs.
+    /// may dial when the server's offer names them (as a TCP host or as the
+    /// host of a `wss://` URL). By default (empty) only an empty host (= the
+    /// rendezvous server), the configured rendezvous host name, or the
+    /// rendezvous server's IP are dialled, so a malicious server cannot make
+    /// clients connect to arbitrary hosts. Add the server's
+    /// `--public-relay-host` / `--public-url` host here if it differs.
     pub relay_allowlist: Vec<String>,
 }
 
@@ -194,8 +195,9 @@ impl RendezvousHandle {
         }
     }
 
-    /// Switch to another server (`host` or `host:port`). Drops the current
-    /// connection and reconnects immediately.
+    /// Switch to another server (`host`, `host:port` or
+    /// `wss://host[:port][/base]`). Drops the current connection and
+    /// reconnects immediately.
     pub fn set_server(&self, server: String) {
         let _ = self.cmd.send(Command::SetServer(server));
     }
@@ -225,9 +227,11 @@ pub fn spawn_rendezvous(
 }
 
 /// Start the rendezvous client: a background task that connects to `server`
-/// (`host` or `host:port`, default port 47800), registers by signing the
-/// server's challenge, keeps the connection alive with pings and reconnects
-/// with exponential back-off (with jitter) whenever it drops.
+/// (`host` or `host:port`, default port 47800, raw TCP; or
+/// `wss://host[:port][/base]`, WebSocket over TLS to `<base>/v1/rendezvous`),
+/// registers by signing the server's challenge, keeps the connection alive
+/// with pings (plus WebSocket pings every 25 s) and reconnects with
+/// exponential back-off (with jitter) whenever it drops.
 ///
 /// Must be called inside a Tokio runtime. Drain the event receiver: the
 /// client waits for queue space before delivering `Incoming`/`ServerError`
@@ -258,46 +262,26 @@ pub fn spawn_rendezvous_with(
     (handle, event_rx)
 }
 
-/// Parse `host`, `host:port`, `ip`, `ip:port`, `[v6]` or `[v6]:port`.
-/// The port defaults to [`DEFAULT_RENDEZVOUS_PORT`].
+/// Parse a server address into host (no IPv6 brackets) and port: `host`,
+/// `host:port`, `ip`, `ip:port`, `[v6]`, `[v6]:port` (raw TCP, port defaults
+/// to [`kr_proto::DEFAULT_RENDEZVOUS_PORT`]) or `wss://host[:port][/base]` /
+/// `ws://...` (port defaults to 443 / 80). Use [`ServerAddr::parse`] to keep
+/// the transport and base path.
 pub fn parse_server_addr(server: &str) -> Result<(String, u16), NetError> {
-    let s = server.trim();
-    let invalid = || NetError::InvalidAddress(server.to_string());
-    if s.is_empty() {
-        return Err(invalid());
-    }
-    if let Ok(sa) = s.parse::<SocketAddr>() {
-        return Ok((sa.ip().to_string(), sa.port()));
-    }
-    if let Ok(ip) = s
-        .trim_start_matches('[')
-        .trim_end_matches(']')
-        .parse::<IpAddr>()
-    {
-        return Ok((ip.to_string(), DEFAULT_RENDEZVOUS_PORT));
-    }
-    match s.rsplit_once(':') {
-        None => Ok((s.to_string(), DEFAULT_RENDEZVOUS_PORT)),
-        Some((host, port)) if !host.is_empty() && !host.contains(':') => {
-            let port: u16 = port.parse().map_err(|_| invalid())?;
-            if port == 0 {
-                return Err(invalid());
-            }
-            Ok((host.to_string(), port))
-        }
-        Some(_) => Err(invalid()),
-    }
+    let addr = ServerAddr::parse(server)?;
+    Ok((addr.host().to_string(), addr.port()))
 }
 
-type ControlConn = Framed<TcpStream, LengthDelimitedCodec>;
+type ControlConn = Framed<Transport, LengthDelimitedCodec>;
 
 struct Registered {
     framed: ControlConn,
     id: PeerId,
-    /// IP of the rendezvous server, used when the server leaves `RelayAddr.host` empty.
+    /// IP of the TCP peer we connected to (the server, or its proxy), used
+    /// when the server leaves a TCP relay host empty.
     server_ip: IpAddr,
-    /// Host name/IP we dialled for the rendezvous server.
-    server_host: String,
+    /// The rendezvous server address we dialled.
+    server: ServerAddr,
 }
 
 struct PendingConnect {
@@ -527,7 +511,12 @@ impl Client {
                     tracing::warn!(%from, "ignoring Incoming whose key does not match the sender's ID");
                     return Ok(());
                 }
-                let relay = match resolve_relay(relay, conn, &self.cfg.relay_allowlist) {
+                let relay = match resolve_relay(
+                    relay,
+                    &conn.server,
+                    conn.server_ip,
+                    &self.cfg.relay_allowlist,
+                ) {
                     Ok(relay) => relay,
                     Err(e) => {
                         tracing::warn!(%from, error = %e, "ignoring Incoming with a disallowed relay");
@@ -559,13 +548,17 @@ impl Client {
                         "server reported a key that does not match the target ID".into(),
                     ))
                 } else {
-                    resolve_relay(relay, conn, &self.cfg.relay_allowlist).map(|relay| {
-                        ConnectOffer {
-                            target: p.target,
-                            target_public_key,
-                            token,
-                            relay,
-                        }
+                    resolve_relay(
+                        relay,
+                        &conn.server,
+                        conn.server_ip,
+                        &self.cfg.relay_allowlist,
+                    )
+                    .map(|relay| ConnectOffer {
+                        target: p.target,
+                        target_public_key,
+                        token,
+                        relay,
                     })
                 };
                 if let Err(e @ NetError::RelayNotAllowed(_)) = &result {
@@ -603,32 +596,68 @@ impl Client {
     }
 }
 
-/// Fill in an empty relay host and refuse hosts outside the allowed set (SSRF guard).
+/// Fill in an empty relay address from the rendezvous server address and
+/// refuse relays outside the allowed set (SSRF guard, see
+/// [`relay_host_allowed`]). No TLS downgrade: a client that reached the
+/// rendezvous over `wss://` only dials `wss://` relays.
 fn resolve_relay(
     relay: RelayAddr,
-    conn: &Registered,
+    server: &ServerAddr,
+    server_ip: IpAddr,
     allowlist: &[String],
 ) -> Result<RelayAddr, NetError> {
-    if relay.port == 0 {
-        return Err(NetError::RelayNotAllowed(format!("{}:0", relay.host)));
-    }
-    if relay.host.trim().is_empty() {
-        return Ok(RelayAddr {
-            host: conn.server_ip.to_string(),
-            port: relay.port,
-        });
-    }
-    if relay_host_allowed(&relay.host, &conn.server_host, conn.server_ip, allowlist) {
-        Ok(relay)
-    } else {
-        Err(NetError::RelayNotAllowed(relay.host))
+    match relay {
+        RelayAddr::Tcp { host, port } => {
+            if port == 0 {
+                return Err(NetError::RelayNotAllowed(format!("{host}:0")));
+            }
+            if server.is_tls() {
+                return Err(NetError::RelayNotAllowed(format!(
+                    "{}: plain TCP relay offered over a TLS rendezvous",
+                    RelayAddr::tcp(host, port)
+                )));
+            }
+            if host.trim().is_empty() {
+                return Ok(RelayAddr::tcp(server_ip.to_string(), port));
+            }
+            if relay_host_allowed(&host, server.host(), server_ip, allowlist) {
+                Ok(RelayAddr::Tcp { host, port })
+            } else {
+                Err(NetError::RelayNotAllowed(host))
+            }
+        }
+        RelayAddr::WebSocket { url } if url.trim().is_empty() => match server.relay_url() {
+            Some(url) => Ok(RelayAddr::WebSocket { url }),
+            None => Err(NetError::RelayNotAllowed(
+                "empty WebSocket relay URL from a TCP rendezvous server".into(),
+            )),
+        },
+        RelayAddr::WebSocket { url } => {
+            let relay = match ServerAddr::parse(&url) {
+                Ok(relay @ ServerAddr::WebSocket { .. }) => relay,
+                _ => return Err(NetError::RelayNotAllowed(url)),
+            };
+            if server.is_tls() && !relay.is_tls() {
+                return Err(NetError::RelayNotAllowed(format!(
+                    "{url}: plain WebSocket relay offered over a TLS rendezvous"
+                )));
+            }
+            if !relay_host_allowed(relay.host(), server.host(), server_ip, allowlist) {
+                return Err(NetError::RelayNotAllowed(url));
+            }
+            Ok(RelayAddr::WebSocket {
+                url: relay.ws_url("").unwrap_or(url),
+            })
+        }
     }
 }
 
-/// Whether a relay host named by the server may be dialled: an empty host,
-/// the rendezvous host we dialled (`server_host`), the rendezvous server's IP
-/// (`server_ip`), or an entry of `allowlist` (all case-insensitive; IPv6
-/// brackets ignored; ports are not restricted).
+/// Whether a relay named by the server may be dialled. `relay_host` is a TCP
+/// host or a `ws://` / `wss://` relay URL (its host is checked). Allowed: an
+/// empty host, the rendezvous host we dialled (`server_host`), the IP we
+/// reached the rendezvous server at (`server_ip`), or an entry of `allowlist`
+/// (all case-insensitive; IPv6 brackets ignored; ports and URL paths are not
+/// restricted). An unparsable URL is refused.
 pub fn relay_host_allowed(
     relay_host: &str,
     server_host: &str,
@@ -641,7 +670,14 @@ pub fn relay_host_allowed(
             .trim_end_matches(']')
             .to_ascii_lowercase()
     };
-    let host = norm(relay_host);
+    let host = if relay_host.contains("://") {
+        match ServerAddr::parse(relay_host) {
+            Ok(url @ ServerAddr::WebSocket { .. }) => norm(url.host()),
+            _ => return false,
+        }
+    } else {
+        norm(relay_host)
+    };
     if host.is_empty() || host == norm(server_host) {
         return true;
     }
@@ -682,10 +718,8 @@ async fn connect_and_register(
     budget: Duration,
 ) -> Result<Registered, NetError> {
     tokio::time::timeout(budget, async move {
-        let (host, port) = parse_server_addr(&server)?;
-        let stream = TcpStream::connect((host.as_str(), port)).await?;
-        stream.set_nodelay(true)?;
-        let server_ip = stream.peer_addr()?.ip();
+        let addr = ServerAddr::parse(&server)?;
+        let (stream, server_ip) = transport::dial(&addr, WS_RENDEZVOUS_PATH).await?;
         let mut framed = Framed::new(stream, control_codec());
 
         let challenge = match recv_server_msg(&mut framed).await? {
@@ -713,7 +747,7 @@ async fn connect_and_register(
                 framed,
                 id,
                 server_ip,
-                server_host: host,
+                server: addr,
             }),
             ServerMsg::Registered { id } => Err(NetError::Protocol(format!(
                 "server registered us as {id}, expected {}",
@@ -747,6 +781,14 @@ mod tests {
         assert_eq!(p("host:notaport"), None);
         assert_eq!(p("host:0"), None);
         assert_eq!(p(":80"), None);
+        // WebSocket URLs: host and port (default 443 / 80).
+        assert_eq!(
+            p("wss://Remote.Example.org"),
+            Some(("remote.example.org".into(), 443))
+        );
+        assert_eq!(p("ws://10.0.0.1/kr"), Some(("10.0.0.1".into(), 80)));
+        assert_eq!(p("wss://[::1]:8443"), Some(("::1".into(), 8443)));
+        assert_eq!(p("https://example.com"), None);
     }
 
     #[test]
@@ -812,6 +854,144 @@ mod tests {
     }
 
     #[test]
+    fn relay_url_allowlist() {
+        let ip: IpAddr = "203.0.113.7".parse().unwrap();
+        let none: Vec<String> = Vec::new();
+        let server = "remote.example.org";
+        assert!(relay_host_allowed(
+            "wss://Remote.Example.org/v1/relay",
+            server,
+            ip,
+            &none
+        ));
+        assert!(relay_host_allowed(
+            "wss://remote.example.org:8443/x/v1/relay",
+            server,
+            ip,
+            &none
+        ));
+        assert!(relay_host_allowed(
+            "ws://203.0.113.7:8080",
+            server,
+            ip,
+            &none
+        ));
+        assert!(!relay_host_allowed(
+            "wss://evil.example.org/v1/relay",
+            server,
+            ip,
+            &none
+        ));
+        // The host part is what counts, not a look-alike in the path or user info.
+        assert!(!relay_host_allowed(
+            "wss://evil.example.org/remote.example.org",
+            server,
+            ip,
+            &none
+        ));
+        assert!(!relay_host_allowed(
+            "wss://remote.example.org@evil.example.org/",
+            server,
+            ip,
+            &none
+        ));
+        assert!(!relay_host_allowed(
+            "https://remote.example.org/",
+            server,
+            ip,
+            &none
+        ));
+        let allow = vec!["relay.example.org".to_string()];
+        assert!(relay_host_allowed(
+            "wss://relay.example.org/v1/relay",
+            server,
+            ip,
+            &allow
+        ));
+    }
+
+    #[test]
+    fn relay_resolution_per_transport() {
+        let ip: IpAddr = "203.0.113.7".parse().unwrap();
+        let none: Vec<String> = Vec::new();
+        let tcp = ServerAddr::parse("rdv.example.org:47800").unwrap();
+        let wss = ServerAddr::parse("wss://Rdv.Example.org/base/").unwrap();
+        let ws = ServerAddr::parse("ws://127.0.0.1:8080").unwrap();
+        let resolve =
+            |relay: RelayAddr, server: &ServerAddr| resolve_relay(relay, server, ip, &none);
+
+        // TCP rendezvous: empty host = the server's IP (unchanged behaviour).
+        assert_eq!(
+            resolve(RelayAddr::tcp("", 47801), &tcp).unwrap(),
+            RelayAddr::tcp("203.0.113.7", 47801)
+        );
+        assert!(matches!(
+            resolve(RelayAddr::tcp("x", 0), &tcp),
+            Err(NetError::RelayNotAllowed(_))
+        ));
+        // An empty WebSocket URL means "same server, same transport".
+        assert_eq!(
+            resolve(RelayAddr::websocket(""), &wss).unwrap(),
+            RelayAddr::websocket("wss://rdv.example.org/base/v1/relay")
+        );
+        assert_eq!(
+            resolve(RelayAddr::websocket(""), &ws).unwrap(),
+            RelayAddr::websocket("ws://127.0.0.1:8080/v1/relay")
+        );
+        assert!(matches!(
+            resolve(RelayAddr::websocket(""), &tcp),
+            Err(NetError::RelayNotAllowed(_))
+        ));
+        // Explicit URLs: same host allowed, foreign host refused, canonicalised.
+        assert_eq!(
+            resolve(
+                RelayAddr::websocket("wss://RDV.example.org:443/v1/relay/"),
+                &wss
+            )
+            .unwrap(),
+            RelayAddr::websocket("wss://rdv.example.org/v1/relay")
+        );
+        assert!(matches!(
+            resolve(
+                RelayAddr::websocket("wss://evil.example.org/v1/relay"),
+                &wss
+            ),
+            Err(NetError::RelayNotAllowed(_))
+        ));
+        assert!(matches!(
+            resolve(RelayAddr::websocket("not a url"), &wss),
+            Err(NetError::RelayNotAllowed(_))
+        ));
+        assert!(matches!(
+            resolve(RelayAddr::websocket("rdv.example.org:47801"), &tcp),
+            Err(NetError::RelayNotAllowed(_))
+        ));
+        // A TCP rendezvous client may follow a wss relay on an allowed host.
+        assert_eq!(
+            resolve(RelayAddr::websocket("wss://rdv.example.org/v1/relay"), &tcp).unwrap(),
+            RelayAddr::websocket("wss://rdv.example.org/v1/relay")
+        );
+        // No TLS downgrade for a wss rendezvous client.
+        assert!(matches!(
+            resolve(RelayAddr::websocket("ws://rdv.example.org/v1/relay"), &wss),
+            Err(NetError::RelayNotAllowed(_))
+        ));
+        assert!(matches!(
+            resolve(RelayAddr::tcp("", 47801), &wss),
+            Err(NetError::RelayNotAllowed(_))
+        ));
+        assert!(matches!(
+            resolve(RelayAddr::tcp("rdv.example.org", 47801), &wss),
+            Err(NetError::RelayNotAllowed(_))
+        ));
+        // A plain ws:// rendezvous may use plain relays on its own host.
+        assert_eq!(
+            resolve(RelayAddr::tcp("", 47801), &ws).unwrap(),
+            RelayAddr::tcp("203.0.113.7", 47801)
+        );
+    }
+
+    #[test]
     fn jitter_stays_in_range() {
         for _ in 0..100 {
             let d = jitter(Duration::from_secs(10));
@@ -825,10 +1005,7 @@ mod tests {
             target: PeerId::new(123_456_789).unwrap(),
             target_public_key: [0; 32],
             token: [0xAB; 16],
-            relay: RelayAddr {
-                host: "h".into(),
-                port: 1,
-            },
+            relay: RelayAddr::tcp("h", 1),
         };
         let s = format!("{offer:?}");
         assert!(s.contains("redacted") && !s.contains("171"));

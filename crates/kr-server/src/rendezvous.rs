@@ -9,7 +9,7 @@ use futures::{SinkExt, StreamExt};
 use kr_net::verify_register_signature;
 use kr_proto::rendezvous::{ClientMsg, ConnectFailure, ErrorCode, ServerMsg};
 use kr_proto::{PROTOCOL_VERSION, PeerId};
-use tokio::net::TcpStream;
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
 use tokio_util::codec::{Framed, LengthDelimitedCodec};
@@ -17,9 +17,9 @@ use tracing::Instrument;
 
 use crate::bindings::{Claim, now_ms, short_key};
 use crate::ratelimit::lock;
-use crate::{ConnGuard, RegisterOutcome, Shared, TokenState, token_tag};
+use crate::{ClientTransport, ConnGuard, RegisterOutcome, Shared, TokenState, token_tag};
 
-type Conn = Framed<TcpStream, LengthDelimitedCodec>;
+type Conn<S> = Framed<S, LengthDelimitedCodec>;
 
 /// Outbound queue per peer (Incoming offers from other connections).
 const PEER_QUEUE: usize = 32;
@@ -27,17 +27,28 @@ const PEER_QUEUE: usize = 32;
 const MAX_MALFORMED: u32 = 3;
 const WRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 
-pub(crate) async fn handle(
+/// Serve one control connection. `stream` is a TCP socket or an upgraded
+/// WebSocket; `addr` is the client's address (for WebSocket via a trusted
+/// proxy: the forwarded client IP, port 0), used for logs and rate limits.
+pub(crate) async fn handle<S>(
     shared: Arc<Shared>,
-    stream: TcpStream,
+    stream: S,
     addr: SocketAddr,
     _guard: ConnGuard,
-) {
+    transport: ClientTransport,
+) where
+    S: AsyncRead + AsyncWrite + Unpin + Send,
+{
     let conn_id = shared.next_conn_id();
-    let span =
-        tracing::info_span!("rendezvous", %addr, conn = conn_id, peer = tracing::field::Empty);
+    let span = tracing::info_span!(
+        "rendezvous",
+        %addr,
+        conn = conn_id,
+        transport = ?transport,
+        peer = tracing::field::Empty
+    );
     async move {
-        match serve(&shared, stream, addr, conn_id).await {
+        match serve(&shared, stream, addr, conn_id, transport).await {
             Ok(()) => tracing::debug!("connection closed"),
             Err(e) => tracing::debug!(error = %e, "connection closed with error"),
         }
@@ -56,7 +67,10 @@ enum ConnError {
     WriteTimeout,
 }
 
-async fn send(conn: &mut Conn, msg: &ServerMsg) -> Result<(), ConnError> {
+async fn send<S: AsyncRead + AsyncWrite + Unpin>(
+    conn: &mut Conn<S>,
+    msg: &ServerMsg,
+) -> Result<(), ConnError> {
     let bytes = kr_proto::encode(msg).map_err(ConnError::Encode)?;
     tokio::time::timeout(WRITE_TIMEOUT, conn.send(Bytes::from(bytes)))
         .await
@@ -64,8 +78,8 @@ async fn send(conn: &mut Conn, msg: &ServerMsg) -> Result<(), ConnError> {
     Ok(())
 }
 
-async fn send_error(
-    conn: &mut Conn,
+async fn send_error<S: AsyncRead + AsyncWrite + Unpin>(
+    conn: &mut Conn<S>,
     code: ErrorCode,
     message: impl Into<String>,
 ) -> Result<(), ConnError> {
@@ -79,13 +93,13 @@ async fn send_error(
     .await
 }
 
-async fn serve(
+async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
     shared: &Arc<Shared>,
-    stream: TcpStream,
+    stream: S,
     addr: SocketAddr,
     conn_id: u64,
+    transport: ClientTransport,
 ) -> Result<(), ConnError> {
-    stream.set_nodelay(true)?;
     let mut conn = Framed::new(stream, kr_net::framing::control_codec());
 
     // 1. Challenge.
@@ -195,7 +209,7 @@ async fn serve(
     };
 
     let (tx, mut rx) = mpsc::channel(PEER_QUEUE);
-    match shared.register(id, public_key, conn_id, tx) {
+    match shared.register(id, public_key, conn_id, transport, tx) {
         RegisterOutcome::Conflict => {
             tracing::warn!(key = %short_key(&public_key), "ID is held online by a different key");
             return send_error(
@@ -236,7 +250,7 @@ async fn serve(
                         send_error(&mut conn, ErrorCode::Malformed, "already registered").await?;
                     }
                     Ok(ClientMsg::Connect { request_id, target }) => {
-                        let reply = broker(shared, id, &public_key, addr, request_id, target);
+                        let reply = broker(shared, id, &public_key, addr, transport, request_id, target);
                         send(&mut conn, &reply).await?;
                     }
                     Err(_) => {
@@ -298,6 +312,7 @@ fn broker(
     from: PeerId,
     from_public_key: &[u8; 32],
     addr: SocketAddr,
+    from_transport: ClientTransport,
     request_id: u32,
     target: PeerId,
 ) -> ServerMsg {
@@ -311,9 +326,9 @@ fn broker(
     if target == from {
         return fail(ConnectFailure::SelfConnect);
     }
-    let Some((target_public_key, host_tx)) = lock(&shared.registry)
+    let Some((target_public_key, target_transport, host_tx)) = lock(&shared.registry)
         .get(&target)
-        .map(|e| (e.public_key, e.tx.clone()))
+        .map(|e| (e.public_key, e.transport, e.tx.clone()))
     else {
         return fail(ConnectFailure::PeerOffline);
     };
@@ -352,12 +367,12 @@ fn broker(
             },
         );
     }
-    let relay = shared.relay_public.clone();
+    // Each side is told a relay on its own transport; the relay pairs them anyway.
     let incoming = ServerMsg::Incoming {
         from,
         from_public_key: *from_public_key,
         token,
-        relay: relay.clone(),
+        relay: shared.relay_for(target_transport),
     };
     if let Err(e) = host_tx.try_send(incoming) {
         lock(&shared.tokens).remove(&token);
@@ -371,6 +386,6 @@ fn broker(
         request_id,
         target_public_key,
         token,
-        relay,
+        relay: shared.relay_for(from_transport),
     }
 }

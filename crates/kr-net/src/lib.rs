@@ -52,9 +52,21 @@
 //!     pub fn status_watch(&self) -> tokio::sync::watch::Receiver<NetStatus>;
 //!     pub fn shutdown(&self);
 //! }
-//! pub fn parse_server_addr(server: &str) -> Result<(String, u16), NetError>;
+//! pub fn parse_server_addr(server: &str) -> Result<(String, u16), NetError>;   // host + port of either form
 //! pub struct RendezvousConfig { /* backoff_*, ping_*, *_timeout, */ pub relay_allowlist: Vec<String>, .. }
 //! pub fn relay_host_allowed(relay_host: &str, server_host: &str, server_ip: IpAddr, allowlist: &[String]) -> bool;
+//!                                                                       // relay_host: TCP host or ws(s):// URL
+//!
+//! // transports (module `transport`)
+//! pub enum ServerAddr { Tcp { host, port }, WebSocket { tls, host, port, path } }
+//! impl ServerAddr {
+//!     pub fn parse(s: &str) -> Result<ServerAddr, NetError>;            // "host[:port]" | "wss://host[:port][/base]" | "ws://.."
+//!     pub fn host(&self) -> &str; pub fn port(&self) -> u16; pub fn is_websocket(&self) -> bool; pub fn is_tls(&self) -> bool;
+//!     pub fn rendezvous_url(&self) -> Option<String>; pub fn relay_url(&self) -> Option<String>;
+//! }                                                                      // Display = canonical form
+//! pub struct Transport;                                                  // AsyncRead + AsyncWrite: TCP | ws | wss
+//! pub struct WsStream<S>;                                                // WebSocket -> byte stream, with keep-alive pings
+//! pub fn ws_config() -> WebSocketConfig; pub fn tls_client_config() -> Result<Arc<rustls::ClientConfig>, NetError>;
 //!
 //! // secure channel
 //! pub async fn open_viewer_channel(offer: &ConnectOffer, identity: &Identity) -> Result<SecureChannel, NetError>;
@@ -87,7 +99,7 @@
 //! }
 //!
 //! // lower level (tests, future direct transports)
-//! pub async fn dial_relay(relay: &RelayAddr, token: &RelayToken, role: RelayRole) -> Result<TcpStream, NetError>;
+//! pub async fn dial_relay(relay: &RelayAddr, token: &RelayToken, role: RelayRole) -> Result<Transport, NetError>;
 //! pub async fn establish_channel<S>(stream: S, role: ChannelRole, identity: &Identity,
 //!     expected_peer_key: &[u8; 32], token: &RelayToken) -> Result<SecureChannel, NetError>;
 //! pub async fn establish_channel_with<S>(.., options: ChannelOptions) -> Result<SecureChannel, NetError>;
@@ -156,10 +168,18 @@
 //!   to message N+1 even if N+1 was already in flight. If the limit is still
 //!   too small then, `recv()` returns `Err(MessageTooLarge(n))` once and the
 //!   channel is **closed** (later calls return `Ok(None)`).
-//! * **Relay address**: a relay host named by the server is only dialled if
-//!   it is empty (= rendezvous IP), the rendezvous host/IP itself, or listed in
-//!   `RendezvousConfig::relay_allowlist`; otherwise `connect()` fails with
-//!   [`NetError::RelayNotAllowed`] and incoming offers are dropped.
+//! * **Transports**: the server address is `host[:port]` (raw TCP) or
+//!   `wss://host[:port][/base]` (WebSocket over TLS, rustls + Mozilla roots;
+//!   `ws://` for plain LAN/tests). WebSocket connections send pings every
+//!   [`WS_PING_INTERVAL`] (25 s) so proxies with idle timeouts keep them open.
+//!   The Noise channel runs unchanged over any transport ([`Transport`]).
+//! * **Relay address**: [`RelayAddr::Tcp`] or [`RelayAddr::WebSocket`]. A
+//!   relay host named by the server (TCP host or URL host) is only dialled if
+//!   it is empty (= the rendezvous server, same transport), the rendezvous
+//!   host/IP itself, or listed in `RendezvousConfig::relay_allowlist`;
+//!   otherwise `connect()` fails with [`NetError::RelayNotAllowed`] and
+//!   incoming offers are dropped. A client registered over `wss://` only
+//!   dials `wss://` relays (no TLS downgrade).
 //! * **Tasks**: each channel runs one writer task (serialises all senders;
 //!   messages are never interleaved) and one reader task. Session-level
 //!   keepalive (`SessionMsg::Ping` every 5 s) is the caller's job.
@@ -170,6 +190,7 @@ pub mod framing;
 mod identity;
 mod relay;
 mod rendezvous;
+pub mod transport;
 
 pub use channel::{
     ChannelOptions, ChannelRole, MAX_CHUNK_PLAINTEXT, MAX_SESSION_MSG_LEN, NOISE_MAX_MSG_LEN,
@@ -189,6 +210,7 @@ pub use rendezvous::{
     ConnectOffer, IncomingOffer, NetStatus, RendezvousConfig, RendezvousEvent, RendezvousHandle,
     parse_server_addr, relay_host_allowed, spawn_rendezvous, spawn_rendezvous_with,
 };
+pub use transport::{ServerAddr, Transport, WS_PING_INTERVAL, WsStream};
 
 // Re-exports of the wire types that appear in this crate's API.
 pub use kr_proto::PeerId;

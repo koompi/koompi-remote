@@ -10,8 +10,13 @@ use serde::{Deserialize, Deserializer, Serialize};
 use crate::dto::{Language, Permissions, Quality, Settings, ThemePref};
 use crate::platform;
 
-/// Rendezvous server for a fresh install (local dev server, ARCHITECTURE §7).
-pub const DEFAULT_SERVER: &str = "127.0.0.1:47800";
+/// Rendezvous server for a fresh install: KOOMPI's public server on KOOMPI
+/// Cloud, reached over secure WebSockets (ARCHITECTURE §2.1).
+pub const DEFAULT_SERVER: &str = "wss://koompiremote-nid5.public.koompi.cloud";
+/// Earlier defaults (the local dev server). A saved setting still equal to
+/// one of these was never chosen by the user, so it moves to
+/// [`DEFAULT_SERVER`]; any other address is kept as typed.
+pub const LEGACY_DEFAULT_SERVERS: &[&str] = &["127.0.0.1:47800"];
 pub const MAX_NAME_CHARS: usize = 64;
 /// Same minimum the UI's password dialog enforces.
 pub const MIN_PASSWORD_CHARS: usize = 8;
@@ -71,6 +76,9 @@ impl StoredSettings {
         self.display_name = clean_name(&self.display_name).unwrap_or_else(platform::default_display_name);
         if normalize_server(&self.server).is_err() {
             log::warn!("invalid server {:?} in settings; using {DEFAULT_SERVER}", self.server);
+            self.server = DEFAULT_SERVER.into();
+        } else if LEGACY_DEFAULT_SERVERS.contains(&self.server.trim()) {
+            log::info!("server {:?} was the old default; using {DEFAULT_SERVER}", self.server);
             self.server = DEFAULT_SERVER.into();
         }
         if self.unattended_password_hash.as_deref().is_some_and(|h| h.trim().is_empty()) {
@@ -133,21 +141,33 @@ fn clean_name(name: &str) -> Option<String> {
     (!name.is_empty()).then(|| name.to_string())
 }
 
-/// Validate a server address ("host", "host:port", "ip", "[v6]:port") and
-/// return its canonical `host:port` form (default port 47800).
+/// Validate a server address and return its canonical form:
+/// "host", "host:port", "ip", "[v6]:port" (raw TCP) → `host:port` (default port 47800);
+/// "wss://host[:port][/base]" (or "ws://…" on a LAN) → `wss://host[:port][/base]`
+/// (lower-case host, default port 443/80 left out, no trailing slash).
 pub fn normalize_server(server: &str) -> Result<String, String> {
-    let invalid = || format!("Invalid server address \"{}\": use host or host:port", server.trim());
-    let (host, port) = kr_net::parse_server_addr(server).map_err(|_| invalid())?;
-    if let Ok(ip) = host.parse::<IpAddr>() {
-        return Ok(match ip {
-            IpAddr::V6(v6) => format!("[{v6}]:{port}"),
-            IpAddr::V4(v4) => format!("{v4}:{port}"),
-        });
-    }
-    if !is_hostname(&host) {
+    let invalid = || {
+        format!(
+            "Invalid server address \"{}\": use host, host:port or wss://host[:port]",
+            server.trim()
+        )
+    };
+    let addr = kr_net::ServerAddr::parse(server).map_err(|_| invalid())?;
+    let host = addr.host();
+    let ip = host.parse::<IpAddr>().ok();
+    if ip.is_none() && !is_hostname(host) {
         return Err(invalid());
     }
-    Ok(format!("{}:{port}", host.to_ascii_lowercase()))
+    if addr.is_websocket() {
+        // ServerAddr's Display is already canonical for URLs.
+        return Ok(addr.to_string());
+    }
+    let port = addr.port();
+    Ok(match ip {
+        Some(IpAddr::V6(v6)) => format!("[{v6}]:{port}"),
+        Some(IpAddr::V4(v4)) => format!("{v4}:{port}"),
+        None => format!("{}:{port}", host.to_ascii_lowercase()),
+    })
 }
 
 fn is_hostname(host: &str) -> bool {
@@ -292,7 +312,25 @@ mod tests {
     #[test]
     fn invalid_server_is_rejected() {
         let current = StoredSettings::default();
-        for bad in ["", "   ", "foo bar", "host:0", "host:99999", "host:abc", "-bad.example", "a..b", "http://x.org"] {
+        for bad in [
+            "",
+            "   ",
+            "foo bar",
+            "host:0",
+            "host:99999",
+            "host:abc",
+            "-bad.example",
+            "a..b",
+            "http://x.org",
+            "https://x.org",
+            "wss://",
+            "wss://a..b",
+            "wss://-bad.example",
+            "wss://x.org:0",
+            "wss://user@x.org",
+            "wss://x.org/?q=1",
+            "wss://x.org/a b",
+        ] {
             assert!(current.with_ui(ui(bad)).is_err(), "{bad:?} should be rejected");
         }
     }
@@ -306,6 +344,31 @@ mod tests {
         assert_eq!(normalize_server("::1").unwrap(), "[::1]:47800");
         assert_eq!(normalize_server("[::1]:9000").unwrap(), "[::1]:9000");
         assert_eq!(normalize_server("localhost").unwrap(), "localhost:47800");
+        // WebSocket (behind an HTTPS proxy).
+        assert_eq!(
+            normalize_server(" WSS://KoompiRemote-nid5.Public.Koompi.Cloud/ ").unwrap(),
+            "wss://koompiremote-nid5.public.koompi.cloud"
+        );
+        for (input, canonical) in [
+            ("wss://remote.example.org:443", "wss://remote.example.org"),
+            (
+                "wss://r.example.org:8443/kr/",
+                "wss://r.example.org:8443/kr",
+            ),
+            ("ws://10.0.0.2:8080", "ws://10.0.0.2:8080"),
+            ("wss://[2001:db8::1]", "wss://[2001:db8::1]"),
+        ] {
+            assert_eq!(normalize_server(input).unwrap(), canonical, "{input}");
+        }
+    }
+
+    #[test]
+    fn websocket_server_is_accepted_from_the_ui_and_kept() {
+        let current = StoredSettings::default();
+        let next = current.with_ui(ui("wss://remote.example.org")).unwrap();
+        assert_eq!(next.server, "wss://remote.example.org");
+        // A stored wss address survives the load-time repair.
+        assert_eq!(next.clone().normalized().server, "wss://remote.example.org");
     }
 
     #[test]
@@ -374,5 +437,14 @@ mod tests {
         assert!(validate_password("12345678").is_ok());
         assert!(validate_password("ពាក្យសម្ងាត់").is_ok());
         assert!(validate_password(&"x".repeat(MAX_PASSWORD_CHARS + 1)).is_err());
+    }
+
+    #[test]
+    fn old_default_server_moves_to_the_public_server() {
+        let old = StoredSettings { server: "127.0.0.1:47800".into(), ..StoredSettings::default() };
+        assert_eq!(old.normalized().server, DEFAULT_SERVER);
+        let own = StoredSettings { server: "192.168.1.29:47800".into(), ..StoredSettings::default() };
+        assert_eq!(own.normalized().server, "192.168.1.29:47800");
+        assert!(normalize_server(DEFAULT_SERVER).is_ok());
     }
 }
