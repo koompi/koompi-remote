@@ -15,11 +15,15 @@
  *   permission ...................... សិទ្ធិ
  *   accept / dismiss (decline) ...... ទទួលយក / បដិសេធ
  *   (identity) key / fingerprint .... កូនសោ / ស្នាមសម្គាល់កូនសោ
+ *   file / folder / disk ............ ឯកសារ / ថត / ថាស  (REVIEW: added with file transfer)
+ *   send / receive (a file) ......... ផ្ញើ / ទទួល
  *
  * "KOOMPI Remote", macOS pane names (System Settings, Screen Recording,
- * Accessibility) and key names (Ctrl, Enter…) stay in Latin script: that is
- * what users see on their keyboards and in the untranslated macOS UI.
- * Peer IDs, fps/kbps, ms and other technical numbers stay in Latin digits.
+ * Accessibility), the Downloads folder and key names (Ctrl, Enter…) stay in
+ * Latin script: that is what users see on their keyboards and in the
+ * untranslated operating system.
+ * Peer IDs, fps/kbps, ms, file sizes (KB, MB, GB) and other technical numbers
+ * stay in Latin digits.
  */
 import type { Strings } from "./en";
 
@@ -327,7 +331,7 @@ export const km: Strings = {
     control: "បញ្ជាកណ្ដុរ និងក្ដារចុច",
     clipboard: "ប្រើក្ដារតម្បៀតខ្ទាស់",
     files: "ផ្ទេរឯកសារ",
-    filesHint: "មិនទាន់មាននៅឡើយ",
+    filesHint: "ទាំងសងខាង។ ឯកសារត្រូវបានរក្សាទុកក្នុង Downloads ហើយមិនបើកដោយស្វ័យប្រវត្តិទេ។", // REVIEW: new (file transfer)
     notRequested: "មិនបានស្នើសុំ",
     accept: "ទទួលយក",
     dismiss: "បដិសេធ",
@@ -343,8 +347,81 @@ export const km: Strings = {
     since: (time) => `តាំងពី ${time}`,
     control: "បញ្ជា",
     clipboard: "ក្ដារតម្បៀតខ្ទាស់",
+    files: "ឯកសារ", // REVIEW: new (file transfer)
+    sendFiles: "ផ្ញើឯកសារ", // REVIEW: new (file transfer)
     end: "បញ្ចប់វគ្គ",
     ended: (who) => `វគ្គជាមួយ ${who} បានបញ្ចប់`,
+  },
+
+  files: {
+    title: "ឯកសារ", // REVIEW: new (file transfer)
+    buttonLabel: (n) => (n > 0 ? `ឯកសារ (${n} កំពុងដំណើរការ)` : "ឯកសារ"), // REVIEW: new (file transfer)
+    send: "ផ្ញើឯកសារ…", // REVIEW: new (file transfer)
+    dragHint: "អ្នកក៏អាចអូសឯកសារមកទម្លាក់លើអេក្រង់ម្ខាងទៀតបានដែរ។", // REVIEW: new (file transfer)
+    savedHint: "ឯកសារដែលគេផ្ញើមកអ្នក ត្រូវបានរក្សាទុកក្នុងថត Downloads។", // REVIEW: new (file transfer)
+    listLabel: "ឯកសារក្នុងវគ្គនេះ", // REVIEW: new (file transfer)
+    emptyTitle: "មិនទាន់មានឯកសារទេ", // REVIEW: new (file transfer)
+    emptyBody: "ឯកសារដែលអ្នកផ្ញើ ឬទទួលក្នុងវគ្គនេះ នឹងបង្ហាញនៅទីនេះ។", // REVIEW: new (file transfer)
+    notAllowedTitle: (who) => `${who} មិនបានអនុញ្ញាតឱ្យផ្ទេរឯកសារទេ`, // REVIEW: new (file transfer)
+    notAllowedBody: "សូមប្រាប់គេឱ្យបើក «ឯកសារ» នៅផ្នែកខាងលើអេក្រង់របស់គេ។", // REVIEW: new (file transfer)
+    offTitle: "ការផ្ទេរឯកសារកំពុងបិទ", // REVIEW: new (file transfer)
+    offBody: "បើកវា ដើម្បីផ្ញើ និងទទួលឯកសារក្នុងវគ្គនេះ។", // REVIEW: new (file transfer)
+    turnOn: "បើក", // REVIEW: new (file transfer)
+    sent: "បានផ្ញើ", // REVIEW: new (file transfer)
+    received: "បានទទួល", // REVIEW: new (file transfer)
+    waiting: "កំពុងរង់ចាំ", // REVIEW: new (file transfer)
+    sendingNow: "កំពុងផ្ញើ", // REVIEW: new (file transfer)
+    receivingNow: "កំពុងទទួល", // REVIEW: new (file transfer)
+    progress: (done, total) => `${done} / ${total}`, // REVIEW: new (file transfer)
+    savedTo: "បានរក្សាទុកក្នុង Downloads", // REVIEW: new (file transfer)
+    savedAs: (name) => `បានរក្សាទុកក្នុង Downloads ជា ${name}`, // REVIEW: new (file transfer)
+    cancel: "បោះបង់", // REVIEW: new (file transfer)
+    cancelLabel: (name) => `បោះបង់ ${name}`, // REVIEW: new (file transfer)
+    showInFolder: "បង្ហាញក្នុងថត", // REVIEW: new (file transfer)
+    sending: (name) => `កំពុងផ្ញើ ${name}`, // REVIEW: new (file transfer)
+    receiving: (name) => `កំពុងទទួល ${name}`, // REVIEW: new (file transfer)
+    dropTitle: (who) => `ទម្លាក់ទីនេះ ដើម្បីផ្ញើទៅ ${who}`, // REVIEW: new (file transfer)
+    // Khmer has no plural forms.
+    dropCount: (n) => `ឯកសារ ${n}`, // REVIEW: new (file transfer)
+    // Follows "ឯកសារ 2 ·", so the subject is not repeated.
+    dropBody: "នឹងត្រូវបានរក្សាទុកក្នុងថត Downloads នៅកុំព្យូទ័រម្ខាងទៀត។", // REVIEW: new (file transfer)
+    dropNotConnected: "អាចផ្ញើឯកសារបាន នៅពេលវគ្គភ្ជាប់រួច។", // REVIEW: new (file transfer)
+    savedToast: (name) => `បានរក្សាទុក ${name} ក្នុង Downloads`, // REVIEW: new (file transfer)
+    savedManyToast: (n) => `បានរក្សាទុកឯកសារ ${n} ក្នុង Downloads`, // REVIEW: new (file transfer)
+    from: (who) => `ពី ${who}`, // REVIEW: new (file transfer)
+    sendFailedToast: (name) => `មិនអាចផ្ញើ ${name} បានទេ`, // REVIEW: new (file transfer)
+    sendFailedManyToast: (n) => `មិនអាចផ្ញើឯកសារ ${n} បានទេ`, // REVIEW: new (file transfer)
+    receiveFailedToast: (name) => `មិនអាចទទួល ${name} បានទេ`, // REVIEW: new (file transfer)
+    receiveFailedManyToast: (n) => `មិនអាចទទួលឯកសារ ${n} បានទេ`, // REVIEW: new (file transfer)
+  },
+
+  transferReasons: {
+    send: {
+      cancelled: "អ្នកបានបោះបង់។", // REVIEW: new (file transfer)
+      peer_cancelled: "ម្ខាងទៀតបានបោះបង់។", // REVIEW: new (file transfer)
+      not_allowed: "មិនអនុញ្ញាតឱ្យផ្ទេរឯកសារក្នុងវគ្គនេះទេ។", // REVIEW: new (file transfer)
+      too_many: "កុំព្យូទ័រម្ខាងទៀតកំពុងទទួលឯកសារច្រើនពេក។ សូមរង់ចាំបន្តិច រួចសាកល្បងម្ដងទៀត។", // REVIEW: new (file transfer)
+      folder: "មិនទាន់អាចផ្ញើថតបានទេ។ សូមផ្ញើឯកសារដែលនៅក្នុងថតនោះជំនួសវិញ។", // REVIEW: new (file transfer)
+      read_failed: "មិនអាចអានឯកសារនេះបានទេ។", // REVIEW: new (file transfer)
+      write_failed: "កុំព្យូទ័រម្ខាងទៀតមិនអាចរក្សាទុកឯកសារបានទេ។ ថាសរបស់វាប្រហែលជាពេញ។", // REVIEW: new (file transfer)
+      invalid: "ឯកសារត្រូវបានបដិសេធ ដោយសារមានអ្វីមួយមិនត្រឹមត្រូវ។", // REVIEW: new (file transfer)
+      connection_lost: "វគ្គបានបញ្ចប់ មុនពេលផ្ទេរឯកសាររួចរាល់។", // REVIEW: new (file transfer)
+    },
+    receive: {
+      cancelled: "អ្នកបានបោះបង់។", // REVIEW: new (file transfer)
+      peer_cancelled: "ម្ខាងទៀតបានបោះបង់។", // REVIEW: new (file transfer)
+      not_allowed: "មិនអនុញ្ញាតឱ្យផ្ទេរឯកសារក្នុងវគ្គនេះទេ។", // REVIEW: new (file transfer)
+      too_many: "មានឯកសារកំពុងផ្ញើមកច្រើនពេកក្នុងពេលតែមួយ។", // REVIEW: new (file transfer)
+      folder: "មិនទាន់អាចផ្ញើថតបានទេ។", // REVIEW: new (file transfer)
+      read_failed: "កុំព្យូទ័រម្ខាងទៀតមិនអាចអានឯកសារនេះបានទេ។", // REVIEW: new (file transfer)
+      write_failed: "មិនអាចរក្សាទុកឯកសារបានទេ។ ថាសរបស់អ្នកប្រហែលជាពេញ។", // REVIEW: new (file transfer)
+      invalid: "ឯកសារត្រូវបានបដិសេធ ដោយសារមានអ្វីមួយមិនត្រឹមត្រូវ។", // REVIEW: new (file transfer)
+      connection_lost: "វគ្គបានបញ្ចប់ មុនពេលផ្ទេរឯកសាររួចរាល់។", // REVIEW: new (file transfer)
+    },
+  },
+
+  notifications: {
+    fileReceived: "បានរក្សាទុក {file} ក្នុង Downloads", // REVIEW: new (file transfer)
   },
 
   settings: {
@@ -495,6 +572,9 @@ export const km: Strings = {
       delete: "មិនអាចលុបបានទេ",
       copy: "មិនអាចចម្លងបានទេ",
       forgetKey: "មិនអាចប្ដូរកូនសោសុវត្ថិភាពបានទេ",
+      sendFiles: "មិនអាចផ្ញើឯកសារបានទេ", // REVIEW: new (file transfer)
+      cancelTransfer: "មិនអាចបោះបង់បានទេ", // REVIEW: new (file transfer)
+      showInFolder: "មិនអាចបង្ហាញឯកសារបានទេ", // REVIEW: new (file transfer)
     },
   },
 
@@ -545,6 +625,12 @@ export const km: Strings = {
     authFailed: "សាកល្បងការបញ្ចូលពាក្យសម្ងាត់ខុស",
     incomingWithdrawn: "សំណើភ្ជាប់ចូលដែលត្រូវបានដកវិញ",
     peerChat: "ម្ខាងទៀតផ្ញើសារ",
+    peerFile: "ម្ខាងទៀតផ្ញើឯកសារ", // REVIEW: new (dev menu)
+    peerFileFails: "ម្ខាងទៀតផ្ញើឯកសារដែលបរាជ័យ", // REVIEW: new (dev menu)
+    failTransfer: "ការផ្ទេរដែលកំពុងដំណើរការបរាជ័យ (ថាសពេញ)", // REVIEW: new (dev menu)
+    peerFilesOff: "ម្ខាងទៀតបិទការផ្ទេរឯកសារ", // REVIEW: new (dev menu)
+    peerFilesOn: "ម្ខាងទៀតបើកការផ្ទេរឯកសារ", // REVIEW: new (dev menu)
+    dragFiles: "អូសឯកសារ 2 មកលើអេក្រង់", // REVIEW: new (dev menu)
     toggleNetwork: "បិទ ឬបើកបណ្ដាញ",
     resetPermissions: "កំណត់សិទ្ធិប្រព័ន្ធឡើងវិញ",
     reset: "លុបទិន្នន័យសាកល្បង",

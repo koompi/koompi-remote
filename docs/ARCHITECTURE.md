@@ -149,6 +149,66 @@ self-hosting; both transports run side by side on one server.
 Input coordinates are normalised (0..1) to the active display; the host maps
 them to logical points. Keys are W3C `KeyboardEvent.code` strings.
 
+### 3.1 File transfer (both directions)
+
+Allowed while the host has granted `file_transfer` on a connected session (the same
+grant covers both directions; revoking it mid-session cancels every transfer of
+that session with `not_allowed`). Viewers now request it (`DEFAULT_REQUESTED`
+includes it); new installs grant it by default, and existing installs get it turned
+on once in their default permissions. Older peers never grant it, so they never see
+these messages.
+
+Messages (`kr_proto::SessionMsg`; the `File*` variants were reserved, `FileAck` is new
+and appended **after `Close`** so earlier variant numbers do not move):
+
+| Message | From | Meaning |
+|---|---|---|
+| `FileOffer { transfer_id, name, size }` | sender | I want to send this file. `name` is a base name, `size` in bytes. |
+| `FileAccept { transfer_id }` | receiver | Ready: the temporary file exists. |
+| `FileChunk { transfer_id, offset, data }` | sender | Next bytes, `offset` contiguous from 0, `data` ≤ 256 KiB (we send 64 KiB). |
+| `FileAck { transfer_id, received }` | receiver | Bytes written so far (flow control). |
+| `FileDone { transfer_id }` | sender, then receiver | Sender: all bytes sent. Receiver's reply: saved under its final name. |
+| `FileCancel { transfer_id, reason }` | either | Stop. `reason` is a `TransferReasonCode` string from the sender's point of view of *this* message: `cancelled`, `not_allowed`, `too_many`, `invalid`, `read_failed`, `write_failed`; the other side records `peer_cancelled` for `cancelled` and the code itself otherwise. Unknown codes ⇒ `invalid`. |
+
+Rules:
+- **Ids** are chosen by the sender and unique per session: the viewer uses odd ids
+  (1, 3, 5…), the host even ids (2, 4, 6…), so a `FileCancel` or `FileDone` is never
+  ambiguous.
+- **One at a time**: each side sends one file at a time per session; further files
+  wait (`waiting`). Flow control: at most **512 KiB** unacknowledged per transfer, so
+  input and video (which share the ordered 256-message outbox) keep moving.
+- **Receiver checks** (any failure ⇒ `FileCancel`, never a session error): permission
+  granted; ≤ 4 incoming transfers active per session; ≤ 30 offers per minute;
+  `size` ≤ 64 GiB (else `invalid`); a raw name that is not empty and at most 4096
+  bytes (else `invalid`). A refused offer creates no transfer on the receiving
+  side. An offer using the receiver's own id parity is ignored, a reused id is
+  `invalid`. Chunks must belong to an accepted
+  transfer, start at the bytes written so far and not pass `size`, else `invalid`.
+  Chunks for unknown or finished ids are ignored (they may be in flight after a cancel).
+- **Names are cleaned** before use: last path component only (split on `/` and `\`),
+  control and bidi-override characters removed, `<>:"/\|?*` replaced by `_`,
+  leading dots and spaces and trailing dots and spaces removed, Windows device names
+  (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, with any extension)
+  prefixed with `_`, at most 150 characters and 200 UTF-8 bytes (Khmer is 3 bytes
+  a character; file systems allow 255) keeping the extension, empty ⇒ `file`. The
+  sender cleans the names it offers too.
+- **Saving**: the receiver writes to a temporary `*.part` file in its downloads
+  folder (`ServiceConfig::downloads`; the app passes the user's Downloads folder),
+  then on `FileDone` with every byte present renames it to a free name
+  (`report.pdf`, `report (1).pdf`, …) and replies `FileDone`. On cancel, failure or
+  session end the `.part` file is deleted. Received files are never opened or run.
+- **Cancel** applies while bytes are still moving; once every byte is sent and the
+  receiver is saving, the transfer ends `done`. Revoking the grant fails every
+  transfer of the session with `not_allowed` on both sides (the host sends its
+  `FileCancel`s before `PermissionsChanged`).
+- **Session end** fails every unfinished transfer with `connection_lost`.
+- **Progress** is reported as `ServiceEvent::Transfer` at most every 250 ms per
+  transfer, plus every state change. `transferred` is what the receiver has
+  written; the sender reports acknowledged bytes, and a send stays `waiting` until
+  the receiver accepts. An older peer never answers an offer, so such a send stays
+  `waiting` until cancelled (older peers never grant the permission, so this only
+  happens with a peer that does not follow this section).
+
 ## 4. Crate public APIs (what kr-session will call)
 
 Shapes below are the contract; exact signatures may differ slightly but must
@@ -351,10 +411,22 @@ the `System*`/`Null*` backend structs, packet constants. Semantics worth knowing
 - **Frames**: the viewer validates every `VideoFrame` (≤ 16384², ≤ 256 rects inside the
   frame, area ≤ 2× frame, JPEG only); bad ⇒ dropped + keyframe request; 10 in a row ⇒
   `protocol_error`.
-- **Requested permissions**: viewers request `DEFAULT_REQUESTED` (all but file transfer);
+- **Requested permissions**: viewers request `DEFAULT_REQUESTED` (everything, file transfer included since §3.1);
   grants are intersected with what was requested.
 - `RejectReason::AuthTimeout` ⇒ viewer `auth_timeout`; `CloseReason::CaptureFailed` ⇒
   viewer `capture_failed`.
+
+**File transfer API (§3.1)**: `ServiceConfig::downloads: PathBuf` (where received files
+go); `Service::send_files(session_id, Vec<PathBuf>) -> Result<Vec<TransferInfo>>`
+(needs connected + `file_transfer`; a folder or unreadable path yields a transfer that
+is already `Failed{folder | read_failed}`); `Service::cancel_transfer(session_id,
+transfer_id)`; `Service::received_file(session_id, transfer_id) -> Option<PathBuf>`
+(receive + done only, for "show in folder"); `ServiceEvent::Transfer(TransferInfo)`
+with `TransferInfo { session_id, transfer_id, direction: Send | Receive, name, size,
+transferred, state: Waiting | Active | Done | Failed | Cancelled, reason:
+Option<TransferReason>, saved_path: Option<PathBuf> }`. A session keeps its last 100
+finished transfers. The desktop app also remembers where files received during this
+run were saved, so "Show in folder" works after the session has ended.
 
 ### 4.7 Desktop app extras
 - `koompi-remote 123456789` connects to that device on launch (AnyDesk-style command-line
@@ -388,7 +460,16 @@ get_os_permissions, open_os_permission_settings, connect, disconnect,
 list_sessions, submit_password, attach_video, send_input, select_display,
 set_session_quality, send_chat, send_clipboard_text, respond_incoming,
 update_session_permissions, list_recent, remove_recent, list_contacts,
-save_contact, delete_contact, forget_peer_key, set_app_menu`
+save_contact, delete_contact, forget_peer_key, set_app_menu, send_files,
+choose_files_to_send, cancel_transfer, reveal_transfer, set_notification_labels`
+
+File transfer (§3.1): `send_files` takes absolute paths (drag and drop);
+`choose_files_to_send` opens the native multi-file picker from Rust
+(tauri-plugin-dialog) and sends what was chosen; `reveal_transfer` selects a received,
+saved file in Finder / File Explorer (tauri-plugin-opener), it never opens it. Paths
+never travel to the UI except the ones the UI itself got from a drop.
+`set_notification_labels` gives Rust the text for "file received" notifications in
+the UI's language.
 
 `set_app_menu` (src-tauri/src/menu.rs) builds the macOS menu bar from labels the UI
 sends in its own language (Rust holds no user-facing text), plus what the selected
@@ -404,7 +485,7 @@ UI converts line/page modes (1 line = 16 px) and coalesces per animation frame.
 ### 5.2 Events
 `local-info, session-updated, session-displays, session-stats, session-chat,
 session-clipboard, incoming-request, incoming-cancelled, auth-failed, menu-command,
-open-chat`
+open-chat, file-transfer, open-files`
 
 `menu-command` (macOS): a menu bar item was chosen; the UI runs the same action as
 the matching button (`app/appMenu.ts`). Close Window and Report a Problem are
@@ -412,6 +493,10 @@ handled in Rust and never reach the UI.
 
 `open-chat`: the user clicked a chat notification (below); Rust has already brought
 the window forward, and the UI opens that session's chat.
+
+`file-transfer`: a transfer's full snapshot (`FileTransfer`) on creation, every state
+change and progress (≤ ~4/s per transfer). `open-files`: the user clicked a "file
+received" notification; the UI opens that session's Files panel.
 
 ### 5.2.1 Behaviour the Rust side must honour (UI conventions)
 - **Reasons are codes, not text** (i18n): `SessionInfo.reasonCode` (`SessionReasonCode`,

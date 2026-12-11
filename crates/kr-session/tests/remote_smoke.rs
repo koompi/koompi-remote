@@ -27,13 +27,20 @@ async fn remote_node(server: &str, name: &str, policy: HostPolicy) -> Node {
     let input = Arc::new(RecordingInput::default());
     let clip = Arc::new(MemClipboard::new());
     let backends = Backends { screen: screen.clone(), input: input.clone(), clipboard: clip.clone() };
-    let cfg = ServiceConfig { server: server.into(), identity, local: peer_info(name), host: policy };
+    let downloads = tempfile::tempdir().unwrap();
+    let cfg = ServiceConfig {
+        server: server.into(),
+        identity,
+        local: peer_info(name),
+        host: policy,
+        downloads: downloads.path().join("Downloads"),
+    };
     let (service, rx) = Service::start_with(cfg, backends, Tuning::default());
     let mut events = Events::new(rx);
     events
         .wait("online", |e| matches!(e, ServiceEvent::NetStatus(NetStatus::Online(_))).then_some(()))
         .await;
-    Node { service, events, id, key, screen, input, clip }
+    Node { service, events, id, key, screen, input, clip, downloads }
 }
 
 #[tokio::test]

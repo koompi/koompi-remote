@@ -3,6 +3,7 @@ import { sessionLabel, setDockPanel } from "../../app/actions";
 import { useApp } from "../../app/store";
 import { useT } from "../../i18n";
 import { ChatDrawer } from "./ChatDrawer";
+import { FileDropOverlay } from "./FileDropOverlay";
 import { PasswordModal } from "./PasswordModal";
 import { RemoteCanvas } from "./RemoteCanvas";
 import { SessionDock } from "./SessionDock";
@@ -37,7 +38,8 @@ export function SessionView({ sessionId, isActive }: { sessionId: string; isActi
 
   return (
     <div ref={rootRef} className="flex h-full flex-col overflow-hidden bg-stage">
-      <div className="relative min-h-0 flex-1">
+      {/* The remote screen is where files dragged from this computer are dropped (app/files.ts). */}
+      <div className="relative min-h-0 flex-1" data-file-drop={sessionId}>
         {(connected || wasConnected) && (
           <RemoteCanvas
             sessionId={sessionId}
@@ -53,6 +55,7 @@ export function SessionView({ sessionId, isActive }: { sessionId: string; isActi
         )}
 
         <SessionOverlay info={info} who={who} passwordPrompt={passwordPrompt} waitingForVideo={!hasFrame} />
+        <FileDropOverlay info={info} who={who} />
       </div>
 
       {connected && (

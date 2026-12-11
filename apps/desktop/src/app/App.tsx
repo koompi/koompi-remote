@@ -9,6 +9,7 @@ import { getT, useT } from "../i18n";
 import { applyPlatform } from "../lib/platform";
 import { bootstrap, notifyError } from "./actions";
 import { AppFrame } from "./AppFrame";
+import { startFileTransfers } from "./files";
 import { useApp } from "./store";
 
 /** Applies settings.theme ("system" | "light" | "dark") to <html> via HeroUI's useTheme. */
@@ -44,6 +45,22 @@ export function App() {
         else cleanup = unlisten;
       })
       .catch((error) => notifyError(getT().errors.loadFailed, error));
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, []);
+
+  // File transfers, "open files" notifications and files dragged over the window.
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    let cancelled = false;
+    startFileTransfers()
+      .then((unlisten) => {
+        if (cancelled) unlisten();
+        else cleanup = unlisten;
+      })
+      .catch((error) => console.warn("file transfer events unavailable", error));
     return () => {
       cancelled = true;
       cleanup?.();

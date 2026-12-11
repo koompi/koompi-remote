@@ -23,8 +23,13 @@ const { get, set } = appStore;
 
 /** Passwords used for a session, kept only in memory so "Retry" can reuse them. */
 const connectArgs = new Map<string, { peerId: string; password: string | null }>();
-/** Sessions whose tab the user closed: late events for them are ignored. */
+/** Sessions whose tab the user closed, and host sessions that ended: late events for them are ignored. */
 const dismissed = new Set<string>();
+
+/** The session's tab was closed (or its host session ended): ignore late events for it. */
+export function isDismissed(sessionId: string): boolean {
+  return dismissed.has(sessionId);
+}
 
 // ---------------------------------------------------------------- helpers
 
@@ -153,11 +158,16 @@ function onSessionUpdated(info: SessionInfo) {
   if (info.role === "host") {
     if (!isLive(info)) {
       closeChatToasts(info.sessionId);
+      // Over for good: Rust's late `file-transfer` failures (connection_lost)
+      // for it are covered by the "session ended" toast below.
+      dismissed.add(info.sessionId);
       set((s) => ({
         sessions: omit(s.sessions, info.sessionId),
         chat: omit(s.chat, info.sessionId),
         unread: omit(s.unread, info.sessionId),
         hostChat: s.hostChat === info.sessionId ? null : s.hostChat,
+        transfers: omit(s.transfers, info.sessionId),
+        hostFiles: s.hostFiles === info.sessionId ? null : s.hostFiles,
       }));
       // A declined/expired prompt never connected: no "session ended" toast for it.
       if (previous?.state === "connected") {
@@ -330,6 +340,8 @@ function forget(sessionId: string) {
     unread: omit(s.unread, sessionId),
     views: omit(s.views, sessionId),
     hostChat: s.hostChat === sessionId ? null : s.hostChat,
+    transfers: omit(s.transfers, sessionId),
+    hostFiles: s.hostFiles === sessionId ? null : s.hostFiles,
   }));
 }
 

@@ -3,14 +3,14 @@
 
 use std::collections::HashMap;
 
-use kr_session::{Role, ServiceEvent, SessionId, SessionState};
-use tauri::{AppHandle, Manager, UserAttentionType};
+use kr_session::{Role, ServiceEvent, SessionId, SessionState, TransferDirection, TransferInfo, TransferState};
+use tauri::{AppHandle, Manager, UserAttentionType, WebviewWindow};
 use tauri_plugin_notification::NotificationExt;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::dto::{
-    AuthFailed, ChatFrom, ChatMessage, DisplayInfo, IncomingCancelled, IncomingRequest, OpenChat,
-    SessionClipboard, SessionDisplays, SessionInfo, SessionStats, event, is_live,
+    AuthFailed, ChatFrom, ChatMessage, DisplayInfo, FileTransfer, IncomingCancelled, IncomingRequest, OpenChat,
+    OpenFiles, SessionClipboard, SessionDisplays, SessionInfo, SessionStats, event, is_live, saved_name,
 };
 use crate::state::{AppState, emit};
 
@@ -89,6 +89,16 @@ fn handle(app: &AppHandle, state: &AppState, phases: &mut HashMap<SessionId, Ses
                 AuthFailed { peer_id: peer_id.to_string(), peer_name, failures, locked_until_ms },
             )
         }
+        // Created, every state change, and progress (at most every 250 ms).
+        ServiceEvent::Transfer(info) => {
+            if info.direction == TransferDirection::Receive && info.state == TransferState::Done {
+                if let Some(path) = &info.saved_path {
+                    state.remember_received(&info.session_id, info.transfer_id, path.clone());
+                }
+                notify_file_received(app, state, &info);
+            }
+            emit(app, event::FILE_TRANSFER, FileTransfer::from(&info))
+        }
         // No contract event yet: surfaced in the log only.
         ServiceEvent::ServerError { message } => log::warn!("rendezvous server error: {message}"),
         other => log::debug!("unhandled service event: {other:?}"),
@@ -108,6 +118,8 @@ fn apply_viewer_quality(state: &AppState, session_id: &str) {
 /// Key of the session id in a chat notification's `extra` (read back by
 /// [`on_notification_action`]).
 const CHAT_SESSION: &str = "chatSession";
+/// Same for a "file received" notification.
+const FILES_SESSION: &str = "filesSession";
 
 /// A message from the other side while this window is minimized or behind
 /// other windows, where the UI's toast cannot be seen (the person being helped
@@ -117,21 +129,40 @@ const CHAT_SESSION: &str = "chatSession";
 /// it would cover what the helper is working on. Clicking the notification
 /// opens the chat ([`on_notification_action`]).
 fn notify_chat(app: &AppHandle, state: &AppState, session_id: &SessionId, text: &str) {
-    let Some(window) = app.get_webview_window("main") else { return };
+    let Some(window) = unseen_window(app) else { return };
+    notify(app, state, &window, session_id, text, CHAT_SESSION);
+}
+
+/// A file was saved while this window is minimized or behind other windows:
+/// like [`notify_chat`], with the UI's `fileReceived` text naming the saved
+/// file. Clicking it opens the session's Files panel.
+fn notify_file_received(app: &AppHandle, state: &AppState, info: &TransferInfo) {
+    let Some(window) = unseen_window(app) else { return };
+    let file = saved_name(info).unwrap_or_else(|| info.name.clone());
+    notify(app, state, &window, &info.session_id, &state.file_received_text(&file), FILES_SESSION);
+}
+
+/// The main window when the user cannot see it (minimized or not focused).
+fn unseen_window(app: &AppHandle) -> Option<WebviewWindow> {
+    let window = app.get_webview_window("main")?;
     let seen = window.is_focused().unwrap_or(false) && !window.is_minimized().unwrap_or(false);
-    if seen {
-        return;
-    }
+    (!seen).then_some(window)
+}
+
+/// A system notification titled with the session's peer, carrying the session
+/// id under `key` for [`on_notification_action`], and a taskbar flash / Dock
+/// bounce.
+fn notify(app: &AppHandle, state: &AppState, window: &WebviewWindow, session_id: &str, body: &str, key: &str) {
     let sender = state
         .service_opt()
-        .and_then(|service| service.sessions().into_iter().find(|snap| &snap.id == session_id))
+        .and_then(|service| service.sessions().into_iter().find(|snap| snap.id == session_id))
         .map(|snap| sender_title(snap.peer_name.as_deref(), &snap.peer_id.to_string()));
-    let mut notification = app.notification().builder().body(text).extra(CHAT_SESSION, session_id);
+    let mut notification = app.notification().builder().body(body).extra(key, session_id);
     if let Some(sender) = sender {
         notification = notification.title(sender);
     }
     if let Err(e) = notification.show() {
-        log::warn!("chat notification not shown: {e}");
+        log::warn!("notification not shown: {e}");
     }
     let _ = window.request_user_attention(Some(UserAttentionType::Informational));
 }
@@ -148,20 +179,19 @@ fn sender_title(peer_name: Option<&str>, peer_id: &str) -> String {
     }
 }
 
-/// A click on a chat notification: bring the window forward and tell the UI to
-/// open that session's chat (`open-chat`).
+/// A click on a notification: bring the window forward and tell the UI to
+/// open that session's chat (`open-chat`) or Files panel (`open-files`).
 pub fn on_notification_action(app: &AppHandle, performed: &tauri_plugin_notification::ActionPerformed) {
     if performed.action_id() != "tap" {
         return;
     }
     show_window(app);
-    let session_id = performed
-        .notification()
-        .and_then(|n| n.extra().get(CHAT_SESSION))
-        .and_then(|v| v.as_str())
-        .map(str::to_string);
-    if let Some(session_id) = session_id {
+    let Some(extra) = performed.notification().map(|n| n.extra()) else { return };
+    let session = |key: &str| extra.get(key).and_then(|v| v.as_str()).map(str::to_string);
+    if let Some(session_id) = session(CHAT_SESSION) {
         emit(app, event::OPEN_CHAT, OpenChat { session_id });
+    } else if let Some(session_id) = session(FILES_SESSION) {
+        emit(app, event::OPEN_FILES, OpenFiles { session_id });
     }
 }
 

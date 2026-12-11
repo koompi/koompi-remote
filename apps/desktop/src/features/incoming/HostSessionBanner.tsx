@@ -1,19 +1,22 @@
-import { Comment, Copy, Hand, PersonsLock, PlugConnection } from "@gravity-ui/icons";
-import { Badge, Button, Switch } from "@heroui/react";
+import { Comment, Copy, FileArrowUp, FolderOpen, Hand, PersonsLock, PlugConnection } from "@gravity-ui/icons";
+import { Badge, Button, Popover, Switch } from "@heroui/react";
 import { useMemo, type ReactNode } from "react";
 import { endHostSession, openChat, updateHostPermissions } from "../../app/actions";
+import { isBusy, setHostFiles } from "../../app/files";
 import { useApp } from "../../app/store";
 import { useT } from "../../i18n";
 import type { SessionInfo } from "../../lib/bridge";
 import { clockTime, displayPeerId } from "../../lib/format";
 import { ChatDrawer } from "../session/ChatDrawer";
+import { FilesPanel } from "../session/FilesPanel";
 
 /**
  * Host side: a saffron-rimmed navy banner, top centre, for every session that is
- * on this device: who, what they may do, Chat and End. Always shown while anyone
- * is connected (full screen included); never collapses. Host sessions have no
- * tab, so their chat opens from here (and from the new-message toast); the
- * drawers themselves are in {@link HostChatDrawers}.
+ * on this device: who, what they may do, Files, Chat and End. Always shown while
+ * anyone is connected (full screen included); never collapses. Host sessions
+ * have no tab, so their Files panel (a popover under the Send files button) and
+ * chat open from here (and from toasts and notifications); the chat drawers
+ * themselves are in {@link HostChatDrawers}.
  */
 export function HostSessionBanner() {
   const t = useT();
@@ -92,6 +95,8 @@ function HostSessionRow({ session }: { session: SessionInfo }) {
   const granted = session.granted ?? { view: true, controlInput: false, clipboard: false, fileTransfer: false };
   const who = session.peerName ?? displayPeerId(session.peerId);
   const unread = useApp((s) => s.unread[session.sessionId] ?? 0);
+  const filesOpen = useApp((s) => s.hostFiles === session.sessionId);
+  const busyFiles = useApp((s) => s.transfers[session.sessionId]?.filter(isBusy).length ?? 0);
   const set = (patch: Partial<typeof granted>) => void updateHostPermissions(session.sessionId, { ...granted, ...patch });
 
   return (
@@ -119,6 +124,43 @@ function HostSessionRow({ session }: { session: SessionInfo }) {
           isSelected={granted.clipboard}
           onChange={(clipboard) => set({ clipboard })}
         />
+        {/* Both directions; turning it off cancels this session's transfers (Rust). */}
+        <CompactSwitch
+          label={t.hostBanner.files}
+          icon={<FolderOpen className="size-3.5 text-muted" />}
+          isSelected={granted.fileTransfer}
+          onChange={(fileTransfer) => set({ fileTransfer })}
+        />
+        {/* The same Files panel as the viewer's dock: send to the helper, see what arrived. */}
+        <Popover isOpen={filesOpen} onOpenChange={(open) => setHostFiles(open ? session.sessionId : null)}>
+          <Badge.Anchor>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="h-9 gap-2 rounded-full ps-3.5 pe-4"
+              aria-label={busyFiles > 0 ? `${t.hostBanner.sendFiles} (${busyFiles})` : undefined}
+            >
+              <FileArrowUp className="size-4" />
+              {t.hostBanner.sendFiles}
+            </Button>
+            {busyFiles > 0 && (
+              <Badge color="accent" size="sm" aria-hidden="true" className="tabular">
+                {busyFiles}
+              </Badge>
+            )}
+          </Badge.Anchor>
+          <Popover.Content
+            placement="bottom"
+            offset={10}
+            containerPadding={12}
+            className="w-[24rem] overflow-y-auto overscroll-contain"
+          >
+            <Popover.Dialog className="p-0">
+              <FilesPanel sessionId={session.sessionId} who={who} side="host" />
+              <div aria-hidden="true" className="kr-scroll-edge" />
+            </Popover.Dialog>
+          </Popover.Content>
+        </Popover>
         <Badge.Anchor>
           <Button
             variant="secondary"

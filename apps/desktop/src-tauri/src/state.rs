@@ -1,14 +1,14 @@
 //! Process-wide state shared by commands, the event pump and video sinks.
 
 use std::ops::Deref;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use kr_session::{ConnectOptions, Identity, NetStatus, PeerId, Role, Service, SessionSnapshot};
 use tauri::{AppHandle, Emitter};
 
-use crate::dto::{LocalInfo, NetworkStatus, Settings, event};
+use crate::dto::{LocalInfo, NetworkStatus, NotificationLabels, Settings, event};
 use crate::known_keys::{self, KnownKeys, PinOutcome};
 use crate::settings::{StoredSettings, normalize_server};
 use crate::store::{JsonStore, lock, now_ms};
@@ -17,6 +17,9 @@ use crate::{contacts, recent};
 
 /// Longest the app waits at exit for sessions to close cleanly.
 pub const SHUTDOWN_GRACE: Duration = Duration::from_millis(500);
+
+/// Received files remembered for "Show in folder" after their session is gone.
+const MAX_RECEIVED: usize = 500;
 
 /// Cheap to clone; registered with `app.manage`.
 #[derive(Clone)]
@@ -44,6 +47,12 @@ pub struct Shared {
     /// Sticky: the ID the rendezvous server last registered us under.
     registered: Mutex<Option<PeerId>>,
     pub video: VideoRoutes,
+    /// Notification text in the UI's language (`set_notification_labels`);
+    /// `None` until the UI sends it.
+    notification_labels: Mutex<Option<NotificationLabels>>,
+    /// Files received this run, `(session, transfer) -> path`, newest last, so
+    /// "Show in folder" keeps working after their session is gone.
+    received: Mutex<std::collections::VecDeque<((String, u32), PathBuf)>>,
 }
 
 /// Everything loaded from the profile's data dir.
@@ -97,6 +106,8 @@ impl AppState {
             service,
             registered: Mutex::new(None),
             video: VideoRoutes::default(),
+            notification_labels: Mutex::new(None),
+            received: Mutex::new(std::collections::VecDeque::new()),
         }))
     }
 }
@@ -224,6 +235,45 @@ impl Shared {
             log::info!("forgot the pinned identity key of {peer}");
         }
         Ok(())
+    }
+
+    /// Remember where a received file was saved (at most [`MAX_RECEIVED`]).
+    pub fn remember_received(&self, session_id: &str, transfer_id: u32, path: PathBuf) {
+        let mut received = lock(&self.received);
+        received.retain(|(key, _)| key.0 != session_id || key.1 != transfer_id);
+        received.push_back(((session_id.to_string(), transfer_id), path));
+        while received.len() > MAX_RECEIVED {
+            received.pop_front();
+        }
+    }
+
+    /// Where a file received this run was saved: the service's record while the
+    /// session exists, then the app's own.
+    pub fn received_file(&self, session_id: &str, transfer_id: u32) -> Option<PathBuf> {
+        self.service_opt().and_then(|s| s.received_file(session_id, transfer_id)).or_else(|| {
+            lock(&self.received)
+                .iter()
+                .rev()
+                .find(|(key, _)| key.0 == session_id && key.1 == transfer_id)
+                .map(|(_, path)| path.clone())
+        })
+    }
+
+    pub fn set_notification_labels(&self, labels: NotificationLabels) {
+        *lock(&self.notification_labels) = Some(labels);
+    }
+
+    /// Body of the notification for a received file: the UI's `fileReceived`
+    /// text with `{file}` replaced, or just the file name before the UI has
+    /// sent its labels.
+    pub fn file_received_text(&self, file: &str) -> String {
+        match &*lock(&self.notification_labels) {
+            Some(labels) if labels.file_received.contains("{file}") => labels.file_received.replace("{file}", file),
+            Some(labels) if !labels.file_received.trim().is_empty() => {
+                format!("{} {file}", labels.file_received.trim())
+            }
+            _ => file.to_string(),
+        }
     }
 
     pub fn store_thumbnail(&self, peer: PeerId, data_url: String) {
@@ -449,6 +499,39 @@ mod tests {
         // the next connection pins the new key
         state.pin_peer_key(&connected(Role::Viewer, Some([4; 32])));
         assert_eq!(state.connect_options(peer, None).expected_key, Some([4; 32]));
+    }
+
+    #[test]
+    fn received_files_are_remembered_after_their_session() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = test_state(dir.path());
+        assert_eq!(state.received_file("s1", 1), None);
+        state.remember_received("s1", 1, PathBuf::from("/d/a.txt"));
+        state.remember_received("s2", 1, PathBuf::from("/d/b.txt"));
+        state.remember_received("s1", 1, PathBuf::from("/d/a (1).txt"));
+        assert_eq!(state.received_file("s1", 1), Some(PathBuf::from("/d/a (1).txt")));
+        assert_eq!(state.received_file("s2", 1), Some(PathBuf::from("/d/b.txt")));
+        for n in 0..MAX_RECEIVED as u32 {
+            state.remember_received("s3", n, PathBuf::from(format!("/d/{n}")));
+        }
+        assert_eq!(state.received_file("s1", 1), None, "oldest entries are dropped");
+        assert_eq!(state.received_file("s3", 0), Some(PathBuf::from("/d/0")));
+    }
+
+    #[test]
+    fn file_received_text_uses_the_ui_labels() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = test_state(dir.path());
+        assert_eq!(state.file_received_text("report (1).pdf"), "report (1).pdf");
+        state.set_notification_labels(NotificationLabels { file_received: "បានទទួល {file}".into() });
+        assert_eq!(state.file_received_text("report (1).pdf"), "បានទទួល report (1).pdf");
+        state.set_notification_labels(NotificationLabels { file_received: "Received {file} ({file})".into() });
+        assert_eq!(state.file_received_text("a.txt"), "Received a.txt (a.txt)");
+        // a label without the placeholder still names the file
+        state.set_notification_labels(NotificationLabels { file_received: "File received:".into() });
+        assert_eq!(state.file_received_text("a.txt"), "File received: a.txt");
+        state.set_notification_labels(NotificationLabels { file_received: " ".into() });
+        assert_eq!(state.file_received_text("a.txt"), "a.txt");
     }
 
     #[test]

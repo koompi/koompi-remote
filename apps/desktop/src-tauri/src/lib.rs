@@ -4,6 +4,7 @@
 //!
 //! * Data dir: `kr_session::default_data_dir(KR_PROFILE)`, shared with kr-cli
 //!   (`identity.key`, `settings.json`, `contacts.json`, `recent.json`).
+//! * Received files: the user's Downloads folder (never opened or run).
 //! * Threads: commands are async (async runtime), the event pump is a task,
 //!   video sinks run on kr-session's tasks; the main thread only runs the UI.
 
@@ -52,6 +53,9 @@ pub fn run() {
         .plugin(tauri_plugin_log::Builder::default().level(log::LevelFilter::Info).build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        // The file picker of `choose_files_to_send`, opened from Rust only:
+        // no `dialog:` permission is granted to the web view.
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| setup(app).map_err(Into::into))
         .on_menu_event(menu::on_event)
         .invoke_handler(tauri::generate_handler![
@@ -81,6 +85,11 @@ pub fn run() {
             commands::delete_contact,
             commands::forget_peer_key,
             commands::set_app_menu,
+            commands::send_files,
+            commands::choose_files_to_send,
+            commands::cancel_transfer,
+            commands::reveal_transfer,
+            commands::set_notification_labels,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the KOOMPI Remote app");
@@ -121,6 +130,16 @@ fn spawn_connect(state: AppState, target: kr_session::PeerId) {
     });
 }
 
+/// Where received files are saved: the user's Downloads folder, else
+/// `~/Downloads`, else `Downloads` in the data dir. Created with the first file.
+fn downloads_dir(app: &tauri::App, data_dir: &std::path::Path) -> std::path::PathBuf {
+    let paths = app.path();
+    paths
+        .download_dir()
+        .or_else(|_| paths.home_dir().map(|home| home.join("Downloads")))
+        .unwrap_or_else(|_| data_dir.join("Downloads"))
+}
+
 fn setup(app: &mut tauri::App) -> Result<(), String> {
     let profile = platform::profile_from_env()?;
     let data_dir = kr_session::default_data_dir(profile.as_deref());
@@ -134,6 +153,8 @@ fn setup(app: &mut tauri::App) -> Result<(), String> {
     let settings = stores.settings.get();
     let os = kr_session::os_description();
     let app_version = app.package_info().version.to_string();
+    let downloads = downloads_dir(app, &data_dir);
+    log::info!("received files go to {}", downloads.display());
 
     let started = Backends::system().map_err(|e| e.to_string()).map(|backends| {
         let cfg = ServiceConfig {
@@ -141,6 +162,7 @@ fn setup(app: &mut tauri::App) -> Result<(), String> {
             identity: identity.clone(),
             local: settings.peer_info(&os, &app_version),
             host: settings.host_policy(),
+            downloads,
         };
         // Service::start spawns its tasks on the current Tokio runtime: Tauri's.
         let _runtime = tauri::async_runtime::handle().inner().enter();

@@ -104,6 +104,41 @@ export function formatRate(kbps: number): string {
   return `${Math.round(kbps)} kbps`;
 }
 
+const SIZE_UNITS = ["KB", "MB", "GB", "TB"];
+
+/**
+ * A file size for people: "512 B", "840 KB", "2.4 MB", "1.2 GB". Steps of 1024,
+ * as Windows File Explorer counts them; Latin digits and Latin unit names in
+ * every language (like fps and kbps). One decimal below 100 from MB up.
+ */
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 1024) return `${Math.max(0, Math.round(bytes || 0))} B`;
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < SIZE_UNITS.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  const digits = unit === 0 || value >= 100 ? 0 : 1;
+  // 1023.6 KB would round to "1024 KB": show the next unit instead.
+  if (Number(value.toFixed(digits)) >= 1024 && unit < SIZE_UNITS.length - 1) return `1 ${SIZE_UNITS[unit + 1]}`;
+  return `${value.toFixed(digits).replace(/\.0$/, "")} ${SIZE_UNITS[unit]}`;
+}
+
+/**
+ * A file name shortened in the middle, keeping its extension, for places that
+ * can't truncate with CSS (toast titles): "Ministry of Educ…version).xlsx".
+ */
+export function shortFileName(name: string, max = 40): string {
+  if (name.length <= max) return name;
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 && name.length - dot <= 8 ? name.slice(dot) : "";
+  const room = max - ext.length - 1;
+  const head = Math.ceil(room * 0.65);
+  const stem = name.slice(0, name.length - ext.length);
+  return `${stem.slice(0, head).trimEnd()}…${stem.slice(stem.length - (room - head)).trimStart()}${ext}`;
+}
+
 /** Live-format a partially typed address as "123 456 789". */
 export function formatAddressInput(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 9);

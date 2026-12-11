@@ -12,7 +12,8 @@
  *                (with any password: unattended, skips the accept step)
  *
  * Dev controls: the "Mock" menu in the title bar, or `window.__krMock`
- * (simulateIncoming(), peerChat(), toggleNetwork(), resetPermissions(), reset()).
+ * (simulateIncoming(), peerChat(), peerSendsFile(), failTransfer(),
+ * peerSetsFileTransfer(), fileDrag(), toggleNetwork(), resetPermissions(), reset()).
  */
 import type { Backend } from "../backend";
 import { MockServer } from "./server";
@@ -36,6 +37,7 @@ export function createMockBackend(): Backend {
     kind: "mock",
     invoke: (cmd, args) => server.handle(cmd, args),
     listen: async (event, handler) => server.emitter.on(event, handler),
+    onFileDrag: async (handler) => server.onFileDrag(handler),
     createVideoChannel(onPacket) {
       const channel = { onmessage: onPacket, closed: false };
       return {

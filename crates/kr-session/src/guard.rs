@@ -35,7 +35,7 @@ pub(crate) fn cap_chat(text: String) -> String {
 
 /// Bidi controls and other invisible format characters that can make a name
 /// render as something else (U+202A–U+202E, U+2066–U+2069, LRM/RLM, ALM).
-fn is_spoofing_char(c: char) -> bool {
+pub(crate) fn is_spoofing_char(c: char) -> bool {
     matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{200E}' | '\u{200F}' | '\u{061C}')
 }
 

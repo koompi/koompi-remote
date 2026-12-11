@@ -1,4 +1,5 @@
 import type { Contact, OsPermissions, RecentSession, Settings } from "../contract";
+import type { MockFile } from "./transfers";
 import { DEFAULT_LANGUAGE } from "../contract";
 
 export const MOCK_PASSWORD = "koompi";
@@ -58,7 +59,8 @@ export function defaultSettings(): Settings {
     server: "wss://koompiremote-nid5.public.koompi.cloud",
     unattendedPasswordSet: false,
     alwaysAsk: false,
-    defaultPermissions: { view: true, controlInput: true, clipboard: true, fileTransfer: false },
+    // New installs allow file transfer (docs/ARCHITECTURE.md §3.1).
+    defaultPermissions: { view: true, controlInput: true, clipboard: true, fileTransfer: true },
     quality: "balanced",
     theme: "system",
     language: DEFAULT_LANGUAGE,
@@ -120,4 +122,33 @@ export function seedRecent(): RecentSession[] {
     { peerId: "880312446", peerName: "Classroom 2B", os: "KOOMPI OS 3.1", lastConnectedMs: now - 3 * 24 * HOUR, thumbnail: makeThumbnail("880312446", "Lesson slides"), online: false },
     { peerId: "205667341", peerName: "Lab PC 3", os: "Ubuntu 24.04", lastConnectedMs: now - 6 * 24 * HOUR, thumbnail: null, online: false },
   ];
+}
+
+const KB = 1024;
+const MB = 1024 * KB;
+
+/** What the pretend file picker returns, in turn (`choose_files_to_send`). */
+export const PICKED_FILES: MockFile[][] = [
+  [
+    { name: "Quarterly report.pdf", size: Math.round(2.4 * MB) },
+    { name: "Screenshot 2026-12-11 at 10.42.png", size: 860 * KB },
+  ],
+  [
+    { name: "Ministry of Education – school ICT inventory, Kampong Cham province (final version).xlsx", size: Math.round(1.3 * MB) },
+    { name: "Printer driver.zip", size: Math.round(14.6 * MB) },
+    { name: "notes.txt", size: 3 * KB },
+  ],
+];
+
+/** Files the other side sends, in turn (`peerSendsFile`). */
+export const PEER_FILES: MockFile[] = [
+  { name: "Lesson plan week 12.pdf", size: Math.round(1.8 * MB) },
+  { name: "Photo from Sokha.jpg", size: Math.round(3.4 * MB) },
+  { name: "Grade report – Term 1.xlsx", size: 220 * KB },
+  { name: "Setup guide.docx", size: Math.round(6.2 * MB) },
+];
+
+/** A stable pretend size for a dropped path (the mock can't read the disk). */
+export function fakeFileSize(name: string): number {
+  return 40 * KB + (hash(name) % (9 * MB));
 }

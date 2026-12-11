@@ -1101,6 +1101,64 @@ html[data-theme="light"] .glass.trust-banner {
   box-shadow: var(--float-shadow);
 }
 
+/* ---- File drop -------------------------------------------------------- */
+
+/* Over the remote screen while files are dragged onto it: the modal scrim
+   (Night at 62%, no blur: the screen is a large area), a dashed hairline mat
+   inset 12px, and a small card in the dock's fill saying where the files go.
+   Not allowed: the mat goes solid and faint, and the card says why. */
+.kr-drop {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  background: color-mix(in oklab, var(--kr-stage) 62%, transparent);
+}
+
+.kr-drop::before {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border: 1px dashed oklch(0.988 0.003 106.4 / 0.5);
+  border-radius: 16px;
+  pointer-events: none;
+}
+
+.kr-drop[data-allowed="false"]::before {
+  border-style: solid;
+  border-color: oklch(0.988 0.003 106.4 / 0.14);
+}
+
+.kr-drop__card {
+  position: relative;
+  display: flex;
+  max-width: 26rem;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 20px 28px 22px;
+  border-radius: 16px;
+  text-align: center;
+}
+
+.kr-drop__card.glass {
+  background: var(--dock-fill);
+  box-shadow: var(--float-shadow);
+}
+
+.kr-drop__icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 6px;
+  place-items: center;
+  border-radius: 9999px;
+  background: var(--default);
+  color: var(--foreground);
+}
+
 /* ---- Motion: one grammar ---------------------------------------------- */
 
 @keyframes kr-rise {

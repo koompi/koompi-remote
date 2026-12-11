@@ -48,6 +48,27 @@ export function DevMenu() {
       case "chat":
         controls.peerChat();
         break;
+      case "file":
+        controls.peerSendsFile();
+        break;
+      case "file-fails":
+        controls.peerSendsFile({ fail: "connection_lost" });
+        break;
+      case "fail-transfer":
+        controls.failTransfer("write_failed");
+        break;
+      case "files-off":
+        controls.peerSetsFileTransfer(false);
+        break;
+      case "files-on":
+        controls.peerSetsFileTransfer(true);
+        break;
+      case "drag":
+        // Files from Finder held over the middle of the window, dropped 2.5 s later.
+        controls.fileDrag("enter");
+        controls.fileDrag("over");
+        setTimeout(() => controls.fileDrag("drop"), 2500);
+        break;
       case "network":
         controls.toggleNetwork();
         break;
@@ -82,6 +103,27 @@ export function DevMenu() {
             <Dropdown.Item id="chat" textValue={t.dev.peerChat}>
               <Label>{t.dev.peerChat}</Label>
             </Dropdown.Item>
+          </Dropdown.Section>
+          <Separator />
+          <Dropdown.Section>
+            <Header>{t.files.title}</Header>
+            {(
+              [
+                ["file", t.dev.peerFile],
+                ["file-fails", t.dev.peerFileFails],
+                ["fail-transfer", t.dev.failTransfer],
+                ["files-off", t.dev.peerFilesOff],
+                ["files-on", t.dev.peerFilesOn],
+                ["drag", t.dev.dragFiles],
+              ] as const
+            ).map(([id, label]) => (
+              <Dropdown.Item key={id} id={id} textValue={label}>
+                <Label>{label}</Label>
+              </Dropdown.Item>
+            ))}
+          </Dropdown.Section>
+          <Separator />
+          <Dropdown.Section>
             <Dropdown.Item id="network" textValue={t.dev.toggleNetwork}>
               <Label>{t.dev.toggleNetwork}</Label>
             </Dropdown.Item>

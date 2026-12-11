@@ -216,7 +216,11 @@ export function SecuritySettings({ settings }: { settings: Settings }) {
           />
         </SettingRow>
         <SettingRow label={t.incoming.files} description={t.incoming.filesHint}>
-          <SwitchControl label={t.incoming.files} isSelected={false} isDisabled onChange={() => {}} />
+          <SwitchControl
+            label={t.incoming.files}
+            isSelected={perms.fileTransfer}
+            onChange={(fileTransfer) => setPerm({ fileTransfer })}
+          />
         </SettingRow>
       </SettingSection>
     </div>

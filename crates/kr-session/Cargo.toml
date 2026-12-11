@@ -25,3 +25,5 @@ dirs = "7"
 [dev-dependencies]
 kr-server = { path = "../kr-server" }
 tracing-subscriber.workspace = true
+# Temporary download folders in the file transfer tests.
+tempfile = "3.27"

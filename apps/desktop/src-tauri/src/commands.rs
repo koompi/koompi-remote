@@ -5,15 +5,19 @@
 //! Every command is `async`, so it runs on the async runtime, never on the
 //! main (UI) thread.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use kr_media::{OsPermissions, PermissionKind};
-use kr_session::SessionId;
+use kr_session::{Service, SessionId, TransferId};
 use tauri::ipc::{Channel, InvokeResponseBody};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, State, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
 
 use crate::dto::{
-    self, Contact, InputEvent, LocalInfo, Permissions, Quality, RecentSession, SessionInfo, Settings, is_live,
+    self, Contact, FileTransfer, InputEvent, LocalInfo, NotificationLabels, Permissions, Quality, RecentSession,
+    SessionInfo, Settings, is_live,
 };
 use crate::settings::validate_password;
 use crate::state::{AppState, user_error};
@@ -265,6 +269,89 @@ pub async fn forget_peer_key(state: State<'_, AppState>, peer_id: String) -> Cmd
 pub async fn delete_contact(state: State<'_, AppState>, peer_id: String) -> CmdResult<Vec<Contact>> {
     state.contacts.modify(|list| contacts::remove(list, &peer_id))?;
     Ok(state.contacts.get())
+}
+
+// ---------------------------------------------------------------- file transfer
+
+/// Send files (absolute paths) to the other side of a connected session with
+/// file transfer granted: one transfer per path, in order, each also emitted
+/// as `file-transfer`. A folder or unreadable path comes back already failed.
+#[tauri::command]
+pub async fn send_files(
+    state: State<'_, AppState>,
+    session_id: String,
+    paths: Vec<PathBuf>,
+) -> CmdResult<Vec<FileTransfer>> {
+    send(state.service()?.clone(), session_id, paths).await
+}
+
+/// The system's multi-file picker (attached to the calling window), then
+/// [`send_files`] with what was chosen; `[]` if the picker was cancelled. Fails
+/// before the picker opens when files cannot be sent in this session.
+#[tauri::command]
+pub async fn choose_files_to_send(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    session_id: String,
+) -> CmdResult<Vec<FileTransfer>> {
+    let service = state.service()?.clone();
+    // An empty list only checks the session and the permission.
+    service.send_files(&session_id, Vec::new()).map_err(user_error)?;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    // The callback form: the picker never blocks an async worker.
+    window.dialog().file().set_parent(&window).pick_files(move |picked| {
+        let _ = tx.send(picked);
+    });
+    let Some(picked) = rx.await.ok().flatten() else { return Ok(Vec::new()) };
+    let paths: Vec<PathBuf> = picked.into_iter().filter_map(|file| file.into_path().ok()).collect();
+    if paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    send(service, session_id, paths).await
+}
+
+/// `Service::send_files` reads each path's metadata: off the async workers
+/// (a network drive can stall).
+async fn send(service: Service, session_id: String, paths: Vec<PathBuf>) -> CmdResult<Vec<FileTransfer>> {
+    let sent = tauri::async_runtime::spawn_blocking(move || service.send_files(&session_id, paths))
+        .await
+        .map_err(|e| internal("Could not send the files", e))?
+        .map_err(user_error)?;
+    Ok(sent.iter().map(FileTransfer::from).collect())
+}
+
+#[tauri::command]
+pub async fn cancel_transfer(state: State<'_, AppState>, session_id: String, transfer_id: TransferId) -> CmdResult<()> {
+    state.service()?.cancel_transfer(&session_id, transfer_id).map_err(user_error)
+}
+
+/// Select a received file in Finder / File Explorer / the file manager. Never
+/// opens or runs it.
+#[tauri::command]
+pub async fn reveal_transfer(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    session_id: String,
+    transfer_id: TransferId,
+) -> CmdResult<()> {
+    let path = state
+        .received_file(&session_id, transfer_id)
+        .ok_or_else(|| "This file was not received in this session".to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        if !path.is_file() {
+            return Err("The file is no longer in the Downloads folder".to_string());
+        }
+        app.opener().reveal_item_in_dir(&path).map_err(|e| internal("Could not show the file", e))
+    })
+    .await
+    .map_err(|e| internal("Could not show the file", e))?
+}
+
+/// Text for system notifications in the UI's language (Rust holds no prose).
+#[tauri::command]
+pub async fn set_notification_labels(state: State<'_, AppState>, labels: NotificationLabels) -> CmdResult<()> {
+    state.set_notification_labels(labels);
+    Ok(())
 }
 
 // ---------------------------------------------------------------- menu bar

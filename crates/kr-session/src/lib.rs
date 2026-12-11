@@ -17,7 +17,9 @@
 //! let data = default_data_dir(std::env::var("KR_PROFILE").ok().as_deref());
 //! let identity = Arc::new(Identity::load_or_create(&data.join("identity.key"))?);
 //! let local = PeerInfo { display_name: "My Mac".into(), os: "macOS 15".into(), app_version: "0.1.0".into() };
-//! let cfg = ServiceConfig { server: "127.0.0.1:47800".into(), identity, local, host: HostPolicy::default() };
+//! let downloads = std::env::current_dir()?;
+//! let host = HostPolicy::default();
+//! let cfg = ServiceConfig { server: "127.0.0.1:47800".into(), identity, local, host, downloads };
 //! let (service, mut events) = Service::start(cfg, Backends::system()?);
 //! while let Some(ev) = events.recv().await {
 //!     match ev {
@@ -64,6 +66,22 @@
 //!   video frames are validated before they reach the [`VideoSink`]; grants
 //!   never exceed what the viewer requested; per-session send queues are
 //!   bounded and pings / display switches rate-limited.
+//! * **File transfer** (ARCHITECTURE §3.1): only while `file_transfer` is
+//!   granted; offered names are cleaned (no paths, device names, control or
+//!   bidi characters), sizes, chunk offsets, the 512 KiB window, the number
+//!   of incoming files and the offer rate are checked, and data goes to a
+//!   `*.part` file that is renamed to a free name only when complete.
+//!   Received files are never opened or run.
+//!
+//! # File transfer
+//!
+//! [`Service::send_files`] queues files for the peer (one at a time per
+//! session and direction), [`Service::cancel_transfer`] stops one, and every
+//! change is reported as [`ServiceEvent::Transfer`] (creation, state changes,
+//! progress at most every 250 ms). Files the peer sends are saved in
+//! [`ServiceConfig::downloads`]; [`Service::received_file`] gives the saved
+//! path of a finished one. The last 100 finished transfers of a session are
+//! kept (as long as the session itself is listed by [`Service::sessions`]).
 
 #![warn(missing_docs)]
 
@@ -77,6 +95,7 @@ mod paths;
 mod service;
 mod session;
 mod throttle;
+mod transfer;
 mod viewer;
 
 use std::path::PathBuf;
@@ -105,7 +124,7 @@ pub use password::verify_password;
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum SessionError {
-    /// No session (or pending incoming request) with this id.
+    /// No session (or pending incoming request, or transfer) with this id.
     #[error("no such session: {0}")]
     NotFound(String),
     /// The call does not fit the session's role or state (e.g. input on a
@@ -177,6 +196,9 @@ pub struct ServiceConfig {
     pub local: PeerInfo,
     /// How incoming sessions are answered. Changeable with [`Service::set_host_policy`].
     pub host: HostPolicy,
+    /// Where files received from peers are saved (created when the first
+    /// file arrives). The desktop app passes the user's Downloads folder.
+    pub downloads: PathBuf,
 }
 
 /// Longest chat message, in chars, in either direction (longer ones are cut).
@@ -232,6 +254,13 @@ pub struct Tuning {
     pub auth_global_pause: Duration,
     /// Rendezvous client timings (reconnect back-off etc.).
     pub rendezvous: RendezvousConfig,
+    /// File transfer: bytes per `FileChunk` this device sends (default
+    /// 64 KiB; clamped to 1 B ..= 256 KiB, the protocol maximum).
+    pub file_chunk_size: usize,
+    /// File transfer: bytes this device keeps unacknowledged per transfer
+    /// (default 512 KiB, the protocol maximum; at least one chunk and at
+    /// most 16 chunks, so the send queue never fills with file data).
+    pub file_window: usize,
 }
 
 impl Default for Tuning {
@@ -256,6 +285,8 @@ impl Default for Tuning {
             auth_global_max_failures: 10,
             auth_global_pause: Duration::from_secs(5 * 60),
             rendezvous: RendezvousConfig::default(),
+            file_chunk_size: transfer::DEFAULT_CHUNK,
+            file_window: transfer::MAX_WINDOW,
         }
     }
 }
@@ -596,9 +627,134 @@ impl std::fmt::Debug for ConnectOptions {
 }
 
 /// What a viewer asks for unless [`ConnectOptions::requested`] says otherwise:
-/// everything except file transfer.
-pub const DEFAULT_REQUESTED: Permissions =
-    Permissions { view: true, control_input: true, clipboard: true, file_transfer: false };
+/// everything, file transfer included (ARCHITECTURE §3.1).
+pub const DEFAULT_REQUESTED: Permissions = Permissions::FULL;
+
+// ------------------------------------------------------------------ file transfer
+
+/// Id of a transfer, unique within its session: the viewer's are odd, the
+/// host's even (ARCHITECTURE §3.1).
+pub type TransferId = u32;
+
+/// Which way a file goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransferDirection {
+    /// This device sends the file.
+    Send,
+    /// This device receives the file.
+    Receive,
+}
+
+/// Life cycle of a transfer (contract.ts `TransferState`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransferState {
+    /// Queued behind another file, or offered and not accepted yet.
+    Waiting,
+    /// Bytes are moving.
+    Active,
+    /// Sent (the receiver confirmed it saved the file) / saved.
+    Done,
+    /// Stopped by an error or a refusal; see [`TransferInfo::reason`].
+    Failed,
+    /// Stopped by either user; see [`TransferInfo::reason`].
+    Cancelled,
+}
+
+impl TransferState {
+    /// `true` for `Done`, `Failed` and `Cancelled`.
+    pub fn is_finished(self) -> bool {
+        matches!(self, TransferState::Done | TransferState::Failed | TransferState::Cancelled)
+    }
+}
+
+/// Why a transfer failed or was cancelled. The UI translates these;
+/// serialised as snake_case strings (contract.ts `TransferReasonCode`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum TransferReason {
+    /// This side cancelled it.
+    Cancelled,
+    /// The other side cancelled it.
+    PeerCancelled,
+    /// File transfer is not granted, or was turned off during the transfer.
+    NotAllowed,
+    /// The receiver already has its maximum of files coming in (or too many
+    /// offers arrived within a minute).
+    TooMany,
+    /// A folder was given; only files can be sent.
+    Folder,
+    /// The file could not be read (sender).
+    ReadFailed,
+    /// The file could not be written, e.g. the disk is full (receiver).
+    WriteFailed,
+    /// The other side broke the rules (bad name, size or data).
+    Invalid,
+    /// The session ended before the transfer finished.
+    ConnectionLost,
+}
+
+impl TransferReason {
+    /// Every reason, in declaration order.
+    pub const ALL: &'static [TransferReason] = &[
+        TransferReason::Cancelled,
+        TransferReason::PeerCancelled,
+        TransferReason::NotAllowed,
+        TransferReason::TooMany,
+        TransferReason::Folder,
+        TransferReason::ReadFailed,
+        TransferReason::WriteFailed,
+        TransferReason::Invalid,
+        TransferReason::ConnectionLost,
+    ];
+
+    /// The snake_case name used by the UI contract, e.g. `"peer_cancelled"`.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            TransferReason::Cancelled => "cancelled",
+            TransferReason::PeerCancelled => "peer_cancelled",
+            TransferReason::NotAllowed => "not_allowed",
+            TransferReason::TooMany => "too_many",
+            TransferReason::Folder => "folder",
+            TransferReason::ReadFailed => "read_failed",
+            TransferReason::WriteFailed => "write_failed",
+            TransferReason::Invalid => "invalid",
+            TransferReason::ConnectionLost => "connection_lost",
+        }
+    }
+}
+
+impl std::fmt::Display for TransferReason {
+    /// Same as [`TransferReason::as_str`].
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// One file going either way. Always the full snapshot (contract.ts
+/// `FileTransfer`, except that the UI gets only the file name of
+/// `saved_path`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TransferInfo {
+    /// The session it belongs to.
+    pub session_id: SessionId,
+    /// Unique within the session (viewer odd, host even).
+    pub transfer_id: TransferId,
+    /// Send or receive.
+    pub direction: TransferDirection,
+    /// File name only, never a path; cleaned for display and saving (a
+    /// received file may be saved under a numbered variant, see `saved_path`).
+    pub name: String,
+    /// Bytes.
+    pub size: u64,
+    /// Send: bytes the receiver confirmed; receive: bytes written.
+    pub transferred: u64,
+    /// Current state.
+    pub state: TransferState,
+    /// Set when `state` is `Failed` or `Cancelled`.
+    pub reason: Option<TransferReason>,
+    /// Receive + done: where the file was saved, e.g. `.../report (1).pdf`.
+    pub saved_path: Option<PathBuf>,
+}
 
 /// Why [`InputBackend::try_inject`] did not queue an event.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -733,6 +889,10 @@ pub enum ServiceEvent {
         /// Human readable.
         message: String,
     },
+    /// A file transfer was created, changed state or made progress (progress
+    /// at most every 250 ms per transfer; every state change). Always the
+    /// full snapshot.
+    Transfer(TransferInfo),
 }
 
 /// Receives every decoded-ready frame of a viewer session. Return `false` when
@@ -859,6 +1019,36 @@ impl Service {
         self.inner.any_cmd(session_id, session::Need::NotEnded, session::Cmd::ClipboardSync(enabled))
     }
 
+    // ---- file transfer (either role, ARCHITECTURE §3.1)
+    /// Send files to the peer (absolute paths). Needs a connected session with
+    /// `file_transfer` granted (`InvalidState` otherwise). Returns one
+    /// transfer per path, in order, each already announced as
+    /// [`ServiceEvent::Transfer`]: `Waiting` for a file, or already `Failed`
+    /// with [`TransferReason::Folder`] for a folder and
+    /// [`TransferReason::ReadFailed`] for a path that is relative, missing,
+    /// unreadable or not a regular file. Files go one at a time; the rest wait.
+    /// An empty list sends nothing and only checks that files could be sent
+    /// now (e.g. before opening a file picker).
+    ///
+    /// Reads each path's metadata (a quick file-system call per path, but
+    /// one that can stall on a network drive: call it off the UI thread).
+    pub fn send_files(&self, session_id: &str, paths: Vec<PathBuf>) -> Result<Vec<TransferInfo>> {
+        self.inner.send_files(session_id, paths)
+    }
+    /// Stop a waiting or active transfer (either direction). `NotFound` for
+    /// an unknown session or transfer; a transfer that has already finished
+    /// is left as it is (`Ok`). Once every byte was sent the transfer can no
+    /// longer be stopped and finishes as `Done`.
+    pub fn cancel_transfer(&self, session_id: &str, transfer_id: TransferId) -> Result<()> {
+        self.inner.cancel_transfer(session_id, transfer_id)
+    }
+    /// Where a received file was saved: only for a `Receive` transfer that is
+    /// `Done` and still remembered (see the module docs). For "show in
+    /// folder"; never open or run the file.
+    pub fn received_file(&self, session_id: &str, transfer_id: TransferId) -> Option<PathBuf> {
+        self.inner.received_file(session_id, transfer_id)
+    }
+
     // ---- host controls
     /// Answer an `IncomingRequest`. `granted: None` ⇒ the policy's default
     /// permissions. Granted permissions are limited to what the viewer
@@ -906,6 +1096,37 @@ mod tests {
         let body = &ts[start..];
         let body = &body[..body.find(';').expect("end of the union")];
         body.split('"').skip(1).step_by(2).map(str::to_string).collect()
+    }
+
+    /// String literals of `export type <name> = ...;` in contract.ts (block
+    /// comments, which may hold `;` and quotes, are skipped).
+    fn contract_union(name: &str) -> Vec<String> {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../apps/desktop/src/lib/bridge/contract.ts");
+        let raw = std::fs::read_to_string(path).expect("contract.ts is readable");
+        let (mut ts, mut rest) = (String::new(), raw.as_str());
+        while let Some(i) = rest.find("/*") {
+            ts.push_str(&rest[..i]);
+            rest = rest[i..].find("*/").map_or("", |j| &rest[i + j + 2..]);
+        }
+        ts.push_str(rest);
+        let start = ts.find(&format!("export type {name} =")).expect("union in contract.ts");
+        let body = &ts[start..];
+        let body = &body[..body.find(';').expect("end of the union")];
+        body.lines()
+            .map(|l| l.split("//").next().unwrap_or(""))
+            .flat_map(|l| l.split('"').skip(1).step_by(2).map(str::to_string).collect::<Vec<_>>())
+            .collect()
+    }
+
+    #[test]
+    fn transfer_reasons_match_the_ui_contract() {
+        let mut ours: Vec<String> = TransferReason::ALL.iter().map(|r| r.as_str().to_string()).collect();
+        let mut theirs = contract_union("TransferReasonCode");
+        ours.sort();
+        theirs.sort();
+        assert_eq!(ours, theirs, "kr_session::TransferReason vs contract.ts TransferReasonCode");
+        assert_eq!(TransferReason::PeerCancelled.to_string(), "peer_cancelled");
+        assert!(TransferState::Cancelled.is_finished() && !TransferState::Active.is_finished());
     }
 
     #[test]

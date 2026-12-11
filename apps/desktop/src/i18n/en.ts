@@ -1,4 +1,4 @@
-import type { SessionReasonCode } from "../lib/bridge/contract";
+import type { NotificationLabels, SessionReasonCode, TransferReasonCode } from "../lib/bridge/contract";
 
 /**
  * English UI strings: the reference shape for every language. `km.ts` is typed
@@ -333,7 +333,8 @@ export const en = {
     control: "Control mouse and keyboard",
     clipboard: "Use the clipboard",
     files: "Transfer files",
-    filesHint: "Not available yet",
+    /** Under the Files permission (incoming request, Settings). */
+    filesHint: "Both ways. Files are saved in Downloads and never opened.",
     notRequested: "Not requested",
     accept: "Accept",
     dismiss: "Decline",
@@ -349,9 +350,100 @@ export const en = {
     since: (time: string) => `since ${time}`,
     control: "Control",
     clipboard: "Clipboard",
+    /** The file transfer permission switch (both directions). */
+    files: "Files",
+    /** Opens the Files panel for this session (send files, see what arrived). */
+    sendFiles: "Send files",
     end: "End session",
     ended: (who: string) => `Session with ${who} ended`,
   },
+
+  /**
+   * File transfer (docs/ARCHITECTURE.md §3.1): the Files panel (session dock and
+   * host banner), the drop overlay on the remote screen, and toasts. Sizes come
+   * in already formatted (Latin digits, KB / MB / GB).
+   */
+  files: {
+    /** Dock button (short label) and the panel's title. */
+    title: "Files",
+    /** The dock button's accessible name while files are waiting or moving. */
+    buttonLabel: (n: number) => (n > 0 ? `Files (${n} in progress)` : "Files"),
+    send: "Send files…",
+    dragHint: "You can also drag files onto the remote screen.",
+    savedHint: "Files sent to you are saved in your Downloads folder.",
+    listLabel: "Files in this session",
+    emptyTitle: "No files yet",
+    emptyBody: "Files you send or receive in this session appear here.",
+    /** Viewer: the host has not allowed file transfer. */
+    notAllowedTitle: (who: string) => `${who} hasn't allowed files`,
+    notAllowedBody: "Ask them to turn on Files at the top of their screen.",
+    /** Host: this computer has file transfer off for the session. */
+    offTitle: "Files are turned off",
+    offBody: "Turn them on to send and receive files in this session.",
+    turnOn: "Turn on",
+    // One line per transfer.
+    sent: "Sent",
+    received: "Received",
+    waiting: "Waiting",
+    sendingNow: "Sending",
+    receivingNow: "Receiving",
+    progress: (done: string, total: string) => `${done} of ${total}`,
+    savedTo: "Saved to Downloads",
+    savedAs: (name: string) => `Saved to Downloads as ${name}`,
+    cancel: "Cancel",
+    cancelLabel: (name: string) => `Cancel ${name}`,
+    showInFolder: "Show in folder",
+    /** Accessible names of a transfer's progress bar. */
+    sending: (name: string) => `Sending ${name}`,
+    receiving: (name: string) => `Receiving ${name}`,
+    // Drop overlay on the remote screen.
+    dropTitle: (who: string) => `Drop to send to ${who}`,
+    dropCount: (n: number) => (n === 1 ? "1 file" : `${n} files`),
+    dropBody: "They are saved in the Downloads folder on the other computer.",
+    dropNotConnected: "Files can be sent once the session is connected.",
+    // Toasts.
+    savedToast: (name: string) => `${name} saved to Downloads`,
+    savedManyToast: (n: number) => `${n} files saved to Downloads`,
+    from: (who: string) => `From ${who}`,
+    sendFailedToast: (name: string) => `${name} wasn't sent`,
+    sendFailedManyToast: (n: number) => `${n} files weren't sent`,
+    receiveFailedToast: (name: string) => `${name} wasn't received`,
+    receiveFailedManyToast: (n: number) => `${n} files weren't received`,
+  },
+
+  /**
+   * Why a transfer stopped (FileTransfer.reasonCode), from this side's point of
+   * view: `send` for files this device sent, `receive` for files sent to it.
+   */
+  transferReasons: {
+    send: {
+      cancelled: "You cancelled it.",
+      peer_cancelled: "The other side cancelled it.",
+      not_allowed: "Files aren't allowed in this session.",
+      too_many: "The other computer is receiving too many files. Try again in a moment.",
+      folder: "Folders can't be sent yet. Send the files inside it instead.",
+      read_failed: "This file couldn't be read.",
+      write_failed: "The other computer couldn't save it. Its disk may be full.",
+      invalid: "It was refused because something about the file wasn't right.",
+      connection_lost: "The session ended before the file finished.",
+    } satisfies Record<TransferReasonCode, string>,
+    receive: {
+      cancelled: "You cancelled it.",
+      peer_cancelled: "The other side cancelled it.",
+      not_allowed: "Files aren't allowed in this session.",
+      too_many: "Too many files were coming in at once.",
+      folder: "Folders can't be sent yet.",
+      read_failed: "The other computer couldn't read the file.",
+      write_failed: "It couldn't be saved. Your disk may be full.",
+      invalid: "It was refused because something about the file wasn't right.",
+      connection_lost: "The session ended before the file finished.",
+    } satisfies Record<TransferReasonCode, string>,
+  },
+
+  /** System notifications shown by Rust (`set_notification_labels`); "{file}" is replaced there. */
+  notifications: {
+    fileReceived: "{file} saved to Downloads",
+  } satisfies NotificationLabels,
 
   settings: {
     title: "Settings",
@@ -507,6 +599,9 @@ export const en = {
       delete: "Couldn't delete it",
       copy: "Couldn't copy",
       forgetKey: "Couldn't replace the security key",
+      sendFiles: "Couldn't send the files",
+      cancelTransfer: "Couldn't cancel it",
+      showInFolder: "Couldn't show the file",
     },
   },
 
@@ -560,6 +655,12 @@ export const en = {
     authFailed: "Simulate wrong-password attempt",
     incomingWithdrawn: "Incoming request that is withdrawn",
     peerChat: "Peer sends a chat message",
+    peerFile: "Peer sends a file",
+    peerFileFails: "Peer sends a file that fails",
+    failTransfer: "Active transfers fail (disk full)",
+    peerFilesOff: "Peer turns files off",
+    peerFilesOn: "Peer turns files on",
+    dragFiles: "Drag 2 files over the screen",
     toggleNetwork: "Toggle network online / offline",
     resetPermissions: "Reset OS permissions",
     reset: "Reset mock data",

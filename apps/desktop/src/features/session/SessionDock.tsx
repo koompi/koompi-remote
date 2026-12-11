@@ -4,6 +4,7 @@ import {
   Comment,
   Copy,
   Display,
+  FolderOpen,
   Keyboard,
   PlugConnection,
 } from "@gravity-ui/icons";
@@ -38,6 +39,7 @@ import {
   setQuality,
   setScale,
 } from "../../app/actions";
+import { isBusy } from "../../app/files";
 import { useApp, type DockPanel, type SessionView } from "../../app/store";
 import { VerifiedShield } from "../../components/VerifiedShield";
 import { useT, type Strings } from "../../i18n";
@@ -45,6 +47,7 @@ import type { Permissions, Quality, SessionStats } from "../../lib/bridge";
 import { formatRate } from "../../lib/format";
 import type { ScaleMode } from "../../lib/video/geometry";
 import { keyCombo } from "../../lib/video/input";
+import { FilesPanel } from "./FilesPanel";
 
 const SPECIAL_KEYS: { id: string; label: (t: Strings) => string; keys: string; codes: string[] }[] = [
   { id: "cad", label: (t) => t.keys.ctrlAltDel, keys: "Ctrl Alt Del", codes: ["ControlLeft", "AltLeft", "Delete"] },
@@ -100,6 +103,8 @@ export function SessionDock({
 }: SessionDockProps) {
   const t = useT();
   const unread = useApp((s) => s.unread[sessionId] ?? 0);
+  // Files waiting or moving, either way (the Files badge).
+  const busyFiles = useApp((s) => s.transfers[sessionId]?.filter(isBusy).length ?? 0);
   const canControl = granted?.controlInput ?? false;
 
   const openChange = (which: DockPanel) => (open: boolean) => onPanelChange(open ? which : panel === which ? null : panel);
@@ -187,6 +192,35 @@ export function SessionDock({
           >
             <Popover.Dialog className="p-2 pb-0" aria-label={t.toolbar.keyboardClipboard}>
               <KeysPanel sessionId={sessionId} view={view} granted={granted} />
+              <div aria-hidden="true" className="kr-scroll-edge" />
+            </Popover.Dialog>
+          </Popover.Content>
+        </Popover>
+
+        <Popover isOpen={panel === "files"} onOpenChange={openChange("files")}>
+          <Badge.Anchor>
+            <DockButton
+              icon={<FolderOpen className="size-4" />}
+              label={t.files.title}
+              ariaLabel={busyFiles > 0 ? t.files.buttonLabel(busyFiles) : undefined}
+              active={panel === "files"}
+            />
+            {busyFiles > 0 && (
+              <Badge color="accent" size="sm" aria-hidden="true" className="tabular">
+                {busyFiles}
+              </Badge>
+            )}
+          </Badge.Anchor>
+          {/* Grows with its list; on a short window it is capped below the
+              title strip and scrolls, like Keyboard & clipboard. */}
+          <Popover.Content
+            placement="top"
+            offset={10}
+            containerPadding={STRIP_CLEARANCE_PX}
+            className="w-[24rem] overflow-y-auto overscroll-contain"
+          >
+            <Popover.Dialog className="p-0">
+              <FilesPanel sessionId={sessionId} who={who} side="viewer" />
               <div aria-hidden="true" className="kr-scroll-edge" />
             </Popover.Dialog>
           </Popover.Content>

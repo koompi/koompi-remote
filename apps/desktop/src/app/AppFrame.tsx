@@ -13,6 +13,7 @@ import { useT } from "../i18n";
 import { openSettings, selectTab } from "./actions";
 import { useAppMenu } from "./appMenu";
 import { DevMenu } from "./DevMenu";
+import { useNotificationLabels } from "./files";
 import { NetworkChip } from "./NetworkChip";
 import { SessionTab } from "./SessionTab";
 import { HOME_TAB, useApp } from "./store";
@@ -35,6 +36,7 @@ export function AppFrame() {
   const fullscreen = useApp((s) => s.fullscreen);
   useAppShortcuts();
   useAppMenu();
+  useNotificationLabels();
 
   // Keep the selected tab visible when the strip overflows.
   useEffect(() => {

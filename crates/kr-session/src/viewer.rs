@@ -20,6 +20,7 @@ use crate::session::{
     interval, network_error, now_ms, outbox_overflow, peer_closed, random_u64, recv_clipboard, rejected, rtt_ms,
     serve_cmds_until, spawn_writer,
 };
+use crate::transfer::{Transfers, is_file_msg};
 use crate::{
     ClipboardData, ConnectOptions, DEFAULT_REQUESTED, PeerId, Permissions, ReasonCode, Role, ServiceEvent,
     SessionState, VideoFrame, VideoSink, fingerprint_of,
@@ -127,6 +128,7 @@ struct Viewer<'a> {
     /// Consecutive invalid frames.
     bad_frames: u32,
     pings: RateLimit,
+    transfers: Transfers,
 }
 
 impl<'a> Viewer<'a> {
@@ -134,6 +136,7 @@ impl<'a> Viewer<'a> {
         Self {
             inner,
             id,
+            transfers: Transfers::new(inner, id, Role::Viewer, out.clone()),
             out,
             phase: Phase::Hello,
             phase_since: Instant::now(),
@@ -154,6 +157,18 @@ impl<'a> Viewer<'a> {
 
     async fn run(
         mut self,
+        rx: SessionReceiver,
+        writer: JoinHandle<Result<(), NetError>>,
+        cmds: &mut mpsc::UnboundedReceiver<Cmd>,
+    ) -> End {
+        let end = self.run_loop(rx, writer, cmds).await;
+        // Unfinished transfers fail with `connection_lost`; `.part` files go.
+        self.transfers.end();
+        end
+    }
+
+    async fn run_loop(
+        &mut self,
         mut rx: SessionReceiver,
         mut writer: JoinHandle<Result<(), NetError>>,
         cmds: &mut mpsc::UnboundedReceiver<Cmd>,
@@ -194,6 +209,7 @@ impl<'a> Viewer<'a> {
                 data = recv_clipboard(&mut self.clip_rx) => if let Some(data) = data {
                     self.on_local_clipboard(data);
                 },
+                wake = self.transfers.next() => self.transfers.handle(wake),
                 _ = ping.tick() => self.ping(),
                 _ = stats.tick() => self.stats(),
                 _ = tick.tick() => if let Some(end) = self.housekeeping() {
@@ -329,6 +345,7 @@ impl<'a> Viewer<'a> {
                     clear_reason(s);
                     s.granted = Some(granted);
                 });
+                self.transfers.set_allowed(granted.file_transfer);
                 self.refresh_clipboard();
                 None
             }
@@ -371,9 +388,12 @@ impl<'a> Viewer<'a> {
             SessionMsg::PermissionsChanged(from_host) => {
                 let granted = self.set_granted(from_host);
                 info!(?granted, "host changed permissions");
+                // Revoking file transfer cancels every transfer (`not_allowed`).
+                self.transfers.set_allowed(granted.file_transfer);
                 self.inner.update(self.id, |s| s.granted = Some(granted));
                 self.refresh_clipboard();
             }
+            msg if is_file_msg(&msg) => self.transfers.on_msg(msg),
             other => debug!(msg = kind(&other), "ignoring message"),
         }
         None
@@ -476,6 +496,8 @@ impl<'a> Viewer<'a> {
                 self.clip_sync = on;
                 self.refresh_clipboard();
             }
+            Some(Cmd::SendFiles(jobs)) => self.transfers.queue(jobs),
+            Some(Cmd::CancelTransfer(id)) => self.transfers.cancel(id),
             Some(Cmd::Permissions(_)) => {}
         }
         None
@@ -539,6 +561,7 @@ pub(crate) fn kind(msg: &SessionMsg) -> &'static str {
         SessionMsg::Pong { .. } => "Pong",
         SessionMsg::PermissionsChanged(_) => "PermissionsChanged",
         SessionMsg::Close { .. } => "Close",
+        SessionMsg::FileAck { .. } => "FileAck",
         #[allow(unreachable_patterns)] // variants appended to the protocol later
         _ => "Other",
     }

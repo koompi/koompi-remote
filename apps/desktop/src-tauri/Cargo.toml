@@ -4,7 +4,8 @@ description = "KOOMPI Remote desktop app (Tauri shell)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-rust-version.workspace = true
+# tauri-plugin-dialog 2.9 (the release matching tauri 2.13) needs Rust 1.94; the libraries stay at 1.92.
+rust-version = "1.94"
 publish.workspace = true
 
 [lib]
@@ -35,6 +36,8 @@ gethostname = "1"
 tauri-plugin-opener = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-single-instance = "2"
+# File transfer: the native multi-file picker, opened from Rust (`choose_files_to_send`).
+tauri-plugin-dialog = "2"
 
 [dev-dependencies]
 tempfile = "3.27"

@@ -38,7 +38,7 @@ async fn password_accept() {
     // Nothing to answer while the check is in progress (or once connected).
     assert!(matches!(viewer.service.submit_password(&snap.id, PW.into()), Err(SessionError::InvalidState(_))));
     let connected = viewer.events.state(&snap.id, SessionState::Connected).await;
-    // Viewers ask for everything but file transfer by default.
+    // Viewers ask for everything (file transfer included) by default.
     assert_eq!(connected.granted, Some(DEFAULT_REQUESTED));
     assert_eq!((connected.reason_code, connected.attempts_left), (None, None));
     // The verified host key and its fingerprint (what the app pins).
@@ -720,6 +720,7 @@ async fn api_errors() {
         identity,
         local: peer_info("Lonely"),
         host: HostPolicy::default(),
+        downloads: std::env::temp_dir(),
     };
     let (lonely, _rx) = Service::start_with(cfg, Backends::none(), fast_tuning());
     assert!(matches!(lonely.connect(host.id, None), Err(SessionError::Offline)));

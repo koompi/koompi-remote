@@ -5,12 +5,12 @@
  * (`pnpm dev`) the mock backend is loaded with a dynamic import, so it is a
  * separate chunk that the Tauri build never executes.
  */
-import type { Backend, MockControls, Unlisten } from "./backend";
+import type { Backend, FileDragEvent, MockControls, Unlisten } from "./backend";
 import type { CommandName, Commands, EventName, Events } from "./contract";
 import { tauriBackend } from "./tauri";
 
 export * from "./contract";
-export type { MockControls, Unlisten } from "./backend";
+export type { FileDragEvent, MockControls, Unlisten } from "./backend";
 
 export function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -70,6 +70,12 @@ export async function attachVideo(
     throw error instanceof Error ? error : new Error(errorMessage(error));
   }
   return handle.close;
+}
+
+/** Files dragged from Finder / File Explorer over the window (Tauri's native drag and drop). */
+export async function onFileDrag(handler: (event: FileDragEvent) => void): Promise<Unlisten> {
+  const backend = await getBackend();
+  return backend.onFileDrag(handler);
 }
 
 /** Dev controls of the mock backend; null when running inside Tauri. */

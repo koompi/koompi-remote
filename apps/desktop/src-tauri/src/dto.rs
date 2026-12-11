@@ -3,7 +3,7 @@
 //! conversions to and from the kr-session / kr-proto types.
 
 use kr_proto::session as proto;
-use kr_session::{NetStatus, PeerId, ReasonCode, Role, SessionSnapshot, SessionState as CoreState};
+use kr_session::{NetStatus, PeerId, ReasonCode, Role, SessionSnapshot, SessionState as CoreState, TransferInfo};
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// Event names (`Events` in contract.ts).
@@ -20,6 +20,8 @@ pub mod event {
     /// A menu bar item the UI handles (menu.rs).
     pub const MENU_COMMAND: &str = "menu-command";
     pub const OPEN_CHAT: &str = "open-chat";
+    pub const FILE_TRANSFER: &str = "file-transfer";
+    pub const OPEN_FILES: &str = "open-files";
 }
 
 // ---------------------------------------------------------------- shared types
@@ -114,10 +116,10 @@ pub struct Permissions {
 }
 
 impl Default for Permissions {
-    /// Default for new installs: everything M1 implements; file transfer
-    /// (phase 2) stays off until it exists.
+    /// Default for new installs: everything, file transfer included (existing
+    /// installs get it once, see `StoredSettings::normalized`).
     fn default() -> Self {
-        Self { view: true, control_input: true, clipboard: true, file_transfer: false }
+        Self { view: true, control_input: true, clipboard: true, file_transfer: true }
     }
 }
 
@@ -357,6 +359,101 @@ pub struct SessionClipboard {
 #[serde(rename_all = "camelCase")]
 pub struct IncomingCancelled {
     pub request_id: String,
+}
+
+// ---------------------------------------------------------------- file transfer
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TransferDirection {
+    Send,
+    Receive,
+}
+
+impl From<kr_session::TransferDirection> for TransferDirection {
+    fn from(d: kr_session::TransferDirection) -> Self {
+        match d {
+            kr_session::TransferDirection::Send => Self::Send,
+            kr_session::TransferDirection::Receive => Self::Receive,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TransferState {
+    Waiting,
+    Active,
+    Done,
+    Failed,
+    Cancelled,
+}
+
+impl From<kr_session::TransferState> for TransferState {
+    fn from(s: kr_session::TransferState) -> Self {
+        match s {
+            kr_session::TransferState::Waiting => Self::Waiting,
+            kr_session::TransferState::Active => Self::Active,
+            kr_session::TransferState::Done => Self::Done,
+            kr_session::TransferState::Failed => Self::Failed,
+            kr_session::TransferState::Cancelled => Self::Cancelled,
+        }
+    }
+}
+
+/// The `file-transfer` event and the result of `send_files` /
+/// `choose_files_to_send`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileTransfer {
+    pub session_id: String,
+    pub transfer_id: u32,
+    pub direction: TransferDirection,
+    pub name: String,
+    pub size: u64,
+    pub transferred: u64,
+    pub state: TransferState,
+    /// contract.ts `TransferReasonCode` (`kr_session::TransferReason::as_str`).
+    pub reason_code: Option<&'static str>,
+    /// Receive + done: the file name it was saved under. The full path stays
+    /// in Rust (`reveal_transfer`).
+    pub saved_name: Option<String>,
+}
+
+impl From<&TransferInfo> for FileTransfer {
+    fn from(t: &TransferInfo) -> Self {
+        Self {
+            session_id: t.session_id.clone(),
+            transfer_id: t.transfer_id,
+            direction: t.direction.into(),
+            name: t.name.clone(),
+            size: t.size,
+            transferred: t.transferred,
+            state: t.state.into(),
+            reason_code: t.reason.map(kr_session::TransferReason::as_str),
+            saved_name: saved_name(t),
+        }
+    }
+}
+
+/// File name of a received file's saved path (never the folder).
+pub fn saved_name(t: &TransferInfo) -> Option<String> {
+    t.saved_path.as_deref().and_then(std::path::Path::file_name).map(|n| n.to_string_lossy().into_owned())
+}
+
+/// Notification text in the UI's language (`set_notification_labels`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotificationLabels {
+    /// "{file}" is replaced by the saved file name.
+    pub file_received: String,
+}
+
+/// The `open-files` event: the user clicked a "file received" notification.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenFiles {
+    pub session_id: String,
 }
 
 // ---------------------------------------------------------------- peer ids
@@ -638,6 +735,8 @@ mod tests {
             event::AUTH_FAILED,
             event::MENU_COMMAND,
             event::OPEN_CHAT,
+            event::FILE_TRANSFER,
+            event::OPEN_FILES,
         ]
         .iter()
         .map(|s| s.to_string())
@@ -841,6 +940,91 @@ mod tests {
         assert_eq!(keys(&v), sorted(&["sessionId", "text"]));
         let v = serde_json::to_value(IncomingCancelled { request_id: "r".into() }).unwrap();
         assert_eq!(keys(&v), sorted(&["requestId"]));
+    }
+
+    fn transfer() -> TransferInfo {
+        TransferInfo {
+            session_id: "s-1".into(),
+            transfer_id: 3,
+            direction: kr_session::TransferDirection::Receive,
+            name: "report.pdf".into(),
+            size: 5_000_000_000,
+            transferred: 5_000_000_000,
+            state: kr_session::TransferState::Done,
+            reason: None,
+            saved_path: Some(["Users", "dara", "Downloads", "report (1).pdf"].iter().collect()),
+        }
+    }
+
+    #[test]
+    fn file_transfer_matches_contract() {
+        let v = serde_json::to_value(FileTransfer::from(&transfer())).unwrap();
+        let ours: std::collections::BTreeSet<String> = keys(&v).into_iter().collect();
+        assert_eq!(ours, contract_interface_keys("FileTransfer"));
+        assert_eq!(v["sessionId"], "s-1");
+        assert_eq!(v["transferId"], 3);
+        assert_eq!(v["direction"], "receive");
+        assert_eq!(v["name"], "report.pdf");
+        assert_eq!(v["size"], 5_000_000_000u64);
+        assert_eq!(v["transferred"], 5_000_000_000u64);
+        assert_eq!(v["state"], "done");
+        assert_eq!(v["reasonCode"], Value::Null);
+        // the saved name only: the folder never reaches the UI
+        assert_eq!(v["savedName"], "report (1).pdf");
+        assert!(!v.to_string().contains("dara"), "{v}");
+
+        let failed = TransferInfo {
+            direction: kr_session::TransferDirection::Send,
+            state: kr_session::TransferState::Failed,
+            reason: Some(kr_session::TransferReason::Folder),
+            transferred: 0,
+            saved_path: None,
+            ..transfer()
+        };
+        let v = serde_json::to_value(FileTransfer::from(&failed)).unwrap();
+        assert_eq!(v["direction"], "send");
+        assert_eq!(v["state"], "failed");
+        assert_eq!(v["reasonCode"], "folder");
+        assert_eq!(v["savedName"], Value::Null);
+    }
+
+    #[test]
+    fn transfer_literals_match_contract_unions() {
+        use kr_session::{TransferDirection as D, TransferReason, TransferState as S};
+        let literal = |v: Value| v.as_str().unwrap().to_string();
+        let directions: std::collections::BTreeSet<String> = [D::Send, D::Receive]
+            .into_iter()
+            .map(|d| literal(serde_json::to_value(TransferDirection::from(d)).unwrap()))
+            .collect();
+        assert_eq!(directions, contract_union("TransferDirection"));
+        let states: std::collections::BTreeSet<String> = [S::Waiting, S::Active, S::Done, S::Failed, S::Cancelled]
+            .into_iter()
+            .map(|s| literal(serde_json::to_value(TransferState::from(s)).unwrap()))
+            .collect();
+        assert_eq!(states, contract_union("TransferState"));
+        let reasons: std::collections::BTreeSet<String> =
+            TransferReason::ALL.iter().map(|r| r.as_str().to_string()).collect();
+        assert_eq!(reasons.len(), TransferReason::ALL.len());
+        assert_eq!(reasons, contract_union("TransferReasonCode"));
+    }
+
+    #[test]
+    fn notification_labels_and_open_files_match_contract() {
+        let labels: NotificationLabels = serde_json::from_value(json!({"fileReceived": "បានទទួល {file}"})).unwrap();
+        assert_eq!(labels.file_received, "បានទទួល {file}");
+        let v = serde_json::to_value(&labels).unwrap();
+        let ours: std::collections::BTreeSet<String> = keys(&v).into_iter().collect();
+        assert_eq!(ours, contract_interface_keys("NotificationLabels"));
+        assert!(serde_json::from_value::<NotificationLabels>(json!({})).is_err());
+
+        let v = serde_json::to_value(OpenFiles { session_id: "s".into() }).unwrap();
+        assert_eq!(keys(&v), sorted(&["sessionId"]));
+    }
+
+    #[test]
+    fn new_installs_allow_file_transfer() {
+        assert!(Permissions::default().file_transfer);
+        assert_eq!(proto::Permissions::from(Permissions::default()), proto::Permissions::FULL);
     }
 
     #[test]

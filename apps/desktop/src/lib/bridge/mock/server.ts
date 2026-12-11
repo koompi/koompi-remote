@@ -15,13 +15,16 @@ import type {
   Settings,
 } from "../contract";
 import { DEFAULT_LANGUAGE } from "../contract";
-import type { MockControls } from "../backend";
+import type { FileDragEvent, MockControls } from "../backend";
 import { MockEmitter } from "./emitter";
 import {
   MOCK_PASSWORD,
+  PEER_FILES,
+  PICKED_FILES,
   SCENARIO,
   defaultOsPermissions,
   defaultSettings,
+  fakeFileSize,
   fakePeerName,
   fakePeerOs,
   randomFingerprint,
@@ -30,6 +33,7 @@ import {
   seedRecent,
 } from "./seed";
 import { clearAll, load, save } from "./storage";
+import { MockTransfers, baseName } from "./transfers";
 import { MOCK_DISPLAYS, SyntheticStream } from "./videoSource";
 
 interface MockChannel {
@@ -60,7 +64,8 @@ type Handlers = {
 const IPC_DELAY_MS = 40;
 // A little longer than the UI's 30 s countdown, which answers first.
 const ACCEPT_TIMEOUT_MS = 31_000;
-const FULL_PERMISSIONS: Permissions = { view: true, controlInput: true, clipboard: true, fileTransfer: false };
+// Viewers request everything, file transfer included (§3.1), and hosts allow it by default.
+const FULL_PERMISSIONS: Permissions = { view: true, controlInput: true, clipboard: true, fileTransfer: true };
 
 const PEER_REPLIES = [
   "Hi! I can see your cursor.",
@@ -98,11 +103,22 @@ export class MockServer {
   /** Peers whose pinned key the user chose to forget (scenario 666 666 666). */
   private readonly forgottenKeys = new Set<string>();
   private authFailures = 0;
+  private readonly transfers = new MockTransfers((transfer) => this.emitter.emit("file-transfer", transfer));
+  private readonly dragHandlers = new Set<(event: FileDragEvent) => void>();
+  private picks = 0;
+  private peerFiles = 0;
 
   constructor() {
     // Settings saved before the language setting existed default to Khmer, like Rust.
     const stored: Partial<Settings> = load("settings", defaultSettings);
     this.settings = { ...defaultSettings(), ...stored, language: stored.language ?? DEFAULT_LANGUAGE };
+    // Like Rust (§3.1): existing installs get file transfer turned on once in
+    // their default permissions.
+    if (!load("fileTransferDefaultOn", () => false)) {
+      this.settings = { ...this.settings, defaultPermissions: { ...this.settings.defaultPermissions, fileTransfer: true } };
+      save("settings", this.settings);
+      save("fileTransferDefaultOn", true);
+    }
     this.contacts = load("contacts", seedContacts);
     this.recent = load("recent", seedRecent);
     this.osPermissions = load("osPermissions", defaultOsPermissions);
@@ -147,6 +163,39 @@ export class MockServer {
       const live = [...this.sessions.values()].filter((s) => s.info.state === "connected");
       const session = live.find((s) => s.info.role === "viewer") ?? live.find((s) => s.info.role === "host");
       if (session) this.peerSays(session, PEER_REPLIES[session.replies++ % PEER_REPLIES.length]);
+    },
+    peerSendsFile: (options) => {
+      const live = [...this.sessions.values()].filter((s) => s.info.state === "connected" && s.info.granted?.fileTransfer);
+      const session = options?.role
+        ? live.find((s) => s.info.role === options.role)
+        : (live.find((s) => s.info.role === "viewer") ?? live.find((s) => s.info.role === "host"));
+      if (!session) {
+        console.info("[mock] no connected session with file transfer allowed");
+        return;
+      }
+      const sample = PEER_FILES[this.peerFiles++ % PEER_FILES.length];
+      this.transfers.receive(session.info.sessionId, session.info.role, {
+        name: options?.name ?? sample.name,
+        size: options?.size ?? sample.size,
+        failWith: options?.fail,
+        failAt: options?.fail ? 0.45 : undefined,
+      });
+    },
+    failTransfer: (reason) => this.transfers.failActive(reason ?? "write_failed"),
+    peerSetsFileTransfer: (allowed) => {
+      const session = [...this.sessions.values()].find((s) => s.info.role === "viewer" && s.info.state === "connected");
+      if (!session?.info.granted) return;
+      this.update(session, { granted: { ...session.info.granted, fileTransfer: allowed } });
+      if (!allowed) this.transfers.stopAll(session.info.sessionId, "not_allowed");
+    },
+    fileDrag: (phase, options) => {
+      const x = options?.x ?? window.innerWidth / 2;
+      const y = options?.y ?? window.innerHeight / 2;
+      const names = options?.names ?? ["Quarterly report.pdf", "Screenshot 2026-12-11 at 10.42.png"];
+      const paths = names.map((name) => `/Users/me/Desktop/${name}`);
+      const event: FileDragEvent =
+        phase === "enter" || phase === "drop" ? { type: phase, paths, x, y } : phase === "over" ? { type: "over", x, y } : { type: "leave" };
+      for (const handler of this.dragHandlers) handler(event);
     },
     menuCommand: (command) => this.emitter.emit("menu-command", { command }),
     toggleNetwork: () => {
@@ -235,8 +284,44 @@ export class MockServer {
     respond_incoming: ({ requestId, accept, granted }) => this.respondIncoming(requestId, accept, granted),
     update_session_permissions: ({ sessionId, granted }) => {
       const session = this.requireSession(sessionId);
+      const revoked = session.info.granted?.fileTransfer && !granted.fileTransfer;
       this.update(session, { granted });
+      // §3.1: turning file transfer off cancels every transfer of the session.
+      if (revoked) this.transfers.stopAll(sessionId, "not_allowed");
     },
+
+    send_files: ({ sessionId, paths }) => {
+      const session = this.requireFiles(sessionId);
+      return this.transfers.send(
+        sessionId,
+        session.info.role,
+        paths.map((path) => {
+          const name = baseName(path);
+          return {
+            name,
+            size: fakeFileSize(name),
+            // A trailing separator or no extension stands for a folder; "unreadable" for a file we can't read.
+            folder: /[/\\]$/.test(path) || !name.includes("."),
+            unreadable: /unreadable/i.test(name),
+          };
+        }),
+      );
+    },
+    choose_files_to_send: ({ sessionId }) => {
+      const session = this.requireFiles(sessionId);
+      const picked = PICKED_FILES[this.picks++ % PICKED_FILES.length];
+      return this.transfers.send(sessionId, session.info.role, picked);
+    },
+    cancel_transfer: ({ sessionId, transferId }) => {
+      this.requireSession(sessionId);
+      this.transfers.cancel(sessionId, transferId);
+    },
+    reveal_transfer: ({ sessionId, transferId }) => {
+      const name = this.transfers.saved(sessionId, transferId);
+      console.info(`[mock] would show ~/Downloads/${name} in the file manager (selected, not opened)`);
+    },
+    // The browser can't show system notifications for the mock; nothing to keep.
+    set_notification_labels: () => undefined,
 
     list_recent: () => this.recent,
     remove_recent: ({ peerId }) => {
@@ -295,6 +380,24 @@ export class MockServer {
     const session = this.sessions.get(sessionId);
     if (!session) throw new Error("Unknown session");
     return session;
+  }
+
+  /** Like Rust: file commands need a connected session with `fileTransfer` granted. */
+  private requireFiles(sessionId: string): MockSession {
+    const session = this.requireSession(sessionId);
+    if (session.info.state !== "connected") throw new Error("The session is not connected");
+    if (!session.info.granted?.fileTransfer) throw new Error("File transfer is not allowed in this session");
+    return session;
+  }
+
+  onFileDrag(handler: (event: FileDragEvent) => void): () => void {
+    // One entry per subscription, like Tauri (see MockEmitter.on): StrictMode
+    // subscribes the same function twice and unsubscribes once.
+    const entry = (event: FileDragEvent) => handler(event);
+    this.dragHandlers.add(entry);
+    return () => {
+      this.dragHandlers.delete(entry);
+    };
   }
 
   private update(session: MockSession, patch: Partial<SessionInfo>) {
@@ -494,6 +597,8 @@ export class MockServer {
     this.teardown(session);
     this.update(session, { state, reason, reasonCode, attemptsLeft: null });
     this.sessions.delete(session.info.sessionId);
+    // §3.1: the session ending fails every unfinished transfer with connection_lost.
+    this.transfers.close(session.info.sessionId);
   }
 
   private endSession(sessionId: string, code: SessionReasonCode, reason: string) {

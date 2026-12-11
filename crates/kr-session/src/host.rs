@@ -18,6 +18,7 @@ use crate::session::{
     outbox_overflow, peer_closed, random_u64, recv_clipboard, rtt_ms, serve_cmds_until, sleep_until_opt,
     spawn_writer,
 };
+use crate::transfer::{Transfers, is_file_msg};
 use crate::viewer::kind;
 use crate::{
     ClipboardData, DisplayInfo, FrameStream, HostPolicy, InjectError, InputEvent, PeerId, PeerInfo, Permissions,
@@ -143,6 +144,7 @@ struct Host<'a> {
     pings: RateLimit,
     switches: RateLimit,
     keyframes: RateLimit,
+    transfers: Transfers,
 }
 
 impl<'a> Host<'a> {
@@ -153,6 +155,7 @@ impl<'a> Host<'a> {
             id,
             peer_id,
             peer_key,
+            transfers: Transfers::new(inner, id, Role::Host, out.clone()),
             out,
             phase: Phase::Hello,
             phase_since: Instant::now(),
@@ -229,6 +232,7 @@ impl<'a> Host<'a> {
                 data = recv_clipboard(&mut self.clip_rx) => if let Some(data) = data {
                     self.on_local_clipboard(data);
                 },
+                wake = self.transfers.next() => self.transfers.handle(wake),
                 _ = ping.tick() => {
                     self.out.send(SessionMsg::Ping { nonce: random_u64(), sent_ms: now_ms() });
                 },
@@ -256,6 +260,8 @@ impl<'a> Host<'a> {
             self.inner.emit(ServiceEvent::IncomingCancelled { request_id: self.id.to_string() });
         }
         self.prompt_deadline = None;
+        // Unfinished transfers fail with `connection_lost`; `.part` files go.
+        self.transfers.end();
         if self.phase == Phase::Connected && self.granted.control_input {
             // Kill switch: drop whatever this viewer still has queued.
             self.inner.backends.input.cancel_pending();
@@ -439,6 +445,7 @@ impl<'a> Host<'a> {
         self.prompt_deadline = None;
         self.inner.take_request(self.id);
         self.granted = granted;
+        self.transfers.set_allowed(granted.file_transfer);
         self.quality = self.inner.policy().default_quality;
         self.set_phase(Phase::Connected);
         self.last_sent = (0, 0, Instant::now());
@@ -516,6 +523,7 @@ impl<'a> Host<'a> {
                 text: cap_chat(text),
                 ts_ms: now_ms(),
             }),
+            msg if is_file_msg(&msg) => self.transfers.on_msg(msg),
             other => debug!(msg = kind(&other), "ignoring message"),
         }
         None
@@ -607,6 +615,8 @@ impl<'a> Host<'a> {
                 self.clip_sync = on;
                 self.refresh_clipboard();
             }
+            Some(Cmd::SendFiles(jobs)) => self.transfers.queue(jobs),
+            Some(Cmd::CancelTransfer(id)) => self.transfers.cancel(id),
             Some(_) => {}
         }
         None
@@ -624,6 +634,8 @@ impl<'a> Host<'a> {
             // Kill switch first: nothing queued may run after the revoke.
             self.inner.backends.input.cancel_pending();
         }
+        // Revoking file transfer cancels every transfer (`not_allowed`).
+        self.transfers.set_allowed(p.file_transfer);
         self.out.send(SessionMsg::PermissionsChanged(p));
         if !p.view {
             self.pump = None;

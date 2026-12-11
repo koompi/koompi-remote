@@ -64,7 +64,8 @@ function IncomingRequestContent({
     view: true,
     controlInput: request.requested.controlInput && (defaults?.controlInput ?? true),
     clipboard: request.requested.clipboard && (defaults?.clipboard ?? true),
-    fileTransfer: false,
+    // Both directions (§3.1); on when asked for and the default allows it.
+    fileTransfer: request.requested.fileTransfer && (defaults?.fileTransfer ?? true),
   }));
   // Rust auto-declines at `expiresMs`; the countdown runs to that moment.
   const [{ deadline, total }] = useState(() => {
@@ -142,9 +143,10 @@ function IncomingRequestContent({
           <PermissionSwitch
             icon={<FolderOpen className="size-4" />}
             label={t.incoming.files}
-            description={t.incoming.filesHint}
-            isSelected={false}
-            isDisabled
+            description={request.requested.fileTransfer ? t.incoming.filesHint : t.incoming.notRequested}
+            isSelected={granted.fileTransfer}
+            isDisabled={!request.requested.fileTransfer}
+            onChange={toggle("fileTransfer")}
           />
         </div>
 

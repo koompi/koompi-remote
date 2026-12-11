@@ -2,6 +2,7 @@
 //! synchronous API behind [`crate::Service`].
 
 use std::collections::{HashMap, VecDeque};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Instant;
 
@@ -11,9 +12,11 @@ use tracing::{debug, info, warn};
 
 use crate::session::{Cmd, End, Need, now_ms, random_id};
 use crate::throttle::{AuthThrottle, Failure};
+use crate::transfer::{Probe, SendJob, probe, send_name};
 use crate::{
     Backends, ConnectOptions, HostPolicy, Identity, NetStatus, PeerId, PeerInfo, Permissions, ReasonCode, Result, Role,
-    ServiceConfig, ServiceEvent, SessionError, SessionId, SessionSnapshot, SessionState, Tuning,
+    ServiceConfig, ServiceEvent, SessionError, SessionId, SessionSnapshot, SessionState, TransferDirection,
+    TransferId, TransferInfo, TransferReason, TransferState, Tuning,
 };
 
 /// Host sessions that are connected at most; further offers are refused.
@@ -26,6 +29,8 @@ const MAX_PRE_AUTH_HOST_SESSIONS: usize = 8;
 const MAX_PRE_AUTH_PER_KEY: usize = 2;
 /// argon2 verifications running at once (each takes ~19 MiB and a core).
 const PASSWORD_CHECK_SLOTS: usize = 2;
+/// Finished transfers remembered per session (for `received_file`).
+const MAX_FINISHED_TRANSFERS: usize = 100;
 
 /// Answer to an accept prompt.
 pub(crate) enum Decision {
@@ -38,6 +43,49 @@ struct Entry {
     cmd: mpsc::UnboundedSender<Cmd>,
     /// Host sessions: the viewer's key from the offer (for the per-key cap).
     offer_key: Option<[u8; 32]>,
+    transfers: TransferBook,
+}
+
+/// The last reported snapshot of a session's transfers: every live one and
+/// the last [`MAX_FINISHED_TRANSFERS`] finished ones.
+#[derive(Default)]
+struct TransferBook {
+    all: HashMap<TransferId, TransferInfo>,
+    /// Finished ids, oldest first.
+    finished: VecDeque<TransferId>,
+    /// Next id this side hands out (0 = none yet).
+    next_id: TransferId,
+}
+
+impl TransferBook {
+    /// A fresh id: odd for viewer sessions (1, 3, 5...), even for host ones.
+    fn alloc(&mut self, role: Role) -> Result<TransferId> {
+        if self.next_id == 0 {
+            self.next_id = if role == Role::Viewer { 1 } else { 2 };
+        }
+        let id = self.next_id;
+        self.next_id = id
+            .checked_add(2)
+            .ok_or_else(|| SessionError::InvalidState("no transfer ids left in this session".into()))?;
+        Ok(id)
+    }
+
+    /// Store `info` unless that transfer has already finished. `false` if ignored.
+    fn record(&mut self, info: &TransferInfo) -> bool {
+        if self.all.get(&info.transfer_id).is_some_and(|t| t.state.is_finished()) {
+            return false;
+        }
+        self.all.insert(info.transfer_id, info.clone());
+        if info.state.is_finished() {
+            self.finished.push_back(info.transfer_id);
+            while self.finished.len() > MAX_FINISHED_TRANSFERS {
+                if let Some(old) = self.finished.pop_front() {
+                    self.all.remove(&old);
+                }
+            }
+        }
+        true
+    }
 }
 
 struct State {
@@ -58,6 +106,8 @@ pub(crate) struct Inner {
     pub(crate) rdv: RendezvousHandle,
     pub(crate) backends: Backends,
     pub(crate) tuning: Tuning,
+    /// Where received files are saved.
+    pub(crate) downloads: PathBuf,
     /// Runtime captured at start, so API calls from non-Tokio threads can spawn.
     rt: tokio::runtime::Handle,
     events: mpsc::UnboundedSender<ServiceEvent>,
@@ -86,6 +136,7 @@ impl Inner {
             rdv,
             backends,
             tuning,
+            downloads: cfg.downloads,
             rt,
             events,
             state: Mutex::new(State {
@@ -146,6 +197,17 @@ impl Inner {
         if e.snap.state.is_ended() {
             return;
         }
+        // Normally the session task has already failed its transfers; this
+        // catches files queued while it was ending.
+        let mut live: Vec<TransferInfo> =
+            e.transfers.all.values().filter(|t| !t.state.is_finished()).cloned().collect();
+        live.sort_by_key(|t| t.transfer_id);
+        for mut t in live {
+            t.state = TransferState::Failed;
+            t.reason = Some(TransferReason::ConnectionLost);
+            e.transfers.record(&t);
+            self.emit(ServiceEvent::Transfer(t));
+        }
         e.snap.state = end.state;
         end.reason.apply(&mut e.snap);
         self.emit(ServiceEvent::SessionUpdated(e.snap.clone()));
@@ -192,7 +254,8 @@ impl Inner {
             granted: None,
             started_ms: now_ms(),
         };
-        st.sessions.insert(snap.id.clone(), Entry { snap: snap.clone(), cmd, offer_key });
+        let entry = Entry { snap: snap.clone(), cmd, offer_key, transfers: TransferBook::default() };
+        st.sessions.insert(snap.id.clone(), entry);
         self.emit(ServiceEvent::SessionUpdated(snap.clone()));
         (snap, cmd_rx)
     }
@@ -327,6 +390,93 @@ impl Inner {
         self.send_cmd(id, Some(Role::Host), Need::Connected, cmd)
     }
 
+    // ------------------------------------------------------------------ file transfer
+
+    /// Store a transfer snapshot reported by a session task and emit it
+    /// (under the lock, so stored state and event order agree). Updates to a
+    /// transfer that already finished are dropped.
+    pub(crate) fn transfer_update(&self, info: TransferInfo) {
+        let mut st = self.lock();
+        if let Some(e) = st.sessions.get_mut(&info.session_id)
+            && e.transfers.record(&info)
+        {
+            self.emit(ServiceEvent::Transfer(info));
+        }
+    }
+
+    pub(crate) fn send_files(&self, id: &str, paths: Vec<PathBuf>) -> Result<Vec<TransferInfo>> {
+        // File-system calls happen before the lock is taken.
+        let probes: Vec<(PathBuf, Probe)> = paths
+            .into_iter()
+            .map(|path| {
+                let probe = probe(&path);
+                (path, probe)
+            })
+            .collect();
+        let mut st = self.lock();
+        let e = st.sessions.get_mut(id).ok_or_else(|| SessionError::NotFound(id.to_string()))?;
+        check_need(&e.snap, Need::FileTransfer)?;
+        let role = e.snap.role;
+        let (mut infos, mut jobs) = (Vec::new(), Vec::new());
+        for (path, probe) in probes {
+            let (state, reason, size) = match probe {
+                Probe::File(size) => (TransferState::Waiting, None, size),
+                Probe::Folder => (TransferState::Failed, Some(TransferReason::Folder), 0),
+                Probe::Unreadable => (TransferState::Failed, Some(TransferReason::ReadFailed), 0),
+            };
+            let info = TransferInfo {
+                session_id: id.to_string(),
+                transfer_id: e.transfers.alloc(role)?,
+                direction: TransferDirection::Send,
+                name: send_name(&path),
+                size,
+                transferred: 0,
+                state,
+                reason,
+                saved_path: None,
+            };
+            e.transfers.record(&info);
+            self.emit(ServiceEvent::Transfer(info.clone()));
+            if state == TransferState::Waiting {
+                jobs.push(SendJob { info: info.clone(), path });
+            }
+            infos.push(info);
+        }
+        if !infos.is_empty() {
+            info!(session = %id, files = jobs.len(), refused = infos.len() - jobs.len(), "sending files");
+        }
+        // Connected, so the task is still reading commands; if it is just
+        // ending, `finish` fails these with `connection_lost`.
+        if !jobs.is_empty() {
+            let _ = e.cmd.send(Cmd::SendFiles(jobs));
+        }
+        Ok(infos)
+    }
+
+    pub(crate) fn cancel_transfer(&self, id: &str, transfer_id: TransferId) -> Result<()> {
+        let st = self.lock();
+        let e = st.sessions.get(id).ok_or_else(|| SessionError::NotFound(id.to_string()))?;
+        let t = e
+            .transfers
+            .all
+            .get(&transfer_id)
+            .ok_or_else(|| SessionError::NotFound(format!("transfer {transfer_id} of session {id}")))?;
+        if !t.state.is_finished() {
+            let _ = e.cmd.send(Cmd::CancelTransfer(transfer_id));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn received_file(&self, id: &str, transfer_id: TransferId) -> Option<PathBuf> {
+        let st = self.lock();
+        let t = st.sessions.get(id)?.transfers.all.get(&transfer_id)?;
+        if t.direction == TransferDirection::Receive && t.state == TransferState::Done {
+            t.saved_path.clone()
+        } else {
+            None
+        }
+    }
+
     pub(crate) fn respond_incoming(&self, request_id: &str, accept: bool, granted: Option<Permissions>) -> Result<()> {
         let tx = self
             .lock()
@@ -397,6 +547,7 @@ fn check_need(snap: &SessionSnapshot, need: Need) -> Result<()> {
                 && matches!(snap.reason_code, Some(ReasonCode::PasswordRequired | ReasonCode::WrongPassword))
         }
         Need::Clipboard => state == SessionState::Connected && snap.granted.is_some_and(|g| g.clipboard),
+        Need::FileTransfer => state == SessionState::Connected && snap.granted.is_some_and(|g| g.file_transfer),
     };
     if ok {
         return Ok(());
@@ -407,6 +558,8 @@ fn check_need(snap: &SessionSnapshot, need: Need) -> Result<()> {
         Need::Authenticating => "no password was asked for".to_string(),
         Need::Clipboard if state != SessionState::Connected => format!("the session is not connected ({state:?})"),
         Need::Clipboard => "clipboard access is not granted".to_string(),
+        Need::FileTransfer if state != SessionState::Connected => format!("the session is not connected ({state:?})"),
+        Need::FileTransfer => "file transfer is not granted".to_string(),
     };
     Err(SessionError::InvalidState(msg))
 }

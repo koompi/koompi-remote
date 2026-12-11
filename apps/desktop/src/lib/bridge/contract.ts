@@ -195,6 +195,65 @@ export interface ChatMessage {
   ts: number;
 }
 
+/**
+ * File transfer (docs/ARCHITECTURE.md §3.1). Works in both directions while the
+ * host has granted `fileTransfer`: the viewer sends to the host and the host to
+ * the viewer. Received files are saved in the Downloads folder.
+ */
+export type TransferDirection = "send" | "receive";
+/**
+ * waiting: queued, or offered and not yet accepted · active: bytes moving ·
+ * done: sent (send) / saved (receive) · failed / cancelled: see `reasonCode`.
+ */
+export type TransferState = "waiting" | "active" | "done" | "failed" | "cancelled";
+/** Why a transfer stopped. The UI translates these; Rust sends no prose. */
+export type TransferReasonCode =
+  /** this side cancelled it */
+  | "cancelled"
+  /** the other side cancelled it */
+  | "peer_cancelled"
+  /** file transfer is not granted, or was turned off during the transfer */
+  | "not_allowed"
+  /** the receiver already has its maximum of files coming in */
+  | "too_many"
+  /** a folder was chosen; only files can be sent (for now) */
+  | "folder"
+  /** the file could not be read (sender) */
+  | "read_failed"
+  /** the file could not be written, e.g. the disk is full (receiver) */
+  | "write_failed"
+  /** the other side sent something that breaks the rules (bad name, size or data) */
+  | "invalid"
+  /** the session ended before the transfer finished */
+  | "connection_lost";
+
+export interface FileTransfer {
+  sessionId: string;
+  /** Unique within a session (viewer-sent ids are odd, host-sent ids even). */
+  transferId: number;
+  direction: TransferDirection;
+  /** File name only, never a path. Receive: as offered, after cleaning. */
+  name: string;
+  /** bytes */
+  size: number;
+  /** bytes the receiver has written so far (on the send side: acknowledged, up to 512 KiB behind what was sent) */
+  transferred: number;
+  state: TransferState;
+  /** set when state is "failed" or "cancelled" */
+  reasonCode: TransferReasonCode | null;
+  /**
+   * receive + done: the name it was saved under in Downloads (may differ from
+   * `name`, e.g. "report (1).pdf"). null otherwise. The full path stays in Rust.
+   */
+  savedName: string | null;
+}
+
+/** Text for system notifications, in the UI's language (Rust holds no prose). */
+export interface NotificationLabels {
+  /** Body of the notification for a received file; "{file}" is replaced by its name. */
+  fileReceived: string;
+}
+
 export interface IncomingRequest {
   requestId: string;
   peerId: PeerIdString;
@@ -291,6 +350,27 @@ export interface Commands {
    * rebuilt each time. A no-op on Windows and Linux.
    */
   set_app_menu: { args: { menu: AppMenu }; result: void };
+
+  // ---- file transfer (§3.1); needs `fileTransfer` granted on a connected session
+  /**
+   * Send these files (absolute paths, e.g. from a drag and drop onto the remote
+   * screen) to the other side. Returns one transfer per path, in order; a folder
+   * or an unreadable path comes back already "failed" ("folder" / "read_failed").
+   * Files go one at a time per session; the rest wait.
+   */
+  send_files: { args: { sessionId: string; paths: string[] }; result: FileTransfer[] };
+  /** Open the system's multi-file picker, then send what was chosen. [] if cancelled. */
+  choose_files_to_send: { args: { sessionId: string }; result: FileTransfer[] };
+  /** Stop a waiting or active transfer (either direction). */
+  cancel_transfer: { args: { sessionId: string; transferId: number }; result: void };
+  /**
+   * Show a received, saved file in Finder / File Explorer (selected, never
+   * opened). Only for direction "receive" + state "done"; keeps working after
+   * the session ended (until the app quits). Rejects if the file was moved.
+   */
+  reveal_transfer: { args: { sessionId: string; transferId: number }; result: void };
+  /** Notification text in the UI's language; sent at start and when the language changes. */
+  set_notification_labels: { args: { labels: NotificationLabels }; result: void };
 }
 
 /** Every label of the macOS menu bar (`i18n` `menu`). */
@@ -387,6 +467,16 @@ export interface Events {
    * already brought the window forward. Open that session's chat.
    */
   "open-chat": { sessionId: string };
+  /**
+   * A transfer changed: created, state change, or progress (at most ~4 per
+   * second per transfer, and always at the end). Always the full snapshot.
+   */
+  "file-transfer": FileTransfer;
+  /**
+   * The user clicked a "file received" notification: Rust has brought the window
+   * forward. Open that session's Files panel.
+   */
+  "open-files": { sessionId: string };
 }
 
 export type EventName = keyof Events;

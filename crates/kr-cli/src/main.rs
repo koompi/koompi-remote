@@ -10,7 +10,9 @@
 //! Safe by default: a host never injects input unless `--allow-input` and
 //! never touches the clipboard unless `--clipboard`; a viewer never sends
 //! input unless `--send-test-input` (one mouse move to the screen centre) and
-//! refuses incoming sessions. The identity lives in
+//! refuses incoming sessions. Neither side allows file transfer (a host never
+//! grants it, a viewer never asks for it), so nothing is ever written to the
+//! downloads folder (the current directory). The identity lives in
 //! `default_data_dir(profile)/identity.key`, shared with the desktop app.
 //! Logs go to stderr (`RUST_LOG`, default `warn,kr_session=info`); results to stdout.
 
@@ -22,9 +24,9 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, bail};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use kr_session::{
-    Backends, HostPolicy, Identity, NetStatus, NullClipboard, NullInput, NullScreen, PeerId, PeerInfo, Permissions,
-    Quality, ReasonCode, Role, Service, ServiceConfig, ServiceEvent, SessionSnapshot, SessionState, SystemClipboard,
-    SystemInput, SystemScreen, VideoFrame, VideoSink, default_data_dir, hash_password,
+    Backends, ConnectOptions, DEFAULT_REQUESTED, HostPolicy, Identity, NetStatus, NullClipboard, NullInput, NullScreen,
+    PeerId, PeerInfo, Permissions, Quality, ReasonCode, Role, Service, ServiceConfig, ServiceEvent, SessionSnapshot,
+    SessionState, SystemClipboard, SystemInput, SystemScreen, VideoFrame, VideoSink, default_data_dir, hash_password,
 };
 use tokio::sync::mpsc;
 
@@ -190,6 +192,12 @@ fn check_password(password: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// `ServiceConfig::downloads`: the current directory (unused while file
+/// transfer stays off, see the module docs).
+fn downloads_dir() -> PathBuf {
+    std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+}
+
 fn now_ms() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
 }
@@ -331,7 +339,13 @@ async fn host(server: String, identity: Arc<Identity>, args: HostArgs) -> anyhow
         input: if args.allow_input { Arc::new(SystemInput::new()) } else { Arc::new(NullInput) },
         clipboard: if args.clipboard { Arc::new(SystemClipboard::new()) } else { Arc::new(NullClipboard::new()) },
     };
-    let cfg = ServiceConfig { server: server.clone(), identity: identity.clone(), local: local_info(args.name), host: policy };
+    let cfg = ServiceConfig {
+        server: server.clone(),
+        identity: identity.clone(),
+        local: local_info(args.name),
+        host: policy,
+        downloads: downloads_dir(),
+    };
     let (service, mut events) = Service::start(cfg, backends);
 
     println!("ID:          {}", identity.peer_id().display_grouped());
@@ -479,7 +493,8 @@ async fn view(server: String, identity: Arc<Identity>, args: ViewArgs) -> anyhow
         input: Arc::new(NullInput),
         clipboard: if args.clipboard { Arc::new(SystemClipboard::new()) } else { Arc::new(NullClipboard::new()) },
     };
-    let cfg = ServiceConfig { server, identity, local: local_info(args.name), host: policy };
+    let downloads = downloads_dir();
+    let cfg = ServiceConfig { server, identity, local: local_info(args.name), host: policy, downloads };
     let (service, mut events) = Service::start(cfg, backends);
 
     // Wait until registered with the server.
@@ -499,7 +514,11 @@ async fn view(server: String, identity: Arc<Identity>, args: ViewArgs) -> anyhow
         bail!("could not reach the server");
     }
 
-    let snap = service.connect(target, args.password.clone())?;
+    // Everything but file transfer (safe by default, see the module docs).
+    let requested = Permissions { file_transfer: false, ..DEFAULT_REQUESTED };
+    let options =
+        ConnectOptions { password: args.password.clone(), requested: Some(requested), ..ConnectOptions::default() };
+    let snap = service.connect_with(target, options)?;
     let sid = snap.id.clone();
     println!("connecting to {}", target.display_grouped());
 

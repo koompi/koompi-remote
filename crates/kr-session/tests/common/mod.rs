@@ -373,6 +373,8 @@ pub struct Node {
     pub screen: Arc<FakeScreen>,
     pub input: Arc<RecordingInput>,
     pub clip: Arc<MemClipboard>,
+    /// `ServiceConfig::downloads` (a temporary folder, deleted with the node).
+    pub downloads: tempfile::TempDir,
 }
 
 pub fn peer_info(name: &str) -> PeerInfo {
@@ -387,14 +389,28 @@ pub async fn node(server: &TestServer, name: &str, policy: HostPolicy, tuning: T
     let input = Arc::new(RecordingInput::default());
     let clip = Arc::new(MemClipboard::new());
     let backends = Backends { screen: screen.clone(), input: input.clone(), clipboard: clip.clone() };
-    let cfg = ServiceConfig { server: server.addr(), identity, local: peer_info(name), host: policy };
+    let downloads = tempfile::tempdir().unwrap();
+    let cfg = ServiceConfig {
+        server: server.addr(),
+        identity,
+        local: peer_info(name),
+        host: policy,
+        downloads: downloads.path().join("Downloads"),
+    };
     let (service, rx) = Service::start_with(cfg, backends, tuning);
     let mut events = Events::new(rx);
     events
         .wait("online", |e| matches!(e, ServiceEvent::NetStatus(NetStatus::Online(_))).then_some(()))
         .await;
     assert_eq!(service.net_status(), NetStatus::Online(id));
-    Node { service, events, id, key, screen, input, clip }
+    Node { service, events, id, key, screen, input, clip, downloads }
+}
+
+impl Node {
+    /// Where this node saves received files (created on the first one).
+    pub fn downloads_dir(&self) -> std::path::PathBuf {
+        self.downloads.path().join("Downloads")
+    }
 }
 
 pub fn password_policy(password: &str) -> HostPolicy {

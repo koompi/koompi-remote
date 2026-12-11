@@ -40,11 +40,17 @@ pub enum SessionMsg {
     Clipboard(ClipboardData),
     Chat { text: String },
 
-    // ---- file transfer (phase 2) ---------------------------------------------
+    // ---- file transfer (ARCHITECTURE §3.1), both directions while the host has
+    // granted `file_transfer`. Ids: viewer odd, host even. ---------------------
+    /// Sender: I want to send this file (`name` = base name, `size` in bytes).
     FileOffer { transfer_id: u32, name: String, size: u64 },
+    /// Receiver: ready, the temporary file exists.
     FileAccept { transfer_id: u32 },
+    /// Sender: the next bytes (`offset` contiguous from 0, `data` ≤ 256 KiB).
     FileChunk { transfer_id: u32, offset: u64, data: Vec<u8> },
+    /// Sender: every byte sent. Receiver's reply: saved under its final name.
     FileDone { transfer_id: u32 },
+    /// Either side: stop. `reason` is a transfer reason code string.
     FileCancel { transfer_id: u32, reason: String },
 
     // ---- control --------------------------------------------------------------
@@ -53,6 +59,11 @@ pub enum SessionMsg {
     /// Host granted/revoked permissions mid-session.
     PermissionsChanged(Permissions),
     Close { reason: CloseReason },
+
+    // ---- appended later: postcard numbers variants by position, so new
+    // variants go here and never move the ones above ------------------------
+    /// Receiver: bytes of a transfer written so far (flow control, §3.1).
+    FileAck { transfer_id: u32, received: u64 },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -236,5 +247,31 @@ mod tests {
         let msg = SessionMsg::Input(InputEvent::Key { code: "KeyA".into(), down: true });
         let back: SessionMsg = crate::decode(&crate::encode(&msg).unwrap()).unwrap();
         assert_eq!(msg, back);
+    }
+
+    #[test]
+    fn roundtrip_file_transfer() {
+        for msg in [
+            SessionMsg::FileOffer { transfer_id: 1, name: "report.pdf".into(), size: 64 << 30 },
+            SessionMsg::FileAccept { transfer_id: 1 },
+            SessionMsg::FileChunk { transfer_id: 1, offset: 65_536, data: vec![7; 300] },
+            SessionMsg::FileDone { transfer_id: 2 },
+            SessionMsg::FileCancel { transfer_id: 3, reason: "write_failed".into() },
+            SessionMsg::FileAck { transfer_id: 4, received: 524_288 },
+        ] {
+            let back: SessionMsg = crate::decode(&crate::encode(&msg).unwrap()).unwrap();
+            assert_eq!(msg, back);
+        }
+    }
+
+    /// Variants are numbered by position: `FileAck` comes after `Close`, so
+    /// every earlier message keeps its number (older peers still decode them).
+    #[test]
+    fn variant_numbers_are_stable() {
+        let tag = |msg: &SessionMsg| crate::encode(msg).unwrap()[0];
+        assert_eq!(tag(&SessionMsg::FileOffer { transfer_id: 0, name: String::new(), size: 0 }), 14);
+        assert_eq!(tag(&SessionMsg::FileCancel { transfer_id: 0, reason: String::new() }), 18);
+        assert_eq!(tag(&SessionMsg::Close { reason: CloseReason::UserClosed }), 22);
+        assert_eq!(tag(&SessionMsg::FileAck { transfer_id: 0, received: 0 }), 23);
     }
 }

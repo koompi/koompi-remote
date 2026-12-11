@@ -2,6 +2,7 @@ import type {
   ChatMessage,
   Contact,
   DisplayInfo,
+  FileTransfer,
   IncomingRequest,
   LocalInfo,
   OsPermissions,
@@ -20,7 +21,15 @@ export const HOME_TAB = "home";
 export type SettingsTab = "general" | "security" | "network" | "display" | "permissions" | "about";
 
 /** The session dock's popovers (at most one open). */
-export type DockPanel = "security" | "screen" | "keys";
+export type DockPanel = "security" | "screen" | "keys" | "files";
+
+/** Files dragged over the window from Finder / File Explorer (app/files.ts). */
+export interface FileDrag {
+  /** How many files (or folders) are being dragged. */
+  count: number;
+  /** The viewer session whose remote screen is under the pointer, if any. */
+  target: string | null;
+}
 
 /** Per viewer-session UI state (not part of the Rust contract). */
 export interface SessionView {
@@ -68,6 +77,12 @@ export interface AppState {
   views: Record<string, SessionView>;
   /** Host side: the incoming session whose chat drawer is open (host sessions have no tab). */
   hostChat: string | null;
+  /** File transfers per session (viewer and host), in the order they first appeared. */
+  transfers: Record<string, FileTransfer[]>;
+  /** Host side: the incoming session whose Files panel is open (from the host banner). */
+  hostFiles: string | null;
+  /** Files are being dragged over the window. */
+  fileDrag: FileDrag | null;
 
   /** Host side: pending connection requests, oldest first. */
   incoming: IncomingRequest[];
@@ -99,6 +114,9 @@ export const appStore = createStore<AppState>({
   unread: {},
   views: {},
   hostChat: null,
+  transfers: {},
+  hostFiles: null,
+  fileDrag: null,
   incoming: [],
   recent: [],
   contacts: [],

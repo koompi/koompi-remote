@@ -21,6 +21,9 @@ pub const MAX_NAME_CHARS: usize = 64;
 /// Same minimum the UI's password dialog enforces.
 pub const MIN_PASSWORD_CHARS: usize = 8;
 pub const MAX_PASSWORD_CHARS: usize = 256;
+/// [`StoredSettings::version`] of files this build writes. 1: file transfer
+/// was turned on once in the default permissions.
+pub const SETTINGS_VERSION: u32 = 1;
 
 /// `settings.json`. Unlike the UI's [`Settings`] it holds the password hash
 /// (never sent to the UI). Missing fields take their defaults; an unknown
@@ -43,6 +46,10 @@ pub struct StoredSettings {
     #[serde(default, deserialize_with = "or_default")]
     pub language: Language,
     pub accept_incoming: bool,
+    /// One-time migrations already applied ([`SETTINGS_VERSION`]). 0 in files
+    /// written before it existed (the field's own default, not the struct's).
+    #[serde(default)]
+    pub version: u32,
 }
 
 /// Deserialize `T`, or use `T::default()` if the stored value isn't valid.
@@ -66,13 +73,22 @@ impl Default for StoredSettings {
             theme: ThemePref::System,
             language: Language::Km,
             accept_incoming: true,
+            version: SETTINGS_VERSION,
         }
     }
 }
 
 impl StoredSettings {
-    /// Repair values a hand-edited or older file may hold.
+    /// Repair values a hand-edited or older file may hold, and apply the
+    /// one-time migrations (saved by `Stores::open`, so each runs once).
     pub fn normalized(mut self) -> Self {
+        if self.version < 1 {
+            // File transfer arrived: on by default, like for new installs.
+            // Once only, so a user who turns it off afterwards keeps it off.
+            log::info!("settings: file transfer turned on in the default permissions");
+            self.default_permissions.file_transfer = true;
+        }
+        self.version = self.version.max(SETTINGS_VERSION);
         self.display_name = clean_name(&self.display_name).unwrap_or_else(platform::default_display_name);
         if normalize_server(&self.server).is_err() {
             log::warn!("invalid server {:?} in settings; using {DEFAULT_SERVER}", self.server);
@@ -116,6 +132,7 @@ impl StoredSettings {
             theme: ui.theme,
             language: ui.language,
             accept_incoming: ui.accept_incoming,
+            version: self.version,
         })
     }
 
@@ -437,6 +454,67 @@ mod tests {
         assert!(validate_password("12345678").is_ok());
         assert!(validate_password("ពាក្យសម្ងាត់").is_ok());
         assert!(validate_password(&"x".repeat(MAX_PASSWORD_CHARS + 1)).is_err());
+    }
+
+    #[test]
+    fn file_transfer_is_turned_on_once_for_existing_installs() {
+        let old: StoredSettings = serde_json::from_str(
+            r#"{"displayName": "Front desk", "defaultPermissions":
+                {"view": true, "controlInput": false, "clipboard": true, "fileTransfer": false}}"#,
+        )
+        .unwrap();
+        assert_eq!(old.version, 0);
+        let migrated = old.normalized();
+        assert_eq!(migrated.version, SETTINGS_VERSION);
+        assert_eq!(
+            migrated.default_permissions,
+            Permissions { view: true, control_input: false, clipboard: true, file_transfer: true },
+            "only file transfer changes"
+        );
+        assert_eq!(migrated.display_name, "Front desk");
+
+        // The user turns it off: it stays off, through saves and restarts.
+        let mut incoming = ui("example.org");
+        incoming.default_permissions.file_transfer = false;
+        let off = migrated.with_ui(incoming).unwrap();
+        assert_eq!(off.version, SETTINGS_VERSION);
+        let saved = serde_json::to_string(&off).unwrap();
+        assert!(saved.contains(r#""version":1"#), "{saved}");
+        let reloaded: StoredSettings = serde_json::from_str(&saved).unwrap();
+        assert!(!reloaded.normalized().default_permissions.file_transfer);
+
+        // New installs have it on and need no migration.
+        let fresh = StoredSettings::default();
+        assert!(fresh.default_permissions.file_transfer);
+        assert_eq!(fresh.version, SETTINGS_VERSION);
+        // A file from a newer build keeps its version.
+        let newer = StoredSettings { version: SETTINGS_VERSION + 1, ..fresh };
+        assert_eq!(newer.normalized().version, SETTINGS_VERSION + 1);
+    }
+
+    #[test]
+    fn stores_open_saves_the_migration() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let old = r#"{"defaultPermissions":
+            {"view": true, "controlInput": true, "clipboard": true, "fileTransfer": false}}"#;
+        std::fs::write(&path, old).unwrap();
+        let stores = crate::state::Stores::open(dir.path());
+        assert!(stores.settings.get().default_permissions.file_transfer);
+        let on_disk: StoredSettings = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(on_disk.version, SETTINGS_VERSION);
+        assert!(on_disk.default_permissions.file_transfer);
+
+        // Off by the user, then the app restarts: still off.
+        stores
+            .settings
+            .update(|s| {
+                s.default_permissions.file_transfer = false;
+                Ok(())
+            })
+            .unwrap();
+        let reopened = crate::state::Stores::open(dir.path());
+        assert!(!reopened.settings.get().default_permissions.file_transfer);
     }
 
     #[test]

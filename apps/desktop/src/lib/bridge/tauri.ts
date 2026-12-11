@@ -1,5 +1,6 @@
 import { Channel, invoke as tauriInvoke, type InvokeArgs } from "@tauri-apps/api/core";
 import { listen as tauriListen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import type { Backend } from "./backend";
 
 /** Raw channel payloads arrive as ArrayBuffer; tolerate JSON byte arrays too. */
@@ -22,6 +23,26 @@ export const tauriBackend: Backend = {
 
   listen(event, handler) {
     return tauriListen<Parameters<typeof handler>[0]>(event, (e) => handler(e.payload));
+  },
+
+  // The webview's native drag and drop: Tauri reports positions in physical
+  // pixels from the webview's top left; the UI works in CSS pixels.
+  onFileDrag(handler) {
+    return getCurrentWebview().onDragDropEvent(({ payload }) => {
+      const ratio = window.devicePixelRatio || 1;
+      switch (payload.type) {
+        case "enter":
+        case "drop":
+          handler({ type: payload.type, paths: payload.paths, x: payload.position.x / ratio, y: payload.position.y / ratio });
+          break;
+        case "over":
+          handler({ type: "over", x: payload.position.x / ratio, y: payload.position.y / ratio });
+          break;
+        case "leave":
+          handler({ type: "leave" });
+          break;
+      }
+    });
   },
 
   createVideoChannel(onPacket) {

@@ -27,6 +27,9 @@ pub(crate) enum Cmd {
     ClipboardText(String),
     ClipboardSync(bool),
     Permissions(Permissions),
+    /// Files to send (already registered with the service as `Waiting`).
+    SendFiles(Vec<crate::transfer::SendJob>),
+    CancelTransfer(crate::TransferId),
     Disconnect,
 }
 
@@ -38,6 +41,8 @@ pub(crate) enum Need {
     Authenticating,
     /// Connected and `clipboard` granted.
     Clipboard,
+    /// Connected and `file_transfer` granted.
+    FileTransfer,
 }
 
 // ------------------------------------------------------------------ reasons
