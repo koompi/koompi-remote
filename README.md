@@ -18,6 +18,19 @@ pnpm tauri dev                         # desktop app
 pnpm dev                               # UI only, in a browser, with a mock backend
 ```
 
+## Installers
+
+- **macOS**: `cd apps/desktop && pnpm tauri build` on a Mac (`.app` and `.dmg` in
+  `target/release/bundle/`).
+- **Windows (x64)**: `packaging/windows/build-in-docker.sh` on macOS or Linux with Docker
+  gives `packaging/windows/out/KOOMPI_Remote_x.y.z_x64-setup.exe`: MinGW cross-build packed
+  by Tauri's NSIS bundler, the same approach as KOOMPI Lab. The first run takes about
+  10 minutes, later ones a few. `packaging/windows/build-in-docker.sh check` runs Windows
+  clippy only. `.github/workflows/build-windows.yml` builds the same on GitHub's Windows
+  runners (adds an `.msi`).
+- Neither is code-signed yet: macOS needs right-click › Open the first time, Windows
+  SmartScreen needs More info › Run anyway.
+
 ## Running the server behind an HTTPS proxy
 
 `kr-server` can also serve both services over WebSocket on one plain-HTTP port, so it
@@ -66,3 +79,15 @@ real is captured, injected or put on the clipboard):
 KR_REMOTE_SERVER=wss://koompiremote-nid5.public.koompi.cloud \
     cargo test -p kr-session --test remote_smoke -- --ignored --nocapture
 ```
+
+## Licence
+
+KOOMPI Remote's code is dual-licensed under [MIT](LICENSE-MIT) or
+[Apache-2.0](LICENSE-APACHE), at your option. Two exceptions:
+
+- The KOOMPI and KOOMPI Remote names, logos and icons (`apps/desktop/src/assets/brand/`,
+  `apps/desktop/src-tauri/icons/`) are KOOMPI's trademarks and are not licensed for
+  reuse; a fork must use its own name and logo.
+- The Kbach Khmer ornaments (`apps/desktop/src/assets/kbach/`) are © Suon May Sophanith,
+  used in KOOMPI Remote with the author's permission
+  ([ATTRIBUTION.md](apps/desktop/src/assets/kbach/ATTRIBUTION.md)).

@@ -10,8 +10,11 @@ faint outline flower.
 by the app yet.
 
 The collection is offered free "for logos, branding, crafts, and creative projects"; it has
-no formal license text. Before a public release, get written permission from the author
-for redistribution inside KOOMPI Remote. The app credits the author in Settings › About.
+no formal license text. KOOMPI has the author's permission to redistribute them inside
+KOOMPI Remote (confirmed by the project owner on 2026-12-11, before the first public
+release). They are not covered by the repository's MIT/Apache-2.0 licence: reuse outside
+KOOMPI Remote needs the author's own permission. The app credits the author in
+Settings › About.
 
 Files are unmodified except where noted in the component that renders them (colour and
 stroke are applied at render time).

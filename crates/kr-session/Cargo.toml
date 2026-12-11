@@ -3,6 +3,7 @@ name = "kr-session"
 description = "KOOMPI Remote host/viewer session state machines (used by the desktop app and CLI)"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 

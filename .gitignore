@@ -18,3 +18,5 @@ kr-data/
 .impeccable/hook.cache.json
 .impeccable/mocks/
 .impeccable/questions/
+# Installers built by packaging/*/build-in-docker.sh
+packaging/*/out/

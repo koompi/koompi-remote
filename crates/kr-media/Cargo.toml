@@ -3,6 +3,7 @@ name = "kr-media"
 description = "KOOMPI Remote screen capture, change detection and video encoding"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
