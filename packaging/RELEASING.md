@@ -1,9 +1,11 @@
 # Releasing KOOMPI Remote
 
-Installed apps (0.1.5 and later) update themselves from `updates/latest.json` on `main`
-(docs/ARCHITECTURE.md §5.5, `apps/desktop/src-tauri/src/updater.rs`). An update reaches
-users only when that file changes, so the order is: build, publish the release, test it,
-then commit the manifest.
+Installed apps (0.1.5 and later) update themselves (docs/ARCHITECTURE.md §5.5,
+`apps/desktop/src-tauri/src/updater.rs`). Versions after 0.1.5 ask KOOMPI's admin first
+(`https://dash.lab.koompi.com/api/public/remote/latest.json`, the onelab repository) and
+read `updates/latest.json` on `main` only when the admin can't be reached or fails;
+0.1.5 itself reads only that file. So the order is: build, publish the release, test it,
+commit the manifest, then import the release on the admin.
 
 ## Once per release machine
 
@@ -45,13 +47,27 @@ Then:
 
 1. Test the release: install the `.dmg` and the setup by hand; check that every `url` in
    `updates/latest.json` downloads (`curl -sIL <url> | grep -i '^HTTP'`).
-2. Commit `updates/latest.json` and push it to `main`. Installed apps find the update at
-   their next check (10 s after start, then every 6 hours, or Settings › About › Check for
-   updates), download it in the background, and install it when the user says so.
-3. Close the shell that sourced `signing-env.sh` (or `unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD`).
+2. Commit `updates/latest.json` and push it to `main`. Apps that read it (0.1.5, and newer
+   ones while the admin can't be reached) find the update at their next check (10 s after
+   start, then every 6 hours, or Settings › About › Check for updates), download it in the
+   background, and install it when the user says so.
+3. Import the release on the admin: as a super admin, KOOMPI Remote › Releases › Import
+   from GitHub, which reads `updates/latest.json` from `main`. Apps that reach the admin
+   get the update from their next check.
+4. Close the shell that sourced `signing-env.sh` (or `unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD`).
+
+Pausing a release: a super admin can pause it on the admin's Releases page, and the admin
+offers the newest release that isn't paused instead (`204 No Content`, no update, when
+every release is paused; before any release is imported it answers `404` and apps go on to
+GitHub). That stops only the apps that reach the admin. 0.1.5 reads only GitHub, and while
+the admin is unreachable every app gets `updates/latest.json`, so to stop a bad release
+fully, also commit the previous `updates/latest.json` back to `main` (apps that already
+installed it stay on it until a newer release).
 
 Notes:
 
+- Keep committing `updates/latest.json` for every release: 0.1.5 reads nothing else, it is
+  every app's fallback while the admin is unreachable, and the admin imports from it.
 - The CI workflow (`.github/workflows/build-windows.yml`) has no key and builds without
   updater signatures: its installers are for testing, never for the manifest.
 - Without the key in the environment, `build-in-docker.sh` builds an unsigned setup and

@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "updated": "2026-12-12",
+  "products": [
+    {
+      "id": "lab",
+      "group": "software",
+      "name": "OneLab Control",
+      "url": "https://koompi.com/koompi/lab",
+      "tile": {
+        "accent": "#1F4BF0",
+        "star": "#FFFFFF"
+      },
+      "text": {
+        "en": {
+          "description": "A teacher console for school computer labs. See every student screen, lock the room and open websites in one click. Works offline on the school network, in Khmer and English.",
+          "facts": [
+            "Free for up to 5 PCs",
+            "Windows, macOS and Linux"
+          ]
+        },
+        "km": {
+          "description": "កម្មវិធីគ្រប់គ្រងបន្ទប់កុំព្យូទ័រសាលារៀនសម្រាប់គ្រូ។ មើលអេក្រង់សិស្សទាំងអស់ ចាក់សោកុំព្យូទ័រក្នុងបន្ទប់ និងបើកគេហទំព័រដោយចុចតែម្ដង។ ដំណើរការលើបណ្ដាញសាលាដោយគ្មានអ៊ីនធឺណិត មានទាំងភាសាខ្មែរ និងអង់គ្លេស។",
+          "facts": [
+            "ឥតគិតថ្លៃរហូតដល់ 5 កុំព្យូទ័រ",
+            "Windows, macOS និង Linux"
+          ]
+        }
+      }
+    },
+    {
+      "id": "os",
+      "group": "software",
+      "name": "KOOMPI OS",
+      "url": "https://koompi.com/koompi/os",
+      "tile": {
+        "accent": "#08101C",
+        "star": "#FFFFFF"
+      },
+      "text": {
+        "en": {
+          "description": "KOOMPI's open, Linux-based operating system, with immutable and mutable modes, smart updates and an app store.",
+          "facts": [
+            "Beta",
+            "Free to download"
+          ]
+        },
+        "km": {
+          "description": "ប្រព័ន្ធប្រតិបត្តិការបើកចំហរបស់ KOOMPI ដែលផ្អែកលើ Linux មានទាំងទម្រង់មិនអាចកែប្រែ (Immutable) និងអាចកែប្រែបាន (Mutable) ព្រមទាំងការអាប់ដេតឆ្លាតវៃ និងឃ្លាំងកម្មវិធី។",
+          "facts": [
+            "កំណែសាកល្បង (Beta)",
+            "ទាញយកឥតគិតថ្លៃ"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloud",
+      "group": "software",
+      "name": "KOOMPI Cloud",
+      "url": "https://koompi.cloud",
+      "tile": {
+        "accent": "#6F4EC0",
+        "star": "#FFFFFF"
+      },
+      "text": {
+        "en": {
+          "description": "Apps, databases and servers, hosted for you by KOOMPI.",
+          "facts": []
+        },
+        "km": {
+          "description": "កម្មវិធី មូលដ្ឋានទិន្នន័យ និងម៉ាស៊ីនមេ ដែល KOOMPI ផ្ដល់សេវាបង្ហោះជូនអ្នក។",
+          "facts": []
+        }
+      }
+    },
+    {
+      "id": "onelab",
+      "group": "schools",
+      "name": "KOOMPI OneLab",
+      "url": "https://koompi.com/koompi/onelab",
+      "fromUsd": 470,
+      "text": {
+        "en": {
+          "description": "A complete computer lab for your school: KOOMPI Ministations, an offline content server, Wi-Fi, OneLab Control and a free ICT curriculum, set up by the KOOMPI team.",
+          "facts": [
+            "Installed in Phnom Penh and provinces"
+          ]
+        },
+        "km": {
+          "description": "បន្ទប់កុំព្យូទ័រពេញលេញសម្រាប់សាលារបស់អ្នក រួមមាន KOOMPI Ministation ម៉ាស៊ីនមេមាតិកាប្រើដោយគ្មានអ៊ីនធឺណិត Wi-Fi, OneLab Control និងកម្មវិធីសិក្សា ICT ឥតគិតថ្លៃ ដែលដំឡើងដោយក្រុមការងារ KOOMPI។",
+          "facts": [
+            "ដំឡើងនៅភ្នំពេញ និងតាមខេត្ត"
+          ]
+        }
+      }
+    },
+    {
+      "id": "ministation",
+      "group": "computers",
+      "name": "KOOMPI Ministation",
+      "url": "https://koompi.com/koompi/ministation/overview",
+      "fromUsd": 470,
+      "text": {
+        "en": {
+          "description": "A 24-inch all-in-one computer for offices, classrooms and home.",
+          "facts": [
+            "Intel N150",
+            "16 GB memory",
+            "256 GB SSD"
+          ]
+        },
+        "km": {
+          "description": "កុំព្យូទ័រ All-in-One ទំហំ 24 អ៊ីញ សម្រាប់ការិយាល័យ ថ្នាក់រៀន និងគេហដ្ឋាន។",
+          "facts": [
+            "Intel N150",
+            "RAM 16 GB",
+            "256 GB SSD"
+          ]
+        }
+      }
+    },
+    {
+      "id": "miniv2",
+      "group": "computers",
+      "name": "KOOMPI Mini v2",
+      "url": "https://koompi.com/koompi/miniv2/overview",
+      "fromUsd": 380,
+      "text": {
+        "en": {
+          "description": "The second-generation KOOMPI Mini, a small PC in a 115 mm box.",
+          "facts": [
+            "Intel N150",
+            "16 GB memory",
+            "256 GB SSD"
+          ]
+        },
+        "km": {
+          "description": "KOOMPI Mini ជំនាន់ទី 2 កុំព្យូទ័រខ្នាតតូចទំហំត្រឹម 115 mm។",
+          "facts": [
+            "Intel N150",
+            "RAM 16 GB",
+            "256 GB SSD"
+          ]
+        }
+      }
+    },
+    {
+      "id": "monitor",
+      "group": "computers",
+      "name": "KOOMPI Monitor",
+      "url": "https://koompi.com/koompi/monitor",
+      "fromUsd": 199,
+      "text": {
+        "en": {
+          "description": "A 24-inch IPS display at 1080p, for more documents and projects on screen at once.",
+          "facts": []
+        },
+        "km": {
+          "description": "អេក្រង់ IPS ទំហំ 24 អ៊ីញ កម្រិតច្បាស់ 1080p សម្រាប់បើកឯកសារ និងការងារច្រើនក្នុងពេលតែមួយ។",
+          "facts": []
+        }
+      }
+    }
+  ]
+}

@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-12-10",
+  "updated": "2026-12-12",
   "apps": [
     {
       "id": "lab",
-      "name": "KOOMPI Lab",
+      "name": "OneLab Control",
       "accent": "#1F4BF0",
       "star": "#FFFFFF",
       "tagline": {

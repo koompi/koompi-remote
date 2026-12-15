@@ -26,7 +26,7 @@ pnpm dev                               # UI only, in a browser, with a mock back
   [packaging/RELEASING.md](packaging/RELEASING.md).
 - **Windows (x64)**: `packaging/windows/build-in-docker.sh` on macOS or Linux with Docker
   gives `packaging/windows/out/KOOMPI_Remote_x.y.z_x64-setup.exe`: MinGW cross-build packed
-  by Tauri's NSIS bundler, the same approach as KOOMPI Lab. The first run takes about
+  by Tauri's NSIS bundler, the same approach as OneLab Control (formerly KOOMPI Lab). The first run takes about
   10 minutes, later ones a few. `packaging/windows/build-in-docker.sh check` runs Windows
   clippy only. `.github/workflows/build-windows.yml` builds the same on GitHub's Windows
   runners (adds an `.msi`).

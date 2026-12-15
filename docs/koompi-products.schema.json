@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KOOMPI products list",
+  "description": "What KOOMPI makes, shown on KOOMPI Remote's KOOMPI products page in three groups (software, schools, computers), in Khmer and English. Super admins edit it on KOOMPI's admin; the app downloads it at most once a day. The app checks every entry with these rules and drops one that breaks a rule; it ignores the whole document for a wrong schemaVersion, an unknown top-level key, a malformed `updated`, no `products` array, 0 or more than 24 entries, or no entry left. Serve it compact, as UTF-8, at most 64 KB, or the app ignores it. Author both languages; KOOMPI Remote tolerates a product with one language (shown for both) and rejects control/bidi characters, duplicate ids and redirects.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "products"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "updated": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "The day of the last change, YYYY-MM-DD."
+    },
+    "products": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 24,
+      "description": "In page order; within each group the app keeps this order. A group with no products has no section.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "group",
+          "name",
+          "url",
+          "text"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,32}$",
+            "description": "Unique; a repeated id keeps its first entry."
+          },
+          "group": {
+            "enum": [
+              "software",
+              "schools",
+              "computers"
+            ],
+            "description": "The page's section."
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^(KOOMPI|OneLab) [A-Za-z0-9 ]{1,32}$",
+            "description": "KOOMPI plus a plain word (branded house); shown in Latin script in both languages."
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^https://(([a-z0-9-]+\\.)*koompi\\.com|koompi\\.cloud)(/[^\\s]*)?$",
+            "description": "The product's page: https on koompi.com or a subdomain, or koompi.cloud itself; no port, no user name."
+          },
+          "tile": {
+            "type": "object",
+            "required": [
+              "accent",
+              "star"
+            ],
+            "additionalProperties": false,
+            "description": "Software only (ignored for other groups): the KOOMPI star in `star` on a tile in `accent`, as in More from KOOMPI. The star on the accent must reach 4.5:1.",
+            "properties": {
+              "accent": {
+                "$ref": "#/$defs/colour",
+                "description": "Product accent from the brand guide."
+              },
+              "star": {
+                "$ref": "#/$defs/colour"
+              }
+            }
+          },
+          "fromUsd": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "description": "Starting price in US dollars: 'From $X', or for schools 'From $X per Ministation'."
+          },
+          "text": {
+            "type": "object",
+            "required": [
+              "en",
+              "km"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "en": {
+                "$ref": "#/$defs/text"
+              },
+              "km": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "colour": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "line": {
+      "type": "string",
+      "pattern": "^[^\\s\\u0000-\\u001F\\u007F-\\u009F\\u202A-\\u202E\\u2066-\\u2069\\uFEFF]([^\\u0000-\\u001F\\u007F-\\u009F\\u202A-\\u202E\\u2066-\\u2069\\uFEFF]*[^\\s\\u0000-\\u001F\\u007F-\\u009F\\u202A-\\u202E\\u2066-\\u2069\\uFEFF])?$",
+      "description": "Plain text on one line, trimmed: no control characters, bidi overrides or isolates, or U+FEFF. Lengths count characters (code points)."
+    },
+    "text": {
+      "type": "object",
+      "required": [
+        "description",
+        "facts"
+      ],
+      "additionalProperties": false,
+      "description": "A product's words in one language.",
+      "properties": {
+        "description": {
+          "type": "string",
+          "$ref": "#/$defs/line",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "One or two sentences."
+        },
+        "facts": {
+          "type": "array",
+          "maxItems": 4,
+          "description": "Short tags under the description (may be empty).",
+          "items": {
+            "type": "string",
+            "$ref": "#/$defs/line",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        }
+      }
+    }
+  }
+}

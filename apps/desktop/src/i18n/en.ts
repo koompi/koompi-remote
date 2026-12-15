@@ -94,17 +94,18 @@ export const en = {
     /** Home strip promoting other KOOMPI software (lib/koompiApps.ts). */
     title: "More from KOOMPI",
     planned: "Planned",
-    hide: "Hide",
     previous: "Previous",
     next: "Next",
-    hidden: "Hidden from Home. Turn it back on in Settings › General.",
     /** The whole item is one button; `tagline` comes without its final full stop. */
     itemLabel: (name: string, tagline: string, planned: boolean) =>
       `${name}: ${tagline}.${planned ? " Planned." : ""} Opens in your browser.`,
   },
 
   products: {
-    /** The KOOMPI products page (features/products/ProductsView.tsx), in the Home tab. */
+    /**
+     * The KOOMPI products page (features/products/ProductsView.tsx), in the Home tab.
+     * Each product's description and facts are in the products list (lib/koompiProducts.ts).
+     */
     seeAll: "See all",
     /** Contains the visible "See all", so speech control finds it. */
     seeAllLabel: "See all KOOMPI products",
@@ -118,45 +119,13 @@ export const en = {
     computers: "Computers",
     from: (usd: number) => `From $${usd}`,
     perMinistation: (usd: number) => `From $${usd} per Ministation`,
-    pricesNote: "Starting prices in US dollars, as koompi.com listed them in December 2026. The website has today's prices.",
+    /** Under the last section when a product shows a price. The list can change online, so no date. */
+    pricesNote: "Starting prices in US dollars. The website has today's prices.",
     estimate: "Get an estimate",
     visitSite: "Visit koompi.com",
     /** Each card is one button; its description is read after this. */
     cardLabel: (name: string, price: string | null, host: string) =>
       `${name}${price ? `, ${price}` : ""}. Opens ${host} in your browser.`,
-    /** Facts from koompi.com (data/koompiProducts.ts); brand names stay in Latin script. */
-    items: {
-      lab: {
-        description:
-          "A teacher console for school computer labs. See every student screen, lock the room and open websites in one click. Works offline on the school network, in Khmer and English.",
-        facts: ["Free for up to 5 PCs", "Windows, macOS and Linux"],
-      },
-      os: {
-        description: "KOOMPI's open, Linux-based operating system, with immutable and mutable modes, smart updates and an app store.",
-        facts: ["Beta", "Free to download"],
-      },
-      cloud: {
-        description: "Apps, databases and servers, hosted for you by KOOMPI.",
-        facts: [] as string[],
-      },
-      onelab: {
-        description:
-          "A complete computer lab for your school: KOOMPI Ministations, an offline content server, Wi-Fi, KOOMPI Lab and a free ICT curriculum, set up by the KOOMPI team.",
-        facts: ["Installed in Phnom Penh and the provinces"],
-      },
-      ministation: {
-        description: "A 24-inch all-in-one computer for offices, classrooms and home.",
-        facts: ["Intel N150", "16 GB memory", "256 GB SSD"],
-      },
-      miniv2: {
-        description: "The second-generation KOOMPI Mini, a small PC in a 115 mm box.",
-        facts: ["Intel N150", "16 GB memory", "256 GB SSD"],
-      },
-      monitor: {
-        description: "A 24-inch IPS display at 1080p, for more documents and projects on screen at once.",
-        facts: [] as string[],
-      },
-    },
   },
 
   recent: {

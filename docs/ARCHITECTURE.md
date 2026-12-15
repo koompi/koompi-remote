@@ -615,13 +615,30 @@ so two app instances get two different PeerIds against one local server.
 Installed apps update themselves with tauri-plugin-updater, used from Rust only (no
 updater capability for the webview).
 
-- **Manifest**: `https://raw.githubusercontent.com/koompi/koompi-remote/main/updates/latest.json`
-  (Tauri's static JSON: `version`, `notes`, `pub_date`, `platforms` with
+- **Manifest**: Tauri's static JSON (`version`, `notes`, `pub_date`, `platforms` with
   `darwin-aarch64` and `windows-x86_64`, each `{ signature, url }`, the URLs pointing
-  at the GitHub release assets). It lives in the repo, not in a release, so
-  pre-releases work and an update only reaches users when that file changes:
-  publish the release, test it, then commit the new `updates/latest.json`.
-  `packaging/update-manifest.py` writes it from the built `.sig` files.
+  at the GitHub release assets), from two endpoints tried in order
+  (`plugins.updater.endpoints`):
+  1. `https://dash.lab.koompi.com/api/public/remote/latest.json`, served by KOOMPI's admin
+     (the onelab repository). A super admin imports each release on its KOOMPI Remote ›
+     Releases page ("Import from GitHub" reads `updates/latest.json` from `main`) and can
+     pause it there. Before any release is imported it answers `404`, so apps go on to
+     GitHub; with every release paused it answers `204 No Content` (no update).
+  2. `https://raw.githubusercontent.com/koompi/koompi-remote/main/updates/latest.json`, the
+     file in the repo, written by `packaging/update-manifest.py` from the built `.sig`
+     files. 0.1.5 reads only this one (earlier versions have no updater).
+
+  The plugin moves on to GitHub only when the admin fails (unreachable, an error status,
+  JSON that is not a manifest, the admin's 404 before its first import); a manifest or a 204
+  ends the check. A `200` whose body is
+  not JSON fails the check without trying GitHub, so the admin answers with the manifest,
+  204 or an error status, never an HTML page. Either source only says where the update is:
+  the download must still carry the KOOMPI Remote signature (below). `updates/latest.json`
+  lives in the repo, not in a release, so pre-releases work and an update only reaches users
+  when it changes: publish the release, test it, commit `updates/latest.json` (0.1.5, and
+  every app while the admin is unreachable, now get it), then import it on the admin (newer
+  apps get it). Pausing on the admin stops only apps that reach it; to stop a bad release
+  fully, also restore the previous `updates/latest.json`. See `packaging/RELEASING.md`.
 - **Signing**: every update is signed with the KOOMPI Remote updater key (minisign,
   `pnpm tauri signer generate`); the public key is in tauri.conf.json
   (`plugins.updater.pubkey`) and the app refuses anything else
@@ -754,14 +771,17 @@ software (Lab, Cloud, OS), driven by JSON so the list can change without code.
   the list: `koompiArt(id)` in `lib/koompiApps.ts` maps known ids to illustrations bundled in
   `apps/desktop/src/assets/koompi-apps/` (16:9, 960×540 WebP); an id without art shows its tile.
   Art is never downloaded, so the online list cannot add pictures.
-- **Online copy:** set `VITE_KOOMPI_APPS_URL` at build time to an https address on koompi.com or a
-  subdomain (CSP `connect-src` allows only those). Unset = no request, built-in list only. The server
+- **Online copy:** `VITE_KOOMPI_APPS_URL`, read at build time, must be an https address on koompi.com or
+  a subdomain (CSP `connect-src` allows only those). Unset = no request, built-in list only. Release
+  builds take it from `apps/desktop/.env.production`: `https://dash.lab.koompi.com/api/public/koompi-apps.json`,
+  served by KOOMPI's admin (the onelab repository, owner decision 2026-12-11), where super admins edit
+  the list on KOOMPI Remote › More from KOOMPI. `pnpm dev` doesn't read that file, so development makes no request. The server
   must send `Access-Control-Allow-Origin: *` (or the Tauri origins) for that file. The app fetches at most
   once per 24 h, plain GET with no identifiers, 5 s timeout, 64 KB cap; it validates every entry (schema
   rules plus star-on-accent contrast ≥ 4.5:1 and https koompi.com links only), drops bad entries, keeps
   the last good copy in localStorage, and falls back to the built-in list.
 - **App tolerance beyond the schema:** a tagline in one language is shown for both; taglines with control or bidi characters, duplicate ids and redirects are rejected. Author files to the schema (both languages).
-- **Hidden state** is a UI preference stored only on the device (localStorage `kr.koompiApps.hidden`), not a Rust setting; the cache is `kr.koompiApps.v1`.
+- **Always shown:** the strip can't be hidden (owner, 2026-12-12: KOOMPI promotes its products there). Until 0.1.6 a Hide button stored `kr.koompiApps.hidden` in localStorage; the app now clears that key. The cache is `kr.koompiApps.v1`.
 - **Links** open in the default browser through `tauri-plugin-opener`, whose capability allows only
   `https://koompi.com` and `https://*.koompi.com`.
 - **Layout:** the section shows from the first launch, offline and during setup included (owner, 2026-12-10:
@@ -772,11 +792,49 @@ software (Lab, Cloud, OS), driven by JSON so the list can change without code.
   sizes the devices panel to the first screen as if the strip were not there (`--devices-room`), so the
   strip never costs the tiles. Where the fold lands inside the strip it is nudged to fall above it, under
   its whole header, or 32px or more into the art (plates trimmed by at most 24px, or the panel grown via
-  `--devices-fill`). The user can hide it, and Settings › General brings it back. See all opens the KOOMPI
+  `--devices-fill`). It can't be hidden. See all opens the KOOMPI
   products page.
-- **To add a product:** add an entry (KOOMPI + one plain word, a reserved accent from the brand guide,
-  Khmer and English taglines ≤ 90 characters, a koompi.com link) to the online file; update the built-in
-  copy at the next release.
+- **To add a product:** add it on the admin's KOOMPI Remote › More from KOOMPI page (KOOMPI or OneLab + one plain word, a
+  reserved accent from the brand guide, Khmer and English taglines ≤ 90 characters, a koompi.com link;
+  the admin refuses what the app would drop). At each release, refresh the built-in copy from the
+  online file.
+
+### 6.3 KOOMPI products page (products list)
+
+The KOOMPI products page (`features/products/ProductsView.tsx`: See all on Home, View › KOOMPI
+Products, Settings › About) lists what KOOMPI makes in three groups: software, schools, computers.
+Owner decision 2026-12-11: like More from KOOMPI, it is driven by JSON that can change online.
+
+- **Data:** one document with both languages; schema `docs/koompi-products.schema.json`, built-in
+  copy `apps/desktop/src/data/koompi-products.json`, read by `lib/koompiProducts.ts`. Each product has
+  `id`, `group`, `name` (KOOMPI + a plain word), `url` (https on koompi.com or a subdomain, or
+  koompi.cloud itself), an optional `tile` (star on accent, ≥ 4.5:1; used for software only; schools
+  keep the neutral icon tile, computers none), an optional `fromUsd` (whole dollars: "From $X", for
+  schools "per Ministation") and `text.en` / `text.km` (`description` ≤ 300 characters, up to 4
+  `facts` ≤ 40). 1 to 24 products. Within a group the page keeps the file's order; a group with no
+  products has no section; the prices note (no date) sits under the last section when a product has
+  a price.
+- **Online copy:** `VITE_KOOMPI_PRODUCTS_URL`, with the same rules as `VITE_KOOMPI_APPS_URL` (§6.2:
+  https on koompi.com or a subdomain, read at build time, unset = no request). Release builds use
+  `https://dash.lab.koompi.com/api/public/koompi-products.json` (`.env.production`), served by KOOMPI's
+  admin (the onelab repository, `docs/products-list.md`), where super admins edit both lists. The page
+  asks when it opens, only once Home is ready (setup sends no request), at most once per 24 h, with the
+  strip's download code (`lib/koompiLists.ts`: plain GET, no cookies or referrer, no redirects, 5 s,
+  64 KB cap). The server sends `Access-Control-Allow-Origin: *` and keeps the file compact; a file over
+  64 KB is ignored.
+- **Validation:** field by field. A bad entry is dropped and a repeated id keeps the first; the whole
+  document is ignored for a wrong `schemaVersion`, an unknown top-level key, a malformed `updated`, no
+  `products`, 0 or more than 24 entries, or no entry left. Text is trimmed and rendered as text (no
+  control characters, bidi overrides or isolates, U+FEFF); a product with one language shows it for
+  both. No remote images. Links are checked again before they open (`isProductUrl`,
+  `lib/productLinks.ts`), and the opener's scope allows only koompi.com, its subdomains and koompi.cloud.
+- **Offline or a bad file:** the built-in copy shows at once; the last download that validated is
+  kept in localStorage (`kr.koompiProducts.v1`) and shown from then on; a failed or invalid download
+  changes nothing on screen.
+- **Self-check:** `pnpm check:lists` runs the validator's cases (`lib/koompiProducts.check.ts`), and the
+  built-in copy must pass them all.
+- **To change a product:** edit it on the admin (the admin refuses what the app would drop). At each
+  release, refresh the built-in copy from the online file.
 
 ## 7. Dev workflow
 

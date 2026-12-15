@@ -2,8 +2,14 @@
 //! Rust only: the web view has no `updater:` permission.
 //!
 //! * **Manifest**: Tauri's static JSON from `plugins.updater.endpoints` in tauri.conf.json,
-//!   `updates/latest.json` on the repo's main branch (raw GitHub), written by
-//!   `packaging/update-manifest.py`. A download must carry a minisign signature by the
+//!   tried in order: KOOMPI's admin (`/api/public/remote/latest.json`, where a super admin
+//!   imports each release and can pause it), then `updates/latest.json` on the repo's main
+//!   branch (raw GitHub), written by `packaging/update-manifest.py`. The plugin (2.14) tries
+//!   the next endpoint when one can't be reached, answers with an error status, or sends
+//!   JSON that is not a manifest. A manifest it can read ends the check, and so does
+//!   `204 No Content` ("no update"); a `200` whose body is not JSON fails the whole check.
+//!   When every endpoint fails, the error is the last connection or manifest error, else
+//!   `ReleaseNotFound` (`failed`). A download must carry a minisign signature by the
 //!   KOOMPI Remote updater key (`plugins.updater.pubkey`) that names the version it was
 //!   signed for (`requireSignedVersion`, which `tauri build` writes into the signature);
 //!   anything else is refused with `bad_signature`.
@@ -1135,9 +1141,14 @@ mod tests {
         let conf: serde_json::Value =
             serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json is JSON");
         let updater = &conf["plugins"]["updater"];
+        // KOOMPI's admin first (it can pause a release), then the file on GitHub, which
+        // 0.1.5 and older installs read alone
         assert_eq!(
             updater["endpoints"],
-            serde_json::json!(["https://raw.githubusercontent.com/koompi/koompi-remote/main/updates/latest.json"])
+            serde_json::json!([
+                "https://dash.lab.koompi.com/api/public/remote/latest.json",
+                "https://raw.githubusercontent.com/koompi/koompi-remote/main/updates/latest.json"
+            ])
         );
         assert_eq!(updater["windows"]["installMode"], "passive");
         assert_eq!(updater["requireSignedVersion"], true);

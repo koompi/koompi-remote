@@ -37,7 +37,7 @@
           },
           "name": {
             "type": "string",
-            "pattern": "^KOOMPI [A-Za-z0-9 ]{1,32}$",
+            "pattern": "^(KOOMPI|OneLab) [A-Za-z0-9 ]{1,32}$",
             "description": "KOOMPI plus a plain word (branded house)."
           },
           "accent": {

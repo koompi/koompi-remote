@@ -27,7 +27,6 @@ import {
 } from "../../app/actions";
 import { useApp } from "../../app/store";
 import appIcon from "../../assets/brand/koompi-remote-icon.svg";
-import { setKoompiAppsShown, useKoompiAppsShown } from "../../lib/koompiApps";
 import { BrandMark } from "../../components/BrandMark";
 import { IconButton } from "../../components/IconButton";
 import { PeerAddress } from "../../components/PeerAddress";
@@ -66,7 +65,6 @@ function SwitchControl({
 
 export function GeneralSettings({ settings }: { settings: Settings }) {
   const t = useT();
-  const showKoompiApps = useKoompiAppsShown();
   const [name, setName] = useState(settings.displayName);
 
   const commitName = () => {
@@ -147,11 +145,6 @@ export function GeneralSettings({ settings }: { settings: Settings }) {
               </ListBox>
             </Select.Popover>
           </Select>
-        </SettingRow>
-
-        {/* A UI preference kept on this device, not a Rust setting. */}
-        <SettingRow label={t.settings.showKoompiApps} description={t.settings.showKoompiAppsHint}>
-          <SwitchControl label={t.settings.showKoompiApps} isSelected={showKoompiApps} onChange={setKoompiAppsShown} />
         </SettingRow>
       </SettingSection>
     </div>

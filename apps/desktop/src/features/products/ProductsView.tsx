@@ -1,11 +1,20 @@
 import { ArrowUpRight, ChevronLeft, GraduationCap } from "@gravity-ui/icons";
 import { Button, Card, Chip } from "@heroui/react";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useMemo, useRef } from "react";
 import { showHome } from "../../app/actions";
-import { KOOMPI_SITE, PRODUCTS, type Product, type ProductGroup } from "../../data/koompiProducts";
-import { useT } from "../../i18n";
+import { useLanguage, useT } from "../../i18n";
 import { ariaShortcut } from "../../hooks/useAppShortcuts";
+import {
+  KOOMPI_SITE,
+  PRODUCT_GROUPS,
+  refreshKoompiProducts,
+  shownProducts,
+  useKoompiProducts,
+  type ProductGroup,
+  type ShownProduct,
+} from "../../lib/koompiProducts";
 import { openProductPage, productHost } from "../../lib/productLinks";
+import { useHomeReady } from "../home/notices";
 
 /**
  * The KOOMPI products page: what KOOMPI makes, in the Home tab in place of
@@ -16,12 +25,29 @@ import { openProductPage, productHost } from "../../lib/productLinks";
  * is a single link-button to its page on koompi.com (or koompi.cloud),
  * opened in the browser; the card's foot names the site it opens.
  *
- * Built in and offline: no request, no remote images (data/koompiProducts.ts).
+ * The products come from the products list (lib/koompiProducts.ts): the
+ * built-in copy, or the last one downloaded from KOOMPI's admin, in the
+ * current language. A group with no products has no section. No remote
+ * images. Opening the page checks for a fresh list at most once a day, and
+ * only once Home is ready, so setup sends no request.
  * Back, Home (⌘1) and ⌘[ return to Home.
  */
 export function ProductsView() {
   const t = useT();
+  const language = useLanguage();
+  const all = useKoompiProducts();
+  const ready = useHomeReady();
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const products = useMemo(() => shownProducts(all, language), [all, language]);
+  const groups = PRODUCT_GROUPS.map((group) => ({
+    group,
+    products: products.filter((product) => product.group === group),
+  })).filter((section) => section.products.length > 0);
+  const priced = products.some((product) => product.fromUsd !== undefined);
+
+  useEffect(() => {
+    if (ready) refreshKoompiProducts();
+  }, [ready]);
 
   // Arriving, the page's title takes focus (the See all button that was
   // pressed is gone); leaving, focus goes back to See all if nothing else
@@ -70,17 +96,30 @@ export function ProductsView() {
             </Button>
           </div>
         </header>
-        <ProductSection group="software" title={t.products.software} />
-        <ProductSection group="schools" title={t.products.schools} />
-        <ProductSection group="computers" title={t.products.computers} note={t.products.pricesNote} />
+        {/* The prices note goes under the last section (Computers, when there are any). */}
+        {groups.map((section, index) => (
+          <ProductSection
+            key={section.group}
+            group={section.group}
+            title={t.products[section.group]}
+            products={section.products}
+            note={priced && index === groups.length - 1 ? t.products.pricesNote : undefined}
+          />
+        ))}
       </div>
     </div>
   );
 }
 
-function ProductSection({ group, title, note }: { group: ProductGroup; title: string; note?: string }) {
+interface ProductSectionProps {
+  group: ProductGroup;
+  title: string;
+  products: ShownProduct[];
+  note?: string;
+}
+
+function ProductSection({ group, title, products, note }: ProductSectionProps) {
   const titleId = useId();
-  const products = PRODUCTS.filter((product) => product.group === group);
   return (
     <section aria-labelledby={titleId} className="products-section home-surface glass kr-rise rounded-2xl">
       <h2 id={titleId} className="home-title">
@@ -103,11 +142,10 @@ function ProductSection({ group, title, note }: { group: ProductGroup; title: st
  * single link-button (as in More from KOOMPI): its name is the product, its
  * price and the site it opens; the description and facts are read after it.
  */
-function ProductCard({ product }: { product: Product }) {
+function ProductCard({ product }: { product: ShownProduct }) {
   const t = useT();
   const descriptionId = useId();
   const factsId = useId();
-  const text = t.products.items[product.id];
   const host = productHost(product.url);
   const price =
     product.fromUsd === undefined
@@ -115,7 +153,7 @@ function ProductCard({ product }: { product: Product }) {
       : product.group === "schools"
         ? t.products.perMinistation(product.fromUsd)
         : t.products.from(product.fromUsd);
-  const hasFacts = text.facts.length > 0;
+  const hasFacts = product.facts.length > 0;
 
   return (
     <Card className="product-card">
@@ -128,13 +166,13 @@ function ProductCard({ product }: { product: Product }) {
           {price && <span className="product-card__price tabular">{price}</span>}
         </div>
       </div>
-      <Card.Description id={descriptionId} className="product-card__description">
-        {text.description}
+      <Card.Description id={descriptionId} lang={product.textLang} className="product-card__description">
+        {product.description}
       </Card.Description>
       {hasFacts && (
-        <ul id={factsId} className="product-card__facts">
-          {text.facts.map((fact) => (
-            <li key={fact}>
+        <ul id={factsId} lang={product.textLang} className="product-card__facts">
+          {product.facts.map((fact, index) => (
+            <li key={`${index}:${fact}`}>
               <Chip size="sm" className="product-card__fact">
                 {fact}
               </Chip>
@@ -159,11 +197,12 @@ function ProductCard({ product }: { product: Product }) {
 
 /**
  * Software: the KOOMPI star on the product's accent (.product-tile, as in
- * More from KOOMPI). OneLab: an outline icon on a neutral tile, since only
- * software has a product colour. Computers: no tile; the price leads.
+ * More from KOOMPI). Schools (OneLab): an outline icon on a neutral tile,
+ * since only software has a product colour; a tile in the list for any other
+ * group is ignored. Computers: no tile; the price leads.
  */
-function ProductTile({ product }: { product: Product }) {
-  if (product.tile) {
+function ProductTile({ product }: { product: ShownProduct }) {
+  if (product.group === "software" && product.tile) {
     return (
       <span
         aria-hidden="true"

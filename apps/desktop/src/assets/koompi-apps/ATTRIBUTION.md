@@ -2,7 +2,7 @@
 
 Editorial illustrations for the "More from KOOMPI" cards on Home (`lib/koompiApps.ts`, `koompiArt`).
 
-- `lab.webp`: a Cambodian school computer lab, a student's hand up. KOOMPI Lab.
+- `lab.webp`: a Cambodian school computer lab, a student's hand up. OneLab Control.
 - `cloud.webp`: a developer at dusk beside a small server rack, a pagoda roof outside. KOOMPI Cloud.
 - `os.webp`: a student at a laptop on a shaded balcony. KOOMPI OS.
 

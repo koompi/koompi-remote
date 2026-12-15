@@ -948,13 +948,13 @@ html[data-theme="light"] .glass.trust-banner {
 
 /* Cards fill the row like the device grid: three across down to the
    smallest window (900px), never narrower than 240px; OneLab, alone in its
-   group, takes the whole row. */
+   group, takes the whole row (the list can add more school products). */
 .products-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
   gap: 16px;
 }
-.products-grid[data-group="schools"] {
+.products-grid[data-group="schools"]:has(> li:only-child) {
   grid-template-columns: minmax(0, 1fr);
 }
 

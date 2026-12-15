@@ -1,13 +1,19 @@
-import { isKoompiUrl, openKoompiApp } from "./koompiApps";
+import { isKoompiUrl } from "./koompiLists";
+
+const CLOUD_RE = /^https:\/\/koompi\.cloud(\/[^\s]*)?$/;
 
 /**
- * Links on the KOOMPI products page. They are built in (data/koompiProducts.ts),
- * but each is checked again before it opens: https on koompi.com or one of its
- * subdomains (the same rule as the Home strip), or KOOMPI Cloud's own site,
- * koompi.cloud itself (no subdomains). Nothing from the network ever gets here.
+ * Links on the KOOMPI products page. They come from the products list
+ * (lib/koompiProducts.ts), built in or downloaded, which checks every link
+ * with this rule, and each is checked again here before it opens: https on
+ * koompi.com or one of its subdomains (the same rule as the Home strip), or
+ * KOOMPI Cloud's own site, koompi.cloud itself (no subdomains); no port, no
+ * user name, at most 2048 characters. The opener's scope allows only those
+ * hosts (src-tauri/capabilities/default.json).
  */
-export function isProductUrl(value: string): boolean {
+export function isProductUrl(value: unknown): value is string {
   if (isKoompiUrl(value)) return true;
+  if (typeof value !== "string" || value.length > 2048 || !CLOUD_RE.test(value)) return false;
   try {
     const url = new URL(value);
     return (
@@ -31,15 +37,9 @@ export function productHost(value: string): string {
   }
 }
 
-/** Opens a product page in the user's browser. */
+/** Opens a product page in the user's browser, after checking the address again. */
 export async function openProductPage(url: string) {
   if (!isProductUrl(url)) return;
-  // openKoompiApp re-checks koompi.com; koompi.cloud goes straight to the opener.
-  if (isKoompiUrl(url)) return openKoompiApp(url);
-  return openExternal(url);
-}
-
-async function openExternal(url: string) {
   const { isTauri } = await import("./bridge");
   if (isTauri()) {
     try {

@@ -1,15 +1,13 @@
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "@gravity-ui/icons";
-import { Button, Card, Chip, ScrollShadow, toast } from "@heroui/react";
+import { Button, Card, Chip, ScrollShadow } from "@heroui/react";
 import { useEffect, useMemo, useRef, type FocusEvent } from "react";
 import { showProducts } from "../../app/actions";
 import { useLanguage, useT } from "../../i18n";
 import {
   openKoompiApp,
   refreshKoompiApps,
-  setKoompiAppsShown,
   shownApps,
   useKoompiApps,
-  useKoompiAppsShown,
   type ShownKoompiApp,
 } from "../../lib/koompiApps";
 import { useCarousel } from "./carousel";
@@ -25,28 +23,28 @@ const SLIDE = ".home-strip__slide";
  * out of their room), so on a short window it waits below the fold and on
  * a tall one it shows at once.
  *
- * The header row carries the title, See all (the KOOMPI products page) and
- * Hide. Product accents appear only on product tiles (the KOOMPI star in the
+ * The header row carries the title and See all (the KOOMPI products page).
+ * It can't be hidden: KOOMPI promotes its products here (owner, 2026-12-12).
+ * Product accents appear only on product tiles (the KOOMPI star in the
  * entry's colours, never Saffron), which stand in for art an entry doesn't
  * ship with.
  *
- * Shown whenever the user hasn't hidden it, offline and during setup
+ * Always shown, offline and during setup
  * included (owner, 2026-12-10: the built-in list needs no server). Only the
  * once-a-day online refresh waits until Home is ready (online with an
  * address, no permission asks), so setup sends no request.
  */
 export function KoompiAppsStrip() {
   const language = useLanguage();
-  const shown = useKoompiAppsShown();
   const all = useKoompiApps();
   const ready = useHomeReady();
   const apps = useMemo(() => shownApps(all, language), [all, language]);
 
   useEffect(() => {
-    if (shown && ready) refreshKoompiApps();
-  }, [shown, ready]);
+    if (ready) refreshKoompiApps();
+  }, [ready]);
 
-  if (!shown || apps.length === 0) return null;
+  if (apps.length === 0) return null;
   return <KoompiShelf apps={apps} />;
 }
 
@@ -90,11 +88,6 @@ function KoompiShelf({ apps }: { apps: ShownKoompiApp[] }) {
     if (slide) reveal(slide);
   };
 
-  const hide = () => {
-    setKoompiAppsShown(false);
-    toast(t.koompiApps.hidden);
-  };
-
   const arrowFocus = (which: "previous" | "next") => ({
     onFocus: () => {
       focusedArrow.current = which;
@@ -118,9 +111,6 @@ function KoompiShelf({ apps }: { apps: ShownKoompiApp[] }) {
           className="home-strip__all rounded-full"
         >
           {t.products.seeAll}
-        </Button>
-        <Button size="sm" variant="ghost" onPress={hide} className="home-strip__hide rounded-full text-muted">
-          {t.koompiApps.hide}
         </Button>
       </div>
 

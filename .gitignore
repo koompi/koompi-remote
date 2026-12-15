@@ -8,10 +8,11 @@ apps/desktop/src-tauri/gen
 # Local server data (device IDs and public keys from test runs)
 kr-data/
 
-# Environment files (the commented example is kept)
+# Environment files (the commented example is kept, and release builds' public settings)
 .env
 .env.*
 !.env.example
+!.env.production
 
 # Impeccable working files: review screenshots, tool cache, sketches
 .impeccable/review/

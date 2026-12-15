@@ -3,7 +3,7 @@
   "apps": [
     {
       "id": "lab",
-      "name": "KOOMPI Lab",
+      "name": "OneLab Control",
       "accent": "#1F4BF0",
       "tagline": { "km": "គ្រប់គ្រងបន្ទប់កុំព្យូទ័ររបស់សាលា ពីអេក្រង់តែមួយ។", "en": "Run your school's computer lab from one screen." },
       "url": "https://koompi.com"

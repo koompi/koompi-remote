@@ -5,6 +5,23 @@ import osArt from "../assets/koompi-apps/os.webp";
 import builtIn from "../data/koompi-apps.json";
 import type { Language } from "./bridge/contract";
 import { isTauri } from "./bridge";
+import {
+  contrast,
+  DATE_RE,
+  HEX_RE,
+  hasUnsafeText,
+  ID_RE,
+  isKoompiUrl,
+  isRecord,
+  LANGUAGES,
+  listUrl,
+  MIN_CONTRAST,
+  NAME_RE,
+  onlyKeys,
+  readListCache,
+  refreshList,
+  textLength,
+} from "./koompiLists";
 import { createStore, useStore } from "./store";
 
 /**
@@ -34,74 +51,18 @@ export interface KoompiApp {
 /** This app's own entry, hidden from its own list. */
 const OWN_ID = "remote";
 const CACHE_KEY = "kr.koompiApps.v1";
-const HIDDEN_KEY = "kr.koompiApps.hidden";
-const REFRESH_MS = 24 * 60 * 60 * 1000;
-const TIMEOUT_MS = 5000;
-const MAX_BYTES = 64 * 1024;
 
 // ---------------------------------------------------------------- validation
+// Shared rules (ids, names, colours, contrast, links, unsafe text) are in koompiLists.ts.
 
 const MAX_APPS = 12;
-const MIN_CONTRAST = 4.5;
 const TAGLINE_MAX = 90;
-const ID_RE = /^[a-z0-9-]{1,32}$/;
-const NAME_RE = /^KOOMPI [A-Za-z0-9 ]{1,32}$/;
-const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const URL_RE = /^https:\/\/([a-z0-9-]+\.)*koompi\.com(\/[^\s]*)?$/;
-/** Control characters and bidi overrides have no place in a one-line tagline. */
-function hasUnsafeText(value: string) {
-  for (const char of value) {
-    const code = char.codePointAt(0) ?? 0;
-    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) return true;
-    if ((code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069)) return true;
-  }
-  return false;
-}
 const TOP_KEYS = new Set(["schemaVersion", "updated", "apps"]);
 const APP_KEYS = new Set(["id", "name", "accent", "star", "tagline", "url", "status"]);
-const LANGUAGES: Language[] = ["km", "en"];
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const onlyKeys = (value: Record<string, unknown>, allowed: Set<string>) =>
-  Object.keys(value).every((key) => allowed.has(key));
-
-/** https on koompi.com or one of its subdomains, nothing else (no port, no credentials). */
-export function isKoompiUrl(value: unknown): value is string {
-  if (typeof value !== "string" || value.length > 2048 || !URL_RE.test(value)) return false;
-  try {
-    const url = new URL(value);
-    return (
-      url.protocol === "https:" &&
-      url.username === "" &&
-      url.password === "" &&
-      url.port === "" &&
-      (url.hostname === "koompi.com" || url.hostname.endsWith(".koompi.com"))
-    );
-  } catch {
-    return false;
-  }
-}
-
-function luminance(hex: string) {
-  const n = Number.parseInt(hex.slice(1), 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
-    const c = v / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function contrast(a: string, b: string) {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-}
 
 function validTagline(value: unknown): value is string {
   if (typeof value !== "string" || hasUnsafeText(value) || value.trim() === "") return false;
-  const length = [...value].length;
+  const length = textLength(value);
   return length >= 1 && length <= TAGLINE_MAX;
 }
 
@@ -149,49 +110,20 @@ export function parseKoompiApps(value: unknown): KoompiApp[] | null {
 
 // ---------------------------------------------------------------- state
 
-interface Cache {
-  /** Last download attempt, successful or not (at most one a day). */
-  checkedAt: number;
-  /** Last list that validated, as downloaded (re-validated on read). */
-  list: unknown;
-}
-
-function readCache(): Cache | null {
-  try {
-    const raw = localStorage.getItem(CACHE_KEY);
-    if (!raw) return null;
-    const value: unknown = JSON.parse(raw);
-    if (!isRecord(value) || typeof value.checkedAt !== "number") return null;
-    return { checkedAt: value.checkedAt, list: value.list ?? null };
-  } catch {
-    return null;
-  }
-}
-
-function writeCache(cache: Cache) {
-  try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
-  } catch {
-    // Storage full or blocked: the next launch simply checks again.
-  }
-}
-
-function readHidden() {
-  try {
-    return localStorage.getItem(HIDDEN_KEY) === "1";
-  } catch {
-    return false;
-  }
+// Until 0.1.6 the strip could be hidden. It can't any more (owner, 2026-12-12:
+// KOOMPI promotes its products there), so an old choice is cleared.
+try {
+  localStorage.removeItem("kr.koompiApps.hidden");
+} catch {
+  // Nothing kept to clear.
 }
 
 const builtInApps = parseKoompiApps(builtIn) ?? [];
 
 const koompiAppsStore = createStore({
-  apps: parseKoompiApps(readCache()?.list) ?? builtInApps,
-  hidden: readHidden(),
+  apps: parseKoompiApps(readListCache(CACHE_KEY)?.list) ?? builtInApps,
 });
 
-/** Shown on Home (Settings › General turns it back on after "Hide"). */
 // Dev server only (`pnpm dev`): `?koompiApps=overflow` swaps in a fixture of
 // six products, three of them placeholders, to exercise the carousel. The
 // branch, and with it the fixture, is dropped from production builds.
@@ -200,20 +132,6 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).get("koompiApps"
     const apps = parseKoompiApps(fixture);
     if (apps) koompiAppsStore.set({ apps });
   });
-}
-
-export function useKoompiAppsShown(): boolean {
-  return !useStore(koompiAppsStore, (s) => s.hidden);
-}
-
-export function setKoompiAppsShown(shown: boolean) {
-  try {
-    if (shown) localStorage.removeItem(HIDDEN_KEY);
-    else localStorage.setItem(HIDDEN_KEY, "1");
-  } catch {
-    // Not persisted; still applies for this run.
-  }
-  koompiAppsStore.set({ hidden: !shown });
 }
 
 export interface ShownKoompiApp extends Omit<KoompiApp, "tagline"> {
@@ -252,81 +170,18 @@ export function useKoompiApps(): KoompiApp[] {
 
 // ---------------------------------------------------------------- download
 
-/** The configured list URL, if it is one we may ask; otherwise nothing is requested. */
-function listUrl(): string | null {
-  const url = import.meta.env.VITE_KOOMPI_APPS_URL?.trim();
-  return url && isKoompiUrl(url) ? url : null;
-}
-
-async function readCapped(response: Response): Promise<string | null> {
-  const declared = Number(response.headers.get("content-length"));
-  if (declared > MAX_BYTES || !response.body) return null;
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > MAX_BYTES) {
-      void reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-}
-
-let started = false;
-
 /**
  * Checks for a fresh list once per launch and at most once a day, in the
- * background. A plain GET with no cookies, referrer or identifiers; given up
- * after 5 s; no retries. The list on screen changes only if the download
- * validates.
+ * background (koompiLists.ts: a plain GET with no cookies, referrer or
+ * identifiers; given up after 5 s; no retries). The list on screen changes
+ * only if the download validates.
  */
 export function refreshKoompiApps() {
-  if (started) return;
-  started = true;
-  const url = listUrl();
-  if (!url) return;
-  const cache = readCache();
-  const now = Date.now();
-  if (cache && Math.abs(now - cache.checkedAt) < REFRESH_MS) return;
-
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
-  void (async () => {
-    let list: unknown = cache?.list ?? null;
-    try {
-      const response = await fetch(url, {
-        method: "GET",
-        credentials: "omit",
-        referrerPolicy: "no-referrer",
-        redirect: "error",
-        headers: { Accept: "application/json" },
-        signal: controller.signal,
-      });
-      const text = response.ok ? await readCapped(response) : null;
-      const json: unknown = text === null ? null : JSON.parse(text);
-      const apps = parseKoompiApps(json);
-      if (apps) {
-        list = json;
-        koompiAppsStore.set({ apps });
-      }
-    } catch {
-      // Offline, blocked, too slow or not JSON: keep what is on screen.
-    } finally {
-      window.clearTimeout(timer);
-      writeCache({ checkedAt: now, list });
-    }
-  })();
+  refreshList(CACHE_KEY, listUrl(import.meta.env.VITE_KOOMPI_APPS_URL), (json) => {
+    const apps = parseKoompiApps(json);
+    if (apps) koompiAppsStore.set({ apps });
+    return apps !== null;
+  });
 }
 
 /** Opens a product page in the user's browser, after checking the address again. */

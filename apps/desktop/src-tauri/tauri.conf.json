@@ -86,6 +86,7 @@
   "plugins": {
     "updater": {
       "endpoints": [
+        "https://dash.lab.koompi.com/api/public/remote/latest.json",
         "https://raw.githubusercontent.com/koompi/koompi-remote/main/updates/latest.json"
       ],
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDRERjU2RTE5M0NCOTlDQjIKUldTeW5MazhHVzcxVGRFY1RDTElNMGpNdk5abnIvVCt2cVVrOHpzZGtwZ2ZrNjRPdFR6bTB6OCsK",
