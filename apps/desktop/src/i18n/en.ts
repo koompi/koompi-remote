@@ -473,8 +473,30 @@ export const en = {
     themeLight: "Light",
     themeDark: "Dark",
     language: "Language",
-    showKoompiApps: "Show More from KOOMPI on Home",
-    showKoompiAppsHint: "Links to other KOOMPI software. The list may be refreshed from koompi.com once a day.",
+
+    /** Anonymous usage counts (docs/ARCHITECTURE.md §5.6). */
+    privacy: "Privacy",
+    usageCounts: "Send anonymous usage counts",
+    usageCountsHint: "Once a week: how much the app is used and why connections fail. Never who you connect to or what you type.",
+    usageShow: "See what is sent",
+    usageFieldsTitle: "What a report contains",
+    usageFields: [
+      "A random number for this installation, made on this computer and used for nothing else",
+      "The app's version and language, and the operating system (Windows, macOS or Linux)",
+      "For each finished day: minutes the app was open, sessions to and from this computer and their minutes, how many went through KOOMPI's server, and why connections failed (for example, the other device was offline)",
+      "Never: device addresses or names, IP addresses, file names, chat messages or anything you type",
+    ],
+    usageWhen: (destination: string) =>
+      `Sent about once a week to ${destination}. Turning this off deletes the counts not yet sent.`,
+    usageNext: "Next report",
+    usageNothingYet: "Nothing is waiting to be sent. Each day is sent after it ends.",
+    usageToday: "Today so far (sent after the day ends)",
+    usageOff: "Usage counts are off: nothing is counted or sent.",
+    usageDevBuild: "This development build counts nothing and sends nothing.",
+    usageUnavailable: "The report can't be shown right now.",
+    /** Under the usage list: problem reports (§5.7) don't depend on the switch. */
+    usageProblems:
+      "Report a problem… is separate: it sends only when you press Send, with the report you see there, whether usage counts are on or off.",
 
     acceptIncoming: "Allow incoming connections",
     acceptIncomingHint: "When off, nobody can view or control this device.",
@@ -534,6 +556,50 @@ export const en = {
     title: (who: string) => `Wrong password attempt from ${who}`,
     attempts: (n: number) => (n === 1 ? "1 failed attempt" : `${n} failed attempts`),
     locked: (time: string) => `Password logins paused until ${time}`,
+  },
+
+  /**
+   * Report a Problem… (docs/ARCHITECTURE.md §5.7): Settings › About and
+   * Help › Report a Problem…. Sentence case in the window (DESIGN.md).
+   */
+  problems: {
+    title: "Report a problem",
+    intro: "Tell KOOMPI what went wrong. You can read everything that's sent before you send it.",
+    /** Settings › About: the row and its button. */
+    rowLabel: "Something not working?",
+    rowHint: "Tell KOOMPI. A report written offline is sent once this computer is online again.",
+    open: "Report a problem…",
+    what: "What happened?",
+    whatPlaceholder: "For example: after I connect, the other screen stays black.",
+    whatHint: "What you were doing, and what happened instead.",
+    whatRequired: "Describe what happened.",
+    whatTooLong: (max: number) => `Too long: at most ${max} characters.`,
+    whatTooManyLines: (max: number) => `Too long: at most ${max} lines.`,
+    /** The counter under "What happened?" (characters, Khmer counted per character). */
+    count: (n: number, max: number) => `${n} / ${max}`,
+    contact: "How can KOOMPI reach you?",
+    contactPlaceholder: "Phone number or Telegram",
+    contactHint: "Optional. Leave it empty if you don't need an answer.",
+    contactTooLong: (max: number) => `Too long: at most ${max} characters.`,
+    includeId: "Include my Remote ID",
+    /** `id` is this computer's ID, already formatted ("123 456 789"). */
+    includeIdHint: (id: string) => `${id}. It helps KOOMPI look into this computer's connections.`,
+    includeIdPending: "This computer doesn't have its ID yet.",
+    show: "See what's sent",
+    sentTo: (destination: string) => `Sent to ${destination}, exactly as See what's sent shows it.`,
+    offline:
+      "No internet? The report waits on this computer and is sent once it's online again (for up to 30 days).",
+    devBuild: "This development build doesn't send reports: Send keeps the report on this computer.",
+    waiting: (n: number) =>
+      n === 1 ? "1 earlier report is waiting to be sent." : `${n} earlier reports are waiting to be sent.`,
+    previewUnavailable: "The report can't be shown right now.",
+    send: "Send",
+    sent: "Report sent",
+    sentHint: "Thank you. KOOMPI has it.",
+    queued: "Report saved",
+    queuedHint: "It will be sent once this computer is online.",
+    queuedDevBuild: "This development build doesn't send reports.",
+    failed: "Couldn't send the report",
   },
 
   passwordDialog: {

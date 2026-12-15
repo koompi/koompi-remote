@@ -43,6 +43,16 @@ tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2.14"
 # Version comparison for updates (the type the updater plugin hands over).
 semver = "1"
+# Anonymous usage counts (usage.rs): the computer's local calendar day, the install id
+# (CSPRNG), and the weekly POST, with the reqwest + rustls (ring) the updater plugin
+# already brings in.
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+getrandom = "0.4"
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+# Problem reports (problems.rs): each report's id, a random UUID v4 as KOOMPI's admin checks
+# it (the version the Tauri plugins already bring in).
+uuid = { version = "1.29", features = ["v4"] }
 
 [dev-dependencies]
 tempfile = "3.27"

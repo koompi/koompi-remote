@@ -26,6 +26,7 @@ fn handle(app: &AppHandle, state: &AppState, phases: &mut HashMap<SessionId, Ses
     match ev {
         ServiceEvent::NetStatus(status) => emit(app, event::LOCAL_INFO, state.local_info_for(&status)),
         ServiceEvent::SessionUpdated(snap) => {
+            state.usage.session_updated(&snap);
             let previous =
                 if is_live(snap.state) { phases.insert(snap.id.clone(), snap.state) } else { phases.remove(&snap.id) };
             if snap.role == Role::Viewer

@@ -6,9 +6,9 @@
 //!   string, so the menu follows the app's language. The UI sends them again
 //!   whenever the language or the selected tab changes, and the menu is rebuilt.
 //! * Custom items emit `menu-command` with their id ([`MenuCommand`] in
-//!   contract.ts); the UI runs the same action as the matching button. Two are
-//!   handled here because they are about the app, not the UI: Close Window and
-//!   Report a Problem.
+//!   contract.ts); the UI runs the same action as the matching button (Help ›
+//!   Report a Problem… opens the same dialog as Settings › About). Only Close
+//!   Window is handled here, because it is about the window, not the UI.
 //! * Until the UI has sent its labels, Tauri's default macOS menu (English) stands.
 //! * Windows and Linux get no menu bar: `set_app_menu` does nothing there.
 
@@ -91,12 +91,12 @@ mod id {
     pub const SESSION_CHAT: &str = "session-chat";
     pub const RELEASE_KEYBOARD: &str = "release-keyboard";
     pub const END_SESSION: &str = "end-session";
+    pub const REPORT_PROBLEM: &str = "report-problem";
     /// Handled in Rust.
     pub const CLOSE_WINDOW: &str = "close-window";
-    pub const REPORT_PROBLEM: &str = "report-problem";
 
     /// Everything the UI handles.
-    pub const UI: [&str; 14] = [
+    pub const UI: [&str; 15] = [
         ABOUT,
         SETTINGS,
         CONNECT,
@@ -111,6 +111,7 @@ mod id {
         SESSION_CHAT,
         RELEASE_KEYBOARD,
         END_SESSION,
+        REPORT_PROBLEM,
     ];
 }
 
@@ -120,9 +121,6 @@ mod id {
 pub struct MenuCommandEvent {
     pub command: &'static str,
 }
-
-#[cfg(target_os = "macos")]
-const REPORT_PROBLEM_URL: &str = "https://github.com/koompi/koompi-remote/issues";
 
 /// Builds the menu from the UI's labels and sets it on the app (macOS only).
 #[cfg(target_os = "macos")]
@@ -259,24 +257,12 @@ pub fn set(_app: &AppHandle, _menu: &AppMenu) -> tauri::Result<()> {
 pub fn on_event(app: &AppHandle, event: tauri::menu::MenuEvent) {
     let clicked = event.id().as_ref();
     #[cfg(target_os = "macos")]
-    {
+    if clicked == id::CLOSE_WINDOW {
         use tauri::Manager;
-        match clicked {
-            id::CLOSE_WINDOW => {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.close();
-                }
-                return;
-            }
-            id::REPORT_PROBLEM => {
-                use tauri_plugin_opener::OpenerExt;
-                if let Err(e) = app.opener().open_url(REPORT_PROBLEM_URL, None::<&str>) {
-                    log::warn!("cannot open {REPORT_PROBLEM_URL}: {e}");
-                }
-                return;
-            }
-            _ => {}
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.close();
         }
+        return;
     }
     // Predefined items (Copy, Quit…) are handled by the system and never get here.
     if let Some(command) = id::UI.iter().find(|c| **c == clicked) {

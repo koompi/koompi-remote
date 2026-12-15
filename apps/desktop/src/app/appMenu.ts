@@ -2,7 +2,17 @@ import { useEffect } from "react";
 import { focusAddressField } from "../hooks/useAppShortcuts";
 import { useT } from "../i18n";
 import { invoke, listen, type MenuCommand } from "../lib/bridge";
-import { closeTab, editContact, openChat, openSettings, selectTab, setDockPanel, showHome, showProducts } from "./actions";
+import {
+  closeTab,
+  editContact,
+  openChat,
+  openSettings,
+  selectTab,
+  setDockPanel,
+  setReportProblemOpen,
+  showHome,
+  showProducts,
+} from "./actions";
 import { openFiles } from "./files";
 import { appStore, HOME_TAB, useApp } from "./store";
 
@@ -83,6 +93,10 @@ function run(command: MenuCommand) {
       // nothing until the keyboard is handed back (hold Esc); the dock's End
       // button always works.
       if (session && !remoteHasKeyboard()) closeTab(session);
+      break;
+    case "report-problem":
+      // Help › Report a Problem…: the same dialog as Settings › About's button.
+      setReportProblemOpen(true);
       break;
   }
 }

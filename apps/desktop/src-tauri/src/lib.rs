@@ -6,6 +6,8 @@
 //!   (`identity.key`, `settings.json`, `contacts.json`, `recent.json`).
 //! * Received files: the user's Downloads folder (never opened or run).
 //! * Updates: updater.rs (tauri-plugin-updater, used from Rust only).
+//! * Anonymous usage counts: usage.rs (`usage.json`, weekly report to KOOMPI's admin).
+//! * Problem reports: problems.rs (`problems.json`, a queue sent to KOOMPI's admin).
 //! * Threads: commands are async (async runtime), the event pump is a task,
 //!   video sinks run on kr-session's tasks; the main thread only runs the UI.
 
@@ -16,12 +18,14 @@ mod events;
 mod known_keys;
 mod menu;
 mod platform;
+mod problems;
 mod recent;
 mod settings;
 mod state;
 mod store;
 mod thumbnail;
 mod updater;
+mod usage;
 mod video;
 
 use std::sync::Arc;
@@ -98,6 +102,9 @@ pub fn run() {
             commands::check_for_update,
             commands::install_update,
             commands::open_release_notes,
+            commands::get_usage_report,
+            commands::preview_problem_report,
+            commands::send_problem_report,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the KOOMPI Remote app");
@@ -107,6 +114,7 @@ pub fn run() {
             && let Some(state) = handle.try_state::<AppState>()
         {
             log::info!("shutting down");
+            state.usage.shutdown();
             state.shutdown();
         }
     });
@@ -188,6 +196,10 @@ fn setup(app: &mut tauri::App) -> Result<(), String> {
     app.manage(state.clone());
     // First check 10 s from now, then every 6 hours (ARCHITECTURE §5.5).
     app.manage(updater::Updates::start(app.handle()));
+    // Usage counts: a minute ticker, and a report about once a week (ARCHITECTURE §5.6).
+    usage::spawn(state.clone());
+    // Problem reports waiting in the queue: 10 s from now, then about every hour (§5.7).
+    problems::spawn(state.clone());
     if let Some(target) = launch_target(std::env::args().skip(1)) {
         spawn_connect(state.clone(), target);
     }

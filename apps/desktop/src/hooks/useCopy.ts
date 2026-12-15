@@ -19,7 +19,7 @@ export function useCopy(): [boolean, (text: string) => void] {
         clearTimeout(timer.current);
         timer.current = setTimeout(() => setCopied(false), 1500);
       })
-      .catch((error) => notifyError(getT().errors.failed.copy, error));
+      .catch((error) => notifyError((t) => t.errors.failed.copy, error));
   }, []);
 
   return [copied, copy];

@@ -16,13 +16,14 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::dto::{
-    self, Contact, FileTransfer, InputEvent, LocalInfo, NotificationLabels, Permissions, Quality, RecentSession,
-    SessionInfo, Settings, UpdateErrorCode, UpdateStatus, is_live,
+    self, Contact, FileTransfer, InputEvent, LocalInfo, NotificationLabels, Permissions, ProblemDraft, ProblemPreview,
+    ProblemSendResult, Quality, RecentSession, SessionInfo, Settings, UpdateErrorCode, UpdateStatus, UsagePreview,
+    is_live,
 };
 use crate::settings::validate_password;
 use crate::state::{AppState, user_error};
 use crate::updater::{self, Updates};
-use crate::{contacts, recent, video};
+use crate::{contacts, problems, recent, usage, video};
 
 type CmdResult<T> = Result<T, String>;
 
@@ -117,6 +118,7 @@ fn internal(message: &str, detail: impl std::fmt::Display) -> String {
 pub async fn connect(state: State<'_, AppState>, peer_id: String, password: Option<String>) -> CmdResult<SessionInfo> {
     let target = dto::parse_peer_id(&peer_id)?;
     if target == state.identity.peer_id() {
+        state.usage.connect_failed(kr_session::ReasonCode::SelfConnect);
         return Err("You can't connect to this device itself".into());
     }
     let service = state.service()?;
@@ -402,4 +404,44 @@ pub async fn open_release_notes(app: AppHandle, updates: State<'_, Updates>) -> 
 #[tauri::command]
 pub async fn set_app_menu(app: AppHandle, menu: crate::menu::AppMenu) -> CmdResult<()> {
     crate::menu::set(&app, &menu).map_err(|e| format!("cannot set the menu bar: {e}"))
+}
+
+// ---------------------------------------------------------------- usage counts
+
+/// Settings: what the anonymous usage counts send (usage.rs, ARCHITECTURE §5.6): the next
+/// report exactly as it would go out, and today's counts so far.
+#[tauri::command]
+pub async fn get_usage_report(state: State<'_, AppState>) -> CmdResult<UsagePreview> {
+    let meta = usage::Meta {
+        version: state.app_version.clone(),
+        os: usage::OS.unwrap_or_default(),
+        language: state.settings.read(|s| s.language),
+    };
+    Ok(state.usage.preview(&meta))
+}
+
+// ---------------------------------------------------------------- problem reports
+
+/// Report a Problem…: the report exactly as Send would queue it now (problems.rs,
+/// ARCHITECTURE §5.7), whether this build sends reports, and how many wait already.
+#[tauri::command]
+pub async fn preview_problem_report(state: State<'_, AppState>, draft: ProblemDraft) -> CmdResult<ProblemPreview> {
+    state.problems.preview(&draft, &problems::facts(&state))
+}
+
+/// Validate and queue the report, then try to send what is waiting. `sent` once KOOMPI's
+/// admin has it; `queued` when it waits on this computer (offline, the admin busy, or a build
+/// that never sends). Rejects with English text when the report breaks a limit or the admin
+/// refused it. Never blocked by the usage-counts switch.
+#[tauri::command]
+pub async fn send_problem_report(state: State<'_, AppState>, draft: ProblemDraft) -> CmdResult<ProblemSendResult> {
+    let id = state.problems.submit(&draft, &problems::facts(&state), chrono::Utc::now())?;
+    let flushed = state.problems.flush(&state.app_version).await;
+    if flushed.sent.contains(&id) {
+        return Ok(ProblemSendResult::Sent);
+    }
+    if let Some((_, error)) = flushed.refused.iter().find(|(refused, _)| *refused == id) {
+        return Err(format!("KOOMPI's admin refused the report ({error})"));
+    }
+    Ok(ProblemSendResult::Queued)
 }

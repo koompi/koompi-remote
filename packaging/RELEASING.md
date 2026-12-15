@@ -23,6 +23,8 @@ commit the manifest, then import the release on the admin.
 v=X.Y.Z
 out=packaging/release/out/v$v        # ignored by git
 source packaging/signing-env.sh      # exports the key for this shell, prints no secret
+unset KR_USAGE_URL                   # a test address would be built in (usage counts, ARCHITECTURE §5.6)
+unset KR_PROBLEMS_URL                # the same for problem reports (Report a Problem…, ARCHITECTURE §5.7)
 
 (cd apps/desktop && pnpm tauri build)  # Mac: .app.tar.gz + .sig and the .dmg
 packaging/windows/build-in-docker.sh   # Windows: setup .exe + .sig in packaging/windows/out

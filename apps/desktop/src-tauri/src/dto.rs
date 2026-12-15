@@ -152,6 +152,8 @@ pub struct Settings {
     pub theme: ThemePref,
     pub language: Language,
     pub accept_incoming: bool,
+    /// Send anonymous usage counts to KOOMPI (ARCHITECTURE §5.6).
+    pub usage_counts: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -519,6 +521,71 @@ pub struct UpdateStatus {
     pub error_code: Option<UpdateErrorCode>,
     /// When the last check finished (ms since the epoch).
     pub checked_at: Option<u64>,
+}
+
+/// The result of `get_usage_report` (Settings: what usage counts are sent, usage.rs).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UsagePreview {
+    /// This build sends usage counts at all (false in development builds).
+    pub sends: bool,
+    /// Where reports go; `None` when this build never sends.
+    pub destination: Option<String>,
+    /// The next report exactly as it would be sent (pretty-printed JSON); `None` while no
+    /// finished day is waiting or the switch is off.
+    pub report: Option<String>,
+    /// Today's counts so far in the report's `days` form (pretty-printed JSON); sent once
+    /// the day is over.
+    pub today: Option<String>,
+}
+
+// ---------------------------------------------------------------- problem reports
+
+/// contract.ts `ShownError`: an error message the UI showed (kept in its memory only).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownError {
+    /// When it was shown, ms since the epoch.
+    pub at_ms: u64,
+    /// English where the UI has it.
+    pub text: String,
+}
+
+/// contract.ts `ProblemDraft`: what the person filled in (problems.rs).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProblemDraft {
+    pub what: String,
+    #[serde(default)]
+    pub contact: String,
+    #[serde(default)]
+    pub include_remote_id: bool,
+    #[serde(default)]
+    pub last_errors: Vec<ShownError>,
+}
+
+/// The result of `preview_problem_report`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProblemPreview {
+    /// The report exactly as Send would queue it now (pretty-printed JSON).
+    pub report: String,
+    /// This build sends problem reports (false in development builds without `KR_PROBLEMS_URL`).
+    pub sends: bool,
+    /// Where reports go; `None` when this build never sends.
+    pub destination: Option<String>,
+    /// Earlier reports still waiting to be sent.
+    pub waiting: u32,
+}
+
+/// The result of `send_problem_report` (contract.ts `ProblemSendResult`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProblemSendResult {
+    /// KOOMPI's admin has it (`201`, or `200` for a report it already had).
+    Sent,
+    /// Saved on this computer; sent later (offline, the admin busy, or a build that never sends).
+    Queued,
 }
 
 // ---------------------------------------------------------------- peer ids
@@ -894,6 +961,7 @@ mod tests {
             theme: ThemePref::Dark,
             language: Language::En,
             accept_incoming: true,
+            usage_counts: false,
         };
         let v = serde_json::to_value(&s).unwrap();
         assert_eq!(
@@ -907,7 +975,8 @@ mod tests {
                 "quality",
                 "theme",
                 "language",
-                "acceptIncoming"
+                "acceptIncoming",
+                "usageCounts"
             ])
         );
         assert_eq!(v["quality"], "best");
@@ -1085,6 +1154,58 @@ mod tests {
 
         let v = serde_json::to_value(OpenFiles { session_id: "s".into() }).unwrap();
         assert_eq!(keys(&v), sorted(&["sessionId"]));
+    }
+
+    #[test]
+    fn usage_preview_and_settings_match_contract() {
+        let preview = UsagePreview {
+            sends: true,
+            destination: Some("https://dash.lab.koompi.com/api/public/remote/usage".into()),
+            report: Some("{}".into()),
+            today: None,
+        };
+        let v = serde_json::to_value(&preview).unwrap();
+        let ours: std::collections::BTreeSet<String> = keys(&v).into_iter().collect();
+        assert_eq!(ours, contract_interface_keys("UsagePreview"));
+        assert_eq!(v["today"], Value::Null);
+        let settings = crate::settings::StoredSettings::default().to_ui();
+        let ours: std::collections::BTreeSet<String> =
+            keys(&serde_json::to_value(&settings).unwrap()).into_iter().collect();
+        assert_eq!(ours, contract_interface_keys("Settings"));
+    }
+
+    #[test]
+    fn problem_report_shapes_match_contract() {
+        let draft: ProblemDraft = serde_json::from_value(json!({
+            "what": "The screen stays black.",
+            "contact": "Telegram @example",
+            "includeRemoteId": true,
+            "lastErrors": [{"atMs": 1_765_530_480_000u64, "text": "Couldn't connect: The remote device is offline."}]
+        }))
+        .unwrap();
+        assert!(draft.include_remote_id);
+        assert_eq!(draft.last_errors[0].at_ms, 1_765_530_480_000);
+        let ours: std::collections::BTreeSet<String> =
+            keys(&serde_json::to_value(&draft).unwrap()).into_iter().collect();
+        assert_eq!(ours, contract_interface_keys("ProblemDraft"));
+        let ours: std::collections::BTreeSet<String> =
+            keys(&serde_json::to_value(&draft.last_errors[0]).unwrap()).into_iter().collect();
+        assert_eq!(ours, contract_interface_keys("ShownError"));
+        // Only `what` is required.
+        let bare: ProblemDraft = serde_json::from_value(json!({"what": "x"})).unwrap();
+        assert!(!bare.include_remote_id && bare.contact.is_empty() && bare.last_errors.is_empty());
+
+        let preview = ProblemPreview { report: "{}".into(), sends: false, destination: None, waiting: 2 };
+        let v = serde_json::to_value(&preview).unwrap();
+        let ours: std::collections::BTreeSet<String> = keys(&v).into_iter().collect();
+        assert_eq!(ours, contract_interface_keys("ProblemPreview"));
+        assert_eq!(v["destination"], Value::Null);
+
+        let results: std::collections::BTreeSet<String> = [ProblemSendResult::Sent, ProblemSendResult::Queued]
+            .iter()
+            .map(|r| serde_json::to_value(r).unwrap().as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(results, contract_union("ProblemSendResult"));
     }
 
     #[test]

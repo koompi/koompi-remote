@@ -2964,7 +2964,9 @@ name = "koompi-remote"
 version = "0.1.5"
 dependencies = [
  "base64 0.23.1",
+ "chrono",
  "gethostname",
+ "getrandom 0.4.4",
  "image",
  "kr-media",
  "kr-net",
@@ -2987,6 +2989,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+ "uuid",
 ]
 
 [[package]]

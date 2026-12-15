@@ -63,6 +63,11 @@ export interface Settings {
   language: Language;
   /** Allow this device to be controlled at all */
   acceptIncoming: boolean;
+  /**
+   * Send anonymous usage counts to KOOMPI about once a week (docs/ARCHITECTURE.md §5.6).
+   * On by default. Turning it off stops sending at once and deletes counts not yet sent.
+   */
+  usageCounts: boolean;
 }
 
 export interface Contact {
@@ -287,6 +292,66 @@ export interface UpdateStatus {
   checkedAt: number | null;
 }
 
+/**
+ * What the anonymous usage counts send (docs/ARCHITECTURE.md §5.6), for Settings.
+ * Shown as-is; Rust builds both JSON texts with the code that sends them.
+ */
+export interface UsagePreview {
+  /** false in development builds: they count nothing and send nothing */
+  sends: boolean;
+  /** where reports go, e.g. "https://dash.lab.koompi.com/api/public/remote/usage"; null when this build never sends */
+  destination: string | null;
+  /** the next report exactly as it would be sent (pretty-printed JSON); null while no finished day is waiting or counts are off */
+  report: string | null;
+  /** today's counts so far, in the form of one `days` entry (pretty-printed JSON); sent after the day is over */
+  today: string | null;
+}
+
+/**
+ * Report a Problem… (docs/ARCHITECTURE.md §5.7; the admin's contract is docs/problems.md in
+ * the onelab repository). Rust builds the report, queues it in the data dir and sends it to
+ * KOOMPI's admin, now and later, until the admin has it.
+ */
+/** An error message the UI showed: kept in its memory only (about the last 8), never saved. */
+export interface ShownError {
+  /** when it was shown, ms since the epoch */
+  atMs: number;
+  /** the message, in English where the UI has it */
+  text: string;
+}
+
+/** What the person filled in. Rust trims and checks every limit again before queueing. */
+export interface ProblemDraft {
+  /** "What happened?": 1 to 2000 characters once trimmed (Khmer counts per character), at most 40 lines */
+  what: string;
+  /** "How can KOOMPI reach you?" (phone or Telegram): 0 to 120 characters, one line; "" = no answer wanted */
+  contact: string;
+  /** "Include my Remote ID", off by default: only then does the report carry this computer's ID */
+  includeRemoteId: boolean;
+  /** the last error messages the UI showed, oldest first (Rust sends the newest that fit) */
+  lastErrors: ShownError[];
+}
+
+export interface ProblemPreview {
+  /**
+   * The report exactly as Send would queue it now (pretty-printed JSON). Its `id` stays the
+   * same until that report is sent; `written` becomes the time Send is pressed.
+   */
+  report: string;
+  /** false when this build never sends reports (development builds without KR_PROBLEMS_URL): Send keeps them on this computer */
+  sends: boolean;
+  /** where reports go, e.g. "https://dash.lab.koompi.com/api/public/problems"; null when this build never sends */
+  destination: string | null;
+  /** earlier reports still waiting to be sent */
+  waiting: number;
+}
+
+/**
+ * sent: KOOMPI's admin has it. queued: saved on this computer and sent later (offline, the
+ * admin busy, or a build that never sends: see `ProblemPreview.sends`).
+ */
+export type ProblemSendResult = "sent" | "queued";
+
 /** Text for system notifications, in the UI's language (Rust holds no prose). */
 export interface NotificationLabels {
   /** Body of the notification for a received file; "{file}" is replaced by its name. */
@@ -425,6 +490,16 @@ export interface Commands {
   install_update: { args: Record<string, never>; result: void };
   /** Open the release page of the version in `UpdateStatus.version` (or this version) in the browser. */
   open_release_notes: { args: Record<string, never>; result: void };
+  /** What the anonymous usage counts send: the next report and today's counts (Settings › General). */
+  get_usage_report: { args: Record<string, never>; result: UsagePreview };
+  /** Report a Problem…: the exact JSON Send would queue now, whether this build sends, and how many wait. */
+  preview_problem_report: { args: { draft: ProblemDraft }; result: ProblemPreview };
+  /**
+   * Queue the report and try to send what is waiting. Resolves "sent" or "queued"; rejects
+   * with English text when the report breaks a limit or KOOMPI's admin refused it. Never
+   * blocked by the usage-counts switch.
+   */
+  send_problem_report: { args: { draft: ProblemDraft }; result: ProblemSendResult };
 }
 
 /** Every label of the macOS menu bar (`i18n` `menu`). */
@@ -478,7 +553,7 @@ export interface AppMenu {
   hasTabs: boolean;
 }
 
-/** Menu bar items the UI handles; Close Window and Report a Problem stay in Rust. */
+/** Menu bar items the UI handles; Close Window stays in Rust. */
 export type MenuCommand =
   | "about"
   | "settings"
@@ -493,7 +568,9 @@ export type MenuCommand =
   | "session-files"
   | "session-chat"
   | "release-keyboard"
-  | "end-session";
+  | "end-session"
+  /** Help › Report a Problem…: the same dialog as Settings › About */
+  | "report-problem";
 
 export type CommandName = keyof Commands;
 

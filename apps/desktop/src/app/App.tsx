@@ -3,9 +3,10 @@ import { useEffect } from "react";
 import { ContactDialog } from "../features/contacts/ContactDialog";
 import { IncomingRequestDialog } from "../features/incoming/IncomingRequestDialog";
 import { SettingsModal } from "../features/settings/SettingsModal";
+import { ReportProblemDialog } from "../features/problems/ReportProblemDialog";
 import { UnattendedPasswordDialog } from "../features/settings/UnattendedPasswordDialog";
 import { useFullscreenSync } from "../hooks/useFullscreenSync";
-import { getT, useT } from "../i18n";
+import { useT } from "../i18n";
 import { applyPlatform } from "../lib/platform";
 import { bootstrap, notifyError } from "./actions";
 import { AppFrame } from "./AppFrame";
@@ -45,7 +46,7 @@ export function App() {
         if (cancelled) unlisten();
         else cleanup = unlisten;
       })
-      .catch((error) => notifyError(getT().errors.loadFailed, error));
+      .catch((error) => notifyError((t) => t.errors.loadFailed, error));
     return () => {
       cancelled = true;
       cleanup?.();
@@ -96,6 +97,7 @@ export function App() {
       <IncomingRequestDialog />
       <SettingsModal />
       <UnattendedPasswordDialog />
+      <ReportProblemDialog />
       <ContactDialog />
       <Toast.Provider placement="bottom end" />
     </>

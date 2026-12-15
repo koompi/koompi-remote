@@ -498,7 +498,17 @@ set_session_quality, send_chat, send_clipboard_text, respond_incoming,
 update_session_permissions, list_recent, remove_recent, list_contacts,
 save_contact, delete_contact, forget_peer_key, set_app_menu, send_files,
 choose_files_to_send, cancel_transfer, reveal_transfer, set_notification_labels,
-get_update_status, check_for_update, install_update, open_release_notes`
+get_update_status, check_for_update, install_update, open_release_notes, get_usage_report,
+preview_problem_report, send_problem_report`
+
+`get_usage_report` returns `UsagePreview` for Settings: whether this build sends usage counts,
+where, the next report as it would be sent and today's counts so far (§5.6).
+
+`preview_problem_report { draft }` returns `ProblemPreview`: the problem report exactly as Send
+would queue it now, whether this build sends reports, where, and how many wait already.
+`send_problem_report { draft }` validates and queues it, tries to send, and returns `"sent"` or
+`"queued"`; it rejects with English text when the report breaks a limit or the admin refused it
+(§5.7).
 
 File transfer (§3.1): `send_files` takes absolute paths (drag and drop);
 `choose_files_to_send` opens the native multi-file picker from Rust
@@ -532,8 +542,9 @@ session-clipboard, incoming-request, incoming-cancelled, auth-failed, menu-comma
 open-chat, file-transfer, open-files, update-status`
 
 `menu-command` (macOS): a menu bar item was chosen; the UI runs the same action as
-the matching button (`app/appMenu.ts`). Close Window and Report a Problem are
-handled in Rust and never reach the UI.
+the matching button (`app/appMenu.ts`). Help › Report a Problem… (`report-problem`)
+opens the same dialog as Settings › About (§5.7). Close Window is handled in Rust and
+never reaches the UI.
 
 `open-chat`: the user clicked a chat notification (below); Rust has already brought
 the window forward, and the UI opens that session's chat.
@@ -666,6 +677,159 @@ updater capability for the webview).
 - `open_release_notes` opens `https://github.com/koompi/koompi-remote/releases/tag/v<version>`
   from Rust (the webview's opener scope stays KOOMPI sites only).
 
+### 5.6 Anonymous usage counts
+
+So KOOMPI can see how many installs are active, which versions and systems they run, how much
+they are used, and how often outgoing connections fail and why. Owner decision 2026-12-11: on by
+default, with a Settings switch to turn them off. Counted and sent from Rust only
+(`src-tauri/src/usage.rs`); the webview never sends them.
+
+- **Where**: `POST https://dash.lab.koompi.com/api/public/remote/usage`, KOOMPI's admin (the onelab
+  repository), which keeps each day for 400 days and stores no IP address. The address is fixed
+  at compile time (`option_env!("KR_USAGE_URL")`): release builds use the one above. **Development
+  builds** (`debug_assertions`: `pnpm tauri dev`, `cargo test`) count nothing, write no
+  `usage.json` and send nothing, unless `KR_USAGE_URL` was set when they were built, e.g.
+  `KR_USAGE_URL=http://127.0.0.1:3000/api/public/remote/usage pnpm tauri dev` to try a local admin
+  (`http://` works there because the value is explicit). An empty `KR_USAGE_URL` turns counts off
+  in any build (forks, self-hosted builds). Counting nothing (rather than counting without sending)
+  keeps a development build, which shares the data dir, from adding its test sessions to the
+  installed app's counts.
+- **Request**: `Content-Type: application/json`, `User-Agent: KOOMPI-Remote/<version>`, no cookies,
+  no other identifying headers, redirects not followed, 10 s timeout, body at most 16 KB:
+  ```json
+  {"schema":1,"install":"9f2c4e8a1b3d5f7092e4c6a8b0d2f416","version":"0.1.6","os":"windows",
+   "language":"km","days":[{"day":"2026-12-10","app_minutes":95,"hosted":2,"hosted_minutes":30,
+   "viewed":1,"viewed_minutes":12,"relayed":1,"failed":{"handshake_timeout":1,"peer_offline":2}}]}
+  ```
+  - `install`: 32 lowercase hex characters from the OS's CSPRNG, made at the first count, kept in
+    `usage.json` and used for nothing else. Never the Remote ID, the device key or anything derived
+    from them, the host name, user name, MAC or IP. Turning counts off deletes it; turning them on
+    again makes a new one, so off really cuts the link.
+  - `version` (the app's), `os` (`windows`, `macos` or `linux`; other systems never send),
+    `language` (the UI language when the report is built, `km` or `en`).
+  - `days`: 1 to 35 finished local days (the computer's own date, `YYYY-MM-DD`), oldest first, no
+    repeats. Every count is an integer 0–1,000,000.
+    - `app_minutes`: minutes the app was running that day (a 60 s ticker; a sleeping computer
+      adds nothing), at most 1440.
+    - `hosted` / `hosted_minutes`: sessions where someone viewed or controlled this computer that
+      reached `connected` that day, and their connected minutes (counted in seconds, rounded, at
+      most 14,400). A session's minutes all go to the day it connected, even past midnight.
+    - `viewed` / `viewed_minutes`: the same for sessions where this computer viewed another.
+    - `relayed`: how many of those sessions (both directions) went through the relay. Today every
+      session does (no direct path until M2, §8), so it equals `hosted + viewed`; `usage::via_relay`
+      is where a direct path must be told apart when it lands.
+    - `failed`: failed outgoing attempts by `SessionReasonCode` (§5.2.1): a viewer session that
+      ends `failed` without ever being `connected` counts its `reasonCode` (`other` when it has
+      none), and a connect refused before a session exists counts `server_unreachable` (not
+      registered with the server) or `self_connect` (this device's own ID). Cancelling
+      (`ended_by_me`), a drop after connecting and host-side failures are not failed attempts. At
+      most 16 codes (the most frequent), each 1–10,000, zero counts left out, `{}` when none.
+  - **Never** in a report or in `usage.json`: a time finer than a day, peer IDs, peer names or
+    systems, keys or fingerprints, addresses, file names, chat or anything typed, reason text.
+- **Storage**: `usage.json` in the data dir (atomic write, mode 0600 on Unix). Session events and
+  failures save at once, app minutes every 5 minutes, and the app saves at exit. It keeps today and
+  the 34 days before it (34 local days are at most 35 days old in UTC); older days and days after
+  today (a clock set back) are dropped. A damaged file is deleted and counting starts over.
+  Problem reports (§5.7) read the last 7 days of `failed`, sessions and `relayed`; so that a weekly
+  report doesn't empty them, a sent day's three counts stay in `usage.json` (`sent`) until it is 7
+  days old. They are never sent again; turning counts off deletes them with the rest.
+- **When**: no earlier than 5 minutes after start (never during setup; a new install has nothing
+  to send for a week anyway), once 7 days have passed since the last report that settled every
+  finished day (or since the first counted day), and only with a finished day waiting. A day is
+  finished when it is before today both on this computer and in UTC (in Cambodia yesterday goes
+  out after 07:00, so the admin never receives its own today) and no session that connected that
+  day is still running (its minutes would still grow, and a re-sent day replaces the stored one).
+  A report that would pass 16 KB sends the oldest days that fit, then the rest right after a `204`.
+- **Answers**: `204` (any 2xx) = stored; the sent days are deleted. `400 {"error":"…"}` = the report
+  is wrong; the error is logged and those days are deleted too, so a bad report never loops.
+  `429` (with `Retry-After` in seconds, at most 7 days, kept across restarts), `5xx`, any other
+  status, a redirect or no answer = the days stay for later: at most one attempt per launch, and
+  after a failure no other attempt that local day. Re-sending a day replaces it on the admin, so a
+  retry after a lost answer is safe. Nothing blocks the UI; failures are only a log line.
+- **Off**: Settings › General › Privacy › *Send anonymous usage counts* (`Settings.usageCounts`, on
+  by default, also for settings files written before it existed). Off stops counting and sending
+  at once and deletes `usage.json` (pending days and install id); the answer to a report already on
+  its way is ignored. *See what is sent* lists the fields in plain words and shows
+  `get_usage_report`: the next report exactly as it would be sent and today's counts so far, both
+  built by the code that sends them.
+
+### 5.7 Problem reports (Report a Problem…)
+
+So someone at a school can tell KOOMPI what went wrong, even from a lab with no internet during
+class. Owner decision 2026-12-12. The admin's side and its contract are in the onelab repository
+(`docs/problems.md`); this app follows it exactly. Built and sent from Rust only
+(`src-tauri/src/problems.rs`); the UI only collects the person's words.
+
+- **Opening it**: Settings › About › *Report a problem…* on every system, and Help › *Report a
+  Problem…* in the macOS menu bar (a `menu-command`, §5.2). There is no KOOMPI phone, email or
+  Telegram in the app: the owner hasn't chosen one.
+- **The dialog**: *What happened?* (required, 1–2000 characters once trimmed, Khmer counted per
+  character, at most 40 lines; a counter under it), *How can KOOMPI reach you?* (phone or Telegram,
+  optional, at most 120 characters, one line), *Include my Remote ID* (off by default, shows the
+  ID) and *See what's sent*, which shows `preview_problem_report`'s JSON: the report Send would
+  queue, built by the code that sends it (only `written` changes, to the moment of Send). Under it:
+  where reports go and that one written offline waits, or, in a build that never sends, that Send
+  keeps it on this computer; and how many earlier reports wait. After Send a toast says *Report
+  sent* or *Report saved* (sent once online).
+- **Where**: `POST https://dash.lab.koompi.com/api/public/problems`, fixed at compile time like
+  §5.6 (`option_env!("KR_PROBLEMS_URL")`; empty = never send). **Development builds** never send to
+  that address, even when it is named: only to a `KR_PROBLEMS_URL` set when they were built, e.g.
+  `KR_PROBLEMS_URL=http://127.0.0.1:3000/api/public/problems pnpm tauri dev`. Without one their
+  reports stay queued and the dialog says so. They also use their own queue file, so the installed
+  app never sends a developer's test reports.
+- **Request**: as §5.6 (`Content-Type: application/json` exactly, `User-Agent:
+  KOOMPI-Remote/<version>`, no cookies, no redirects, 10 s timeout), body at most 16 KiB:
+  ```json
+  {"schema":1,"id":"6f1c2b9e-4d3a-4b8e-9c1f-2a7e5d0b3c11","product":"remote",
+   "written":"2026-12-12T09:30:00Z","language":"km",
+   "what":"The other computer shows a black screen after I connect.",
+   "contact":"Telegram @example_user",
+   "app":{"version":"0.1.6","os":"Windows 11 (26100)","arch":"x86_64"},
+   "details":[["Connection failures (7 days)","peer_offline × 3, handshake_timeout × 1"],
+              ["Relay","used by 4 of 4 sessions in 7 days"],["Unattended access","on"],
+              ["Last errors","09:28 Couldn't connect: The remote device is offline."]]}
+  ```
+  - `id`: a random UUID v4 (`uuid` crate), lowercase, made once per report and sent unchanged on
+    every retry, so the admin keeps one copy (`200 duplicate`). The preview shows the same id
+    Send uses; the next report gets a new one.
+  - `written`: when Send was pressed, by this computer's clock, UTC. Any time is valid (school
+    clocks are often wrong; the admin flags odd ones), so a report is never refused or dropped for
+    it. `language`: the UI's. `what`: line breaks kept as `\n`, tabs as spaces, other control
+    characters (category Cc only) removed, trimmed; Khmer's U+200B/C/D (Cf) stay. `contact`: one
+    line. Lengths count Unicode code points.
+  - `app`: the app's version, the system as Settings › About shows it (at most 80 characters) and
+    the CPU architecture.
+  - `details`, in plain English whatever the UI language, each value one line of at most 300
+    characters (at most 13 rows):
+    - *Connection failures (7 days)*: §5.6's `failed` codes over the last 7 days, most frequent
+      first (`none`). They are counted only where usage counts count: with the switch off it reads
+      `not counted (usage counts are off)`, in a development build `not counted by this build`.
+    - *Relay*: how many of the last 7 days' sessions went through the relay (all of them today, §8);
+      without counts, `used by every session (no direct connections yet)`.
+    - *Unattended access*: `on` when an unattended password is set, else `off`.
+    - *Last errors*: the last error messages the UI showed (kept in its memory only, never saved;
+      English, without names of people, devices or files): one row each, as OneLab Control sends
+      them, for the newest 8, oldest first, `HH:MM text` in UTC (`MM-DD HH:MM` for another day),
+      the text cut at 120 characters so the largest report stays under 16 KiB. One row `none`
+      without any. Anything shaped like a Remote ID in them becomes `[ID]`.
+    - *Remote ID*: this computer's 9 digits, only when *Include my Remote ID* is ticked.
+  - **Never**: other devices' IDs or names, addresses, keys, file names, chat or anything else the
+    person didn't write in the dialog.
+- **Queue**: every limit of the contract is checked before a report is queued (the command rejects
+  with English text otherwise). `problems.json` in the data dir (`problems-dev.json` in development
+  builds; atomic write, mode 0600 on Unix) keeps at most 20 waiting reports (a new one pushes out
+  the oldest) and drops any queued more than 30 days ago. One queued "in the future" (the clock
+  was ahead, then corrected) is kept, and its 30 days start again.
+- **Sending**: Send queues the report and sends what waits at once; the app tries again 10 s after
+  start and then about every hour while anything waits. Oldest first, one round at a time; a round
+  stops at the first report that has to wait. The usage-counts switch never stops a problem report.
+- **Answers**: `201 {"status":"received"}` or `200 {"status":"duplicate"}` remove the report (a
+  `200`/`201` without that body, such as a captive portal's page, counts as no answer). `400
+  {"error":"…"}` and `413` drop it (logged; Send then shows *Couldn't send the report*). Anything
+  else keeps it for the next try, for up to 30 days, so a wrong address never loses reports: `429`
+  and `503` with `Retry-After` in seconds (at most a day) wait that long, across restarts; other
+  `5xx`, `401`, `403`, `404`, `415`, a redirect or no answer wait for the next round.
+
 ## 6. UI specification (apps/desktop/src)
 
 Stack: React 19, TypeScript, HeroUI v3 (`@heroui/react`, `@heroui/styles`),
@@ -730,10 +894,11 @@ Remote Navy under clear-coat glass, a single Saffron accent only on trust; desig
      `html[data-platform="linux"]` (WebKitGTK) and `prefers-reduced-transparency`.
 4. **Incoming request** dialog (host) — who, OS, requested permissions as
    switches, Accept (primary) / Dismiss, 30 s countdown.
-5. **Settings** — General (name, theme, language-ready strings), Security
+5. **Settings** — General (name, theme, language-ready strings; Privacy: the usage-counts
+   switch with *See what is sent*, §5.6), Security
    (unattended password, always ask, accept incoming, default permissions),
    Network (server), Display (default quality), Permissions (OS status + open
-   settings buttons), About (version, ID, key fingerprint).
+   settings buttons), About (version, ID, key fingerprint, *Report a problem…*, §5.7).
 
 ### 6.1 Languages (i18n)
 - **Khmer (`km`) is the default**, English (`en`) selectable in Settings › General;

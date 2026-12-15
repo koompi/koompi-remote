@@ -19,6 +19,8 @@
  *   send / receive (a file) ......... ផ្ញើ / ទទួល
  *   update / version ................ ធ្វើបច្ចុប្បន្នភាព / កំណែ  (REVIEW: added with updates)
  *   restart / download / install .... ចាប់ផ្ដើមឡើងវិញ / ទាញយក / ដំឡើង
+ *   (anonymous) usage counts ........ ស្ថិតិប្រើប្រាស់ (ដោយអនាមិក)  (REVIEW: added with usage counts)
+ *   report a problem / report ....... រាយការណ៍បញ្ហា / របាយការណ៍  (REVIEW: added with problem reports)
  *
  * "KOOMPI Remote", macOS pane names (System Settings, Screen Recording,
  * Accessibility), the Downloads folder and key names (Ctrl, Enter…) stay in
@@ -440,8 +442,31 @@ export const km: Strings = {
     themeLight: "ភ្លឺ",
     themeDark: "ងងឹត",
     language: "ភាសា",
-    showKoompiApps: "បង្ហាញ «កម្មវិធីផ្សេងទៀតពី KOOMPI» នៅលើទំព័រដើម",
-    showKoompiAppsHint: "តំណភ្ជាប់ទៅកាន់កម្មវិធីផ្សេងទៀតរបស់ KOOMPI។ បញ្ជីនេះអាចត្រូវបានធ្វើបច្ចុប្បន្នភាពពី koompi.com ម្ដងក្នុងមួយថ្ងៃ។",
+
+    // Anonymous usage counts (ARCHITECTURE §5.6). Every string below is machine-drafted.
+    privacy: "ឯកជនភាព", // REVIEW: new (usage counts)
+    usageCounts: "ផ្ញើស្ថិតិប្រើប្រាស់ដោយអនាមិក", // REVIEW: new (usage counts)
+    usageCountsHint:
+      "ម្ដងក្នុងមួយសប្ដាហ៍៖ កម្មវិធីត្រូវបានប្រើប៉ុណ្ណា និងហេតុអ្វីការតភ្ជាប់បរាជ័យ។ មិនដែលផ្ញើថាអ្នកភ្ជាប់ទៅនរណា ឬអ្វីដែលអ្នកវាយទេ។", // REVIEW: new (usage counts)
+    usageShow: "មើលអ្វីដែលត្រូវផ្ញើ", // REVIEW: new (usage counts)
+    usageFieldsTitle: "អ្វីដែលមាននៅក្នុងរបាយការណ៍", // REVIEW: new (usage counts)
+    usageFields: [
+      // REVIEW: new (usage counts), all four items
+      "លេខចៃដន្យមួយសម្រាប់ការដំឡើងនេះ ដែលបង្កើតនៅលើកុំព្យូទ័រនេះ ហើយមិនប្រើសម្រាប់អ្វីផ្សេងទៀតឡើយ",
+      "កំណែ និងភាសារបស់កម្មវិធី ព្រមទាំងប្រព័ន្ធប្រតិបត្តិការ (Windows, macOS ឬ Linux)",
+      "សម្រាប់ថ្ងៃនីមួយៗដែលបានកន្លងផុត៖ ចំនួននាទីដែលកម្មវិធីបានបើក វគ្គចូលមក និងចេញពីកុំព្យូទ័រនេះ ព្រមទាំងចំនួននាទីរបស់វគ្គទាំងនោះ ចំនួនវគ្គដែលឆ្លងកាត់ម៉ាស៊ីនមេរបស់ KOOMPI និងមូលហេតុដែលការតភ្ជាប់បរាជ័យ (ឧទាហរណ៍ ឧបករណ៍ម្ខាងទៀតកំពុងអហ្វឡាញ)",
+      "មិនដែលផ្ញើ៖ លេខសម្គាល់ ឬឈ្មោះឧបករណ៍ អាសយដ្ឋាន IP ឈ្មោះឯកសារ សារជជែក ឬអ្វីដែលអ្នកវាយ",
+    ],
+    usageWhen: (destination) =>
+      `ផ្ញើប្រហែលម្ដងក្នុងមួយសប្ដាហ៍ទៅកាន់ ${destination}។ ពេលបិទមុខងារនេះ ស្ថិតិដែលមិនទាន់ផ្ញើនឹងត្រូវលុបចោល។`, // REVIEW: new (usage counts)
+    usageNext: "របាយការណ៍បន្ទាប់", // REVIEW: new (usage counts)
+    usageNothingYet: "មិនទាន់មានអ្វីរង់ចាំផ្ញើទេ។ ថ្ងៃនីមួយៗត្រូវផ្ញើ បន្ទាប់ពីថ្ងៃនោះកន្លងផុត។", // REVIEW: new (usage counts)
+    usageToday: "ថ្ងៃនេះរហូតមកដល់ពេលនេះ (ផ្ញើបន្ទាប់ពីថ្ងៃនេះកន្លងផុត)", // REVIEW: new (usage counts)
+    usageOff: "ស្ថិតិប្រើប្រាស់ត្រូវបានបិទ៖ គ្មានអ្វីត្រូវបានរាប់ ឬផ្ញើទេ។", // REVIEW: new (usage counts)
+    usageDevBuild: "កំណែសម្រាប់អភិវឌ្ឍន៍នេះ មិនរាប់ និងមិនផ្ញើអ្វីទាំងអស់។", // REVIEW: new (usage counts)
+    usageUnavailable: "មិនអាចបង្ហាញរបាយការណ៍នៅពេលនេះបានទេ។", // REVIEW: new (usage counts)
+    usageProblems:
+      "ការរាយការណ៍បញ្ហាគឺដាច់ដោយឡែក៖ វាផ្ញើតែពេលអ្នកចុច ផ្ញើ ជាមួយរបាយការណ៍ដែលអ្នកឃើញនៅទីនោះ មិនថាស្ថិតិប្រើប្រាស់បើក ឬបិទទេ។", // REVIEW: new (problem reports)
 
     acceptIncoming: "អនុញ្ញាតការភ្ជាប់ចូល",
     acceptIncomingHint: "ពេលបិទ គ្មាននរណាអាចមើល ឬបញ្ជាឧបករណ៍នេះបានទេ។",
@@ -500,6 +525,43 @@ export const km: Strings = {
     title: (who) => `មានការបញ្ចូលពាក្យសម្ងាត់ខុសពី ${who}`,
     attempts: (n) => `ខុស ${n} ដង`,
     locked: (time) => `ការចូលដោយពាក្យសម្ងាត់ត្រូវបានផ្អាករហូតដល់ ${time}`,
+  },
+
+  // Report a Problem… (ARCHITECTURE §5.7). Every string below is machine-drafted.
+  problems: {
+    title: "រាយការណ៍បញ្ហា", // REVIEW: new (problem reports)
+    intro: "ប្រាប់ KOOMPI ពីអ្វីដែលមិនប្រក្រតី។ អ្នកអាចអានអ្វីៗទាំងអស់ដែលនឹងផ្ញើ មុនពេលអ្នកផ្ញើ។", // REVIEW: new (problem reports)
+    rowLabel: "មានអ្វីមិនដំណើរការមែនទេ?", // REVIEW: new (problem reports)
+    rowHint: "ប្រាប់ KOOMPI។ របាយការណ៍ដែលសរសេរពេលគ្មានអ៊ីនធឺណិត នឹងផ្ញើនៅពេលកុំព្យូទ័រនេះមានអ៊ីនធឺណិតវិញ។", // REVIEW: new (problem reports)
+    open: "រាយការណ៍បញ្ហា…", // REVIEW: new (problem reports)
+    what: "តើមានអ្វីកើតឡើង?", // REVIEW: new (problem reports)
+    whatPlaceholder: "ឧទាហរណ៍៖ ក្រោយពេលភ្ជាប់ អេក្រង់ម្ខាងទៀតនៅតែខ្មៅ។", // REVIEW: new (problem reports)
+    whatHint: "អ្នកកំពុងធ្វើអ្វី ហើយអ្វីដែលបានកើតឡើងជំនួសវិញ។", // REVIEW: new (problem reports)
+    whatRequired: "សូមរៀបរាប់ពីអ្វីដែលបានកើតឡើង។", // REVIEW: new (problem reports)
+    whatTooLong: (max) => `វែងពេក៖ យ៉ាងច្រើន ${max} តួអក្សរ។`, // REVIEW: new (problem reports)
+    whatTooManyLines: (max) => `វែងពេក៖ យ៉ាងច្រើន ${max} បន្ទាត់។`, // REVIEW: new (problem reports)
+    count: (n, max) => `${n} / ${max}`,
+    contact: "តើ KOOMPI អាចទាក់ទងអ្នកតាមរបៀបណា?", // REVIEW: new (problem reports)
+    contactPlaceholder: "លេខទូរសព្ទ ឬ Telegram", // REVIEW: new (problem reports)
+    contactHint: "មិនចាំបាច់ទេ។ ទុកឲ្យនៅទទេ បើអ្នកមិនត្រូវការចម្លើយ។", // REVIEW: new (problem reports)
+    contactTooLong: (max) => `វែងពេក៖ យ៉ាងច្រើន ${max} តួអក្សរ។`, // REVIEW: new (problem reports)
+    includeId: "ដាក់បញ្ចូលលេខសម្គាល់ Remote របស់ខ្ញុំ", // REVIEW: new (problem reports)
+    includeIdHint: (id) => `${id}។ វាជួយ KOOMPI ពិនិត្យមើលការតភ្ជាប់របស់កុំព្យូទ័រនេះ។`, // REVIEW: new (problem reports)
+    includeIdPending: "កុំព្យូទ័រនេះមិនទាន់មានលេខសម្គាល់នៅឡើយទេ។", // REVIEW: new (problem reports)
+    show: "មើលអ្វីដែលត្រូវផ្ញើ", // REVIEW: new (problem reports), same as usageShow
+    sentTo: (destination) => `ផ្ញើទៅកាន់ ${destination} ដូចគ្នាទាំងស្រុងនឹងអ្វីដែលបង្ហាញក្នុង មើលអ្វីដែលត្រូវផ្ញើ។`, // REVIEW: new (problem reports)
+    offline:
+      "គ្មានអ៊ីនធឺណិតមែនទេ? របាយការណ៍នឹងរង់ចាំនៅលើកុំព្យូទ័រនេះ ហើយផ្ញើនៅពេលមានអ៊ីនធឺណិតវិញ (រហូតដល់ 30 ថ្ងៃ)។", // REVIEW: new (problem reports)
+    devBuild: "កំណែសម្រាប់អភិវឌ្ឍន៍នេះមិនផ្ញើរបាយការណ៍ទេ៖ ការចុច ផ្ញើ នឹងរក្សាទុករបាយការណ៍នៅលើកុំព្យូទ័រនេះ។", // REVIEW: new (problem reports)
+    waiting: (n) => `មានរបាយការណ៍មុនៗ ${n} កំពុងរង់ចាំផ្ញើ។`, // REVIEW: new (problem reports)
+    previewUnavailable: "មិនអាចបង្ហាញរបាយការណ៍នៅពេលនេះបានទេ។", // REVIEW: new (problem reports), same as usageUnavailable
+    send: "ផ្ញើ", // REVIEW: new (problem reports)
+    sent: "បានផ្ញើរបាយការណ៍", // REVIEW: new (problem reports)
+    sentHint: "សូមអរគុណ។ KOOMPI បានទទួលហើយ។", // REVIEW: new (problem reports)
+    queued: "បានរក្សាទុករបាយការណ៍", // REVIEW: new (problem reports)
+    queuedHint: "វានឹងត្រូវផ្ញើនៅពេលកុំព្យូទ័រនេះមានអ៊ីនធឺណិត។", // REVIEW: new (problem reports)
+    queuedDevBuild: "កំណែសម្រាប់អភិវឌ្ឍន៍នេះមិនផ្ញើរបាយការណ៍ទេ។", // REVIEW: new (problem reports)
+    failed: "មិនអាចផ្ញើរបាយការណ៍បានទេ", // REVIEW: new (problem reports)
   },
 
   passwordDialog: {

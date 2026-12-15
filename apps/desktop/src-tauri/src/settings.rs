@@ -46,6 +46,9 @@ pub struct StoredSettings {
     #[serde(default, deserialize_with = "or_default")]
     pub language: Language,
     pub accept_incoming: bool,
+    /// Send anonymous usage counts to KOOMPI (usage.rs, ARCHITECTURE §5.6). On by default,
+    /// also for files written before it existed.
+    pub usage_counts: bool,
     /// One-time migrations already applied ([`SETTINGS_VERSION`]). 0 in files
     /// written before it existed (the field's own default, not the struct's).
     #[serde(default)]
@@ -73,6 +76,7 @@ impl Default for StoredSettings {
             theme: ThemePref::System,
             language: Language::Km,
             accept_incoming: true,
+            usage_counts: true,
             version: SETTINGS_VERSION,
         }
     }
@@ -114,6 +118,7 @@ impl StoredSettings {
             theme: self.theme,
             language: self.language,
             accept_incoming: self.accept_incoming,
+            usage_counts: self.usage_counts,
         }
     }
 
@@ -132,6 +137,7 @@ impl StoredSettings {
             theme: ui.theme,
             language: ui.language,
             accept_incoming: ui.accept_incoming,
+            usage_counts: ui.usage_counts,
             version: self.version,
         })
     }
@@ -233,6 +239,7 @@ mod tests {
             theme: ThemePref::Light,
             language: Language::En,
             accept_incoming: false,
+            usage_counts: false,
         }
     }
 
@@ -247,6 +254,7 @@ mod tests {
         assert_eq!(s.language, Language::Km);
         assert_eq!(s.to_ui().language, Language::Km);
         assert!(!s.to_ui().unattended_password_set);
+        assert!(s.usage_counts && s.to_ui().usage_counts, "usage counts are on by default");
     }
 
     #[test]
@@ -258,6 +266,21 @@ mod tests {
         assert!(s.accept_incoming);
         // files written before `language` existed get Khmer
         assert_eq!(s.language, Language::Km);
+        // and usage counts on (owner decision: on by default, a switch to turn them off)
+        assert!(s.usage_counts);
+    }
+
+    #[test]
+    fn usage_counts_switch_is_saved() {
+        let off = StoredSettings::default().with_ui(ui("example.org")).unwrap();
+        assert!(!off.usage_counts);
+        let json = serde_json::to_value(&off).unwrap();
+        assert_eq!(json["usageCounts"], false);
+        let back: StoredSettings = serde_json::from_value(json).unwrap();
+        assert!(!back.normalized().usage_counts, "stays off through a restart");
+        let mut on = ui("example.org");
+        on.usage_counts = true;
+        assert!(off.with_ui(on).unwrap().to_ui().usage_counts);
     }
 
     #[test]

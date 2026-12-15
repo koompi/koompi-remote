@@ -97,6 +97,8 @@ export interface AppState {
   settingsOpen: boolean;
   settingsTab: SettingsTab;
   unattendedDialogOpen: boolean;
+  /** Report a Problem… (Settings › About, Help menu): features/problems. */
+  reportProblemOpen: boolean;
   fullscreen: boolean;
 
   /** Automatic updates (app/updates.ts); null until Rust answers (or if it can't). */
@@ -142,6 +144,7 @@ export const appStore = createStore<AppState>({
   settingsOpen: false,
   settingsTab: "general",
   unattendedDialogOpen: false,
+  reportProblemOpen: false,
   fullscreen: false,
   update: null,
   updateCheckRequested: false,

@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { notifyError, setFullscreen } from "../app/actions";
 import { appStore, useApp } from "../app/store";
-import { getT } from "../i18n";
 import { isTauri } from "../lib/bridge";
 
 async function tauriWindow() {
@@ -35,7 +34,7 @@ export function useFullscreenSync() {
       } catch (error) {
         if (fullscreen && !cancelled) {
           setFullscreen(false);
-          notifyError(getT().errors.fullscreenFailed, error);
+          notifyError((t) => t.errors.fullscreenFailed, error);
         }
       }
     })();

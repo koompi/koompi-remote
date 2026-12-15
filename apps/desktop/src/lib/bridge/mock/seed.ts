@@ -65,6 +65,8 @@ export function defaultSettings(): Settings {
     theme: "system",
     language: DEFAULT_LANGUAGE,
     acceptIncoming: true,
+    // Anonymous usage counts: on by default (docs/ARCHITECTURE.md §5.6).
+    usageCounts: true,
   };
 }
 

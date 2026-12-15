@@ -10,8 +10,10 @@ use tauri::{AppHandle, Emitter};
 
 use crate::dto::{LocalInfo, NetworkStatus, NotificationLabels, Settings, event};
 use crate::known_keys::{self, KnownKeys, PinOutcome};
+use crate::problems::Problems;
 use crate::settings::{StoredSettings, normalize_server};
 use crate::store::{JsonStore, lock, now_ms};
+use crate::usage::{self, Usage};
 use crate::video::VideoRoutes;
 use crate::{contacts, recent};
 
@@ -41,6 +43,10 @@ pub struct Shared {
     pub recent: JsonStore<Vec<crate::dto::RecentSession>>,
     /// Pinned identity keys of devices we connected to (see [`known_keys`]).
     pub known_keys: JsonStore<KnownKeys>,
+    /// Anonymous usage counts (`usage.json`, ARCHITECTURE §5.6).
+    pub usage: Usage,
+    /// Problem reports waiting to be sent (`problems.json`, ARCHITECTURE §5.7).
+    pub problems: Problems,
     /// `Err` holds why the session service could not start (the UI still
     /// opens; settings / contacts / recent keep working).
     service: Result<Service, String>,
@@ -61,6 +67,8 @@ pub struct Stores {
     pub contacts: JsonStore<Vec<crate::dto::Contact>>,
     pub recent: JsonStore<Vec<crate::dto::RecentSession>>,
     pub known_keys: JsonStore<KnownKeys>,
+    pub usage: Usage,
+    pub problems: Problems,
 }
 
 impl Stores {
@@ -78,11 +86,14 @@ impl Stores {
                 Ok(())
             });
         }
+        let usage = Usage::open(dir.join("usage.json"), settings.read(|s| s.usage_counts));
         Self {
             settings,
             contacts: JsonStore::open(dir.join("contacts.json"), Vec::new),
             recent: JsonStore::open(dir.join("recent.json"), Vec::new),
             known_keys: JsonStore::open(dir.join("known_keys.json"), KnownKeys::new),
+            usage,
+            problems: Problems::open(dir),
         }
     }
 }
@@ -103,6 +114,8 @@ impl AppState {
             contacts: stores.contacts,
             recent: stores.recent,
             known_keys: stores.known_keys,
+            usage: stores.usage,
+            problems: stores.problems,
             service,
             registered: Mutex::new(None),
             video: VideoRoutes::default(),
@@ -167,6 +180,10 @@ impl Shared {
         if before.server != after.server || before.display_name != after.display_name {
             emit(app, event::LOCAL_INFO, self.local_info());
         }
+        if before.usage_counts != after.usage_counts {
+            // Off: stops at once and deletes the pending counts.
+            self.usage.set_enabled(after.usage_counts);
+        }
     }
 
     /// A viewer session just reached `Connected`.
@@ -196,7 +213,13 @@ impl Shared {
     /// retries, launch argument), so the pin is always enforced.
     pub fn connect_viewer(&self, target: PeerId, password: Option<String>) -> Result<SessionSnapshot, String> {
         let options = self.connect_options(target, password);
-        self.service()?.connect_with(target, options).map_err(user_error)
+        self.service()?.connect_with(target, options).map_err(|e| {
+            // Refused before a session existed (not registered, own ID): a failed attempt.
+            if let Some(code) = usage::connect_error_code(&e) {
+                self.usage.connect_failed(code);
+            }
+            user_error(e)
+        })
     }
 
     /// Trust on first use: pin the verified key of a viewer session's peer the

@@ -9,9 +9,10 @@
  * automatic check stays quiet), "Later" on the Home notice (this run only),
  * and why `install_update` refused.
  */
-import { getT } from "../i18n";
+import { en } from "../i18n/en";
 import { errorMessage, invoke, listen, type Unlisten, type UpdateErrorCode, type UpdateStatus } from "../lib/bridge";
 import { notifyError } from "./actions";
+import { rememberError } from "./errorLog";
 import { appStore, useApp } from "./store";
 
 const { get, set } = appStore;
@@ -29,8 +30,19 @@ let manualChecks = 0;
 /** An event arrived first: the start-up answer of get_update_status is older, so it is dropped. */
 let heardEvent = false;
 
+/** An update error the UI shows, for Report a Problem… (errorLog.ts). */
+function rememberUpdateError(code: UpdateErrorCode) {
+  rememberError(en.updates.failedTitle, en.updateErrors[code]);
+}
+
 function onStatus(update: UpdateStatus) {
   heardEvent = true;
+  const before = get();
+  // Shown unless it is an automatic check that failed offline (that one stays quiet).
+  const quiet = update.errorCode === "offline" && !before.updateCheckRequested && manualChecks === 0;
+  if (update.state === "error" && update.errorCode && before.update?.state !== "error" && !quiet) {
+    rememberUpdateError(update.errorCode);
+  }
   set((s) => {
     const newCheck = update.state === "checking" && s.update?.state !== "checking";
     return {
@@ -72,7 +84,9 @@ export async function checkForUpdate() {
     // Download progress may already have arrived as events; those are newer.
     set((s) => (s.update?.state === "checking" ? { update } : {}));
   } catch (error) {
-    set((s) => ({ update: s.update && { ...s.update, state: "error", errorCode: toErrorCode(error) } }));
+    const errorCode = toErrorCode(error);
+    rememberUpdateError(errorCode);
+    set((s) => ({ update: s.update && { ...s.update, state: "error", errorCode } }));
   } finally {
     manualChecks--;
   }
@@ -89,13 +103,15 @@ export async function installUpdate() {
     await invoke("install_update");
   } catch (error) {
     // The outcome is known and shown with the button: no failure notice on Home.
-    set({ updateInstallStarted: false, updateInstallError: toErrorCode(error) });
+    const updateInstallError = toErrorCode(error);
+    rememberUpdateError(updateInstallError);
+    set({ updateInstallStarted: false, updateInstallError });
   }
 }
 
 /** What's new: the release page of the new version (or this one) in the browser, opened by Rust. */
 export function openReleaseNotes() {
-  invoke("open_release_notes").catch((error) => notifyError(getT().updates.notesFailed, error));
+  invoke("open_release_notes").catch((error) => notifyError((t) => t.updates.notesFailed, error));
 }
 
 /** "Later" on the Home notice: hidden until a newer version is ready, or the app starts again. */

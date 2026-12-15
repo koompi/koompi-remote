@@ -3,6 +3,7 @@ import {
   Button,
   Chip,
   Description,
+  Disclosure,
   FieldError,
   Form,
   Input,
@@ -11,15 +12,17 @@ import {
   Radio,
   RadioGroup,
   Select,
+  Surface,
   Switch,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
 } from "@heroui/react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   openPermissionSettings,
   refreshPermissions,
+  setReportProblemOpen,
   setUnattendedDialogOpen,
   setUnattendedPassword,
   showProducts,
@@ -32,7 +35,15 @@ import { IconButton } from "../../components/IconButton";
 import { PeerAddress } from "../../components/PeerAddress";
 import { useCopy } from "../../hooks/useCopy";
 import { LANGUAGE_NAMES, toLanguage, useT, type Strings } from "../../i18n";
-import type { OsPermissions, PermissionState, Quality, Settings, ThemePref } from "../../lib/bridge";
+import {
+  invoke,
+  type OsPermissions,
+  type PermissionState,
+  type Quality,
+  type Settings,
+  type ThemePref,
+  type UsagePreview,
+} from "../../lib/bridge";
 import { UpdateRow } from "../updates/UpdateRow";
 import { SettingRow, SettingSection } from "./SettingRow";
 
@@ -147,7 +158,96 @@ export function GeneralSettings({ settings }: { settings: Settings }) {
           </Select>
         </SettingRow>
       </SettingSection>
+
+      <UsageCountsSection settings={settings} />
     </div>
+  );
+}
+
+/**
+ * Anonymous usage counts (docs/ARCHITECTURE.md §5.6): the switch, and a disclosure with
+ * what a report contains in plain words plus the next report exactly as Rust would send it.
+ */
+function UsageCountsSection({ settings }: { settings: Settings }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [preview, setPreview] = useState<UsagePreview | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  // Read again whenever the details open or the switch changes.
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    invoke("get_usage_report")
+      .then((next) => {
+        if (!current) return;
+        setPreview(next);
+        setFailed(false);
+      })
+      .catch(() => current && setFailed(true));
+    return () => {
+      current = false;
+    };
+  }, [open, settings.usageCounts]);
+
+  const codeBlock = (json: string) => (
+    <Surface variant="secondary" className="overflow-x-auto rounded-xl p-3">
+      <pre className="font-mono text-xs leading-relaxed text-foreground select-text">{json}</pre>
+    </Surface>
+  );
+
+  let report;
+  if (failed) report = <p className="text-xs text-muted">{t.settings.usageUnavailable}</p>;
+  else if (!preview) report = null;
+  else if (!preview.sends) report = <p className="text-xs text-muted">{t.settings.usageDevBuild}</p>;
+  else if (!settings.usageCounts) report = <p className="text-xs text-muted">{t.settings.usageOff}</p>;
+  else
+    report = (
+      <>
+        <h4 className="text-xs font-medium text-muted">{t.settings.usageNext}</h4>
+        {preview.report ? codeBlock(preview.report) : <p className="text-xs text-muted">{t.settings.usageNothingYet}</p>}
+        {preview.today && (
+          <>
+            <h4 className="text-xs font-medium text-muted">{t.settings.usageToday}</h4>
+            {codeBlock(preview.today)}
+          </>
+        )}
+      </>
+    );
+
+  return (
+    <SettingSection title={t.settings.privacy}>
+      <SettingRow label={t.settings.usageCounts} description={t.settings.usageCountsHint}>
+        <SwitchControl
+          label={t.settings.usageCounts}
+          isSelected={settings.usageCounts}
+          onChange={(usageCounts) => void updateSettings({ usageCounts })}
+        />
+      </SettingRow>
+      <Disclosure isExpanded={open} onExpandedChange={setOpen} className="py-2">
+        <Disclosure.Heading>
+          <Button slot="trigger" size="sm" variant="ghost" className="-ms-2">
+            {t.settings.usageShow}
+            <Disclosure.Indicator />
+          </Button>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body className="flex flex-col gap-2 pt-1 pb-2">
+            <h4 className="text-xs font-medium text-muted">{t.settings.usageFieldsTitle}</h4>
+            <ul className="flex list-disc flex-col gap-1 ps-5 text-xs text-pretty text-muted">
+              {t.settings.usageFields.map((field) => (
+                <li key={field}>{field}</li>
+              ))}
+            </ul>
+            {preview?.destination && (
+              <p className="text-xs text-pretty text-muted">{t.settings.usageWhen(preview.destination)}</p>
+            )}
+            <p className="text-xs text-pretty text-muted">{t.settings.usageProblems}</p>
+            {report}
+          </Disclosure.Body>
+        </Disclosure.Content>
+      </Disclosure>
+    </SettingSection>
   );
 }
 
@@ -397,6 +497,14 @@ export function AboutSettings() {
               {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
             </IconButton>
           )}
+        </SettingRow>
+      </SettingSection>
+      <SettingSection>
+        {/* Report a Problem… (§5.7): the same dialog as the macOS Help menu's item. */}
+        <SettingRow label={t.problems.rowLabel} description={t.problems.rowHint}>
+          <Button size="sm" variant="secondary" onPress={() => setReportProblemOpen(true)}>
+            {t.problems.open}
+          </Button>
         </SettingRow>
       </SettingSection>
       <p className="border-t border-separator pt-3 text-xs text-muted select-text">{t.settings.ornamentCredit}</p>

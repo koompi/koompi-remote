@@ -1,6 +1,8 @@
 import { toast } from "@heroui/react";
 import { useEffect } from "react";
 import { getT, useT } from "../i18n";
+import { en } from "../i18n/en";
+import { rememberError } from "./errorLog";
 import { invoke, listen, onFileDrag, type FileDragEvent, type FileTransfer, type Unlisten } from "../lib/bridge";
 import { shortFileName } from "../lib/format";
 import { isDismissed, notifyError, selectTab, sessionLabel, setDockPanel } from "./actions";
@@ -156,6 +158,12 @@ function announceSaved(transfer: FileTransfer) {
 }
 
 function announceStopped(transfer: FileTransfer) {
+  // Shown here or in the Files panel: remembered for Report a Problem…, in English and
+  // without the file's name (errorLog.ts; a burst of the same failure is kept once).
+  rememberError(
+    transfer.direction === "send" ? "A file wasn't sent" : "A file wasn't received",
+    transfer.reasonCode ? en.transferReasons[transfer.direction][transfer.reasonCode] : undefined,
+  );
   if (filesVisible(transfer.sessionId)) return;
   const direction = transfer.direction;
   batchedToast(`${transfer.sessionId}:${direction}:stopped`, transfer, (items, onClose, key) => {
@@ -173,6 +181,7 @@ function announceStopped(transfer: FileTransfer) {
     // One reason for all of them (the usual case: the session ended, or files were turned off).
     const reasons = new Set(items.map((i) => i.reasonCode));
     const description = reasons.size === 1 && last.reasonCode ? t.transferReasons[direction][last.reasonCode] : undefined;
+
     const options = { description, timeout: FAILED_TOAST_MS, onClose };
     // Amber, not red: red is for hanging up and identity problems (DESIGN.md).
     return key ? toast.update(key, title, { ...options, variant: "warning" }) : toast.warning(title, options);
@@ -186,7 +195,7 @@ export async function sendFiles(sessionId: string, paths: string[]) {
   try {
     for (const transfer of await invoke("send_files", { sessionId, paths })) upsert(transfer, true);
   } catch (error) {
-    notifyError(getT().errors.failed.sendFiles, error);
+    notifyError((t) => t.errors.failed.sendFiles, error);
   }
 }
 
@@ -195,7 +204,7 @@ export async function chooseFilesToSend(sessionId: string) {
   try {
     for (const transfer of await invoke("choose_files_to_send", { sessionId })) upsert(transfer, true);
   } catch (error) {
-    notifyError(getT().errors.failed.sendFiles, error);
+    notifyError((t) => t.errors.failed.sendFiles, error);
   }
 }
 
@@ -203,7 +212,7 @@ export async function cancelTransfer(sessionId: string, transferId: number) {
   try {
     await invoke("cancel_transfer", { sessionId, transferId });
   } catch (error) {
-    notifyError(getT().errors.failed.cancelTransfer, error);
+    notifyError((t) => t.errors.failed.cancelTransfer, error);
   }
 }
 
@@ -212,7 +221,7 @@ export async function revealTransfer(sessionId: string, transferId: number) {
   try {
     await invoke("reveal_transfer", { sessionId, transferId });
   } catch (error) {
-    notifyError(getT().errors.failed.showInFolder, error);
+    notifyError((t) => t.errors.failed.showInFolder, error);
   }
 }
 

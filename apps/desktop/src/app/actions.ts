@@ -1,5 +1,6 @@
 import { toast } from "@heroui/react";
-import { getT, reasonText } from "../i18n";
+import { getT, reasonText, type Strings } from "../i18n";
+import { en } from "../i18n/en";
 import {
   errorMessage,
   invoke,
@@ -10,6 +11,7 @@ import {
   type InputEvent,
   type OsPermissions,
   type Permissions,
+  type ProblemDraft,
   type Quality,
   type SessionInfo,
   type Settings,
@@ -17,6 +19,7 @@ import {
 } from "../lib/bridge";
 import { clockTime, displayPeerId } from "../lib/format";
 import type { ScaleMode } from "../lib/video/geometry";
+import { rememberError } from "./errorLog";
 import { HOME_TAB, appStore, omit, type DevicesTab, type DockPanel, type SessionView, type SettingsTab } from "./store";
 
 const { get, set } = appStore;
@@ -33,11 +36,17 @@ export function isDismissed(sessionId: string): boolean {
 
 // ---------------------------------------------------------------- helpers
 
-export function notifyError(title: string, error?: unknown) {
-  toast.danger(title, error === undefined ? undefined : { description: errorMessage(error) });
+/** A toast title, picked from the strings so the error log can keep it in English (errorLog.ts). */
+export type ErrorTitle = (t: Strings) => string;
+
+/** A red toast; remembered (in English, memory only) for Report a Problem…. */
+export function notifyError(title: ErrorTitle, error?: unknown) {
+  const detail = error === undefined ? undefined : errorMessage(error);
+  rememberError(title, detail);
+  toast.danger(title(getT()), detail === undefined ? undefined : { description: detail });
 }
 
-async function attempt<T>(title: string, fn: () => Promise<T>): Promise<T | undefined> {
+async function attempt<T>(title: ErrorTitle, fn: () => Promise<T>): Promise<T | undefined> {
   try {
     return await fn();
   } catch (error) {
@@ -121,7 +130,7 @@ export async function bootstrap(): Promise<Unlisten> {
   ]);
   const value = <T,>(result: PromiseSettledResult<T>) => (result.status === "fulfilled" ? result.value : null);
   const failed = [localInfo, settings, sessions].find((r) => r.status === "rejected");
-  if (failed && failed.status === "rejected") notifyError(getT().errors.loadFailed, failed.reason);
+  if (failed && failed.status === "rejected") notifyError((t) => t.errors.loadFailed, failed.reason);
 
   const sessionList = value(sessions) ?? [];
   set((s) => ({
@@ -194,6 +203,12 @@ function onSessionUpdated(info: SessionInfo) {
       stats: isLive(info) ? s.stats : omit(s.stats, info.sessionId),
     };
   });
+
+  // A failed connection is shown (in its tab or as a toast): remember it for Report a Problem…,
+  // in English and without the other device's name (errorLog.ts).
+  if (info.state === "failed" && previous?.state !== "failed") {
+    rememberError("Couldn't connect", reasonText(en, info));
+  }
 
   // A session that fails or ends in a tab that isn't in front gets a toast.
   if (previous && isLive(previous) && !isLive(info) && get().activeTab !== info.sessionId) {
@@ -284,7 +299,7 @@ function selectNewTab(tab: string) {
 export async function connect(peerId: string, password: string | null): Promise<boolean> {
   const state = get();
   if (peerId === state.localInfo?.id) {
-    notifyError(getT().errors.selfConnect);
+    notifyError((t) => t.errors.selfConnect);
     return false;
   }
   // One live tab per peer: focus it instead of opening a duplicate.
@@ -307,7 +322,7 @@ export async function connect(peerId: string, password: string | null): Promise<
     selectNewTab(info.sessionId);
     return true;
   } catch (error) {
-    notifyError(getT().errors.connectFailed, error);
+    notifyError((t) => t.errors.connectFailed, error);
     return false;
   }
 }
@@ -350,7 +365,7 @@ export function closeTab(sessionId: string) {
   const state = get();
   const info = state.sessions[sessionId];
   if (isLive(info)) {
-    invoke("disconnect", { sessionId }).catch((error) => notifyError(getT().errors.failed.disconnect, error));
+    invoke("disconnect", { sessionId }).catch((error) => notifyError((t) => t.errors.failed.disconnect, error));
   } else {
     // An ended session stays in Rust's list until dismissed; release it so a
     // reload doesn't bring the tab back.
@@ -397,7 +412,7 @@ export async function retry(sessionId: string) {
       invoke("disconnect", { sessionId }).catch(() => {}); // dismiss the old ended session in Rust
     }, 0);
   } catch (error) {
-    notifyError(getT().errors.connectFailed, error);
+    notifyError((t) => t.errors.connectFailed, error);
   }
 }
 
@@ -411,7 +426,7 @@ export async function trustNewKeyAndRetry(sessionId: string) {
   try {
     await invoke("forget_peer_key", { peerId: info.peerId });
   } catch (error) {
-    notifyError(getT().errors.failed.forgetKey, error);
+    notifyError((t) => t.errors.failed.forgetKey, error);
     return;
   }
   await retry(sessionId);
@@ -423,7 +438,7 @@ export async function submitPassword(sessionId: string, password: string) {
   try {
     await invoke("submit_password", { sessionId, password });
   } catch (error) {
-    notifyError(getT().errors.failed.sendPassword, error);
+    notifyError((t) => t.errors.failed.sendPassword, error);
   }
 }
 
@@ -437,12 +452,12 @@ export function selectDisplay(sessionId: string, index: number) {
     const current = s.displays[sessionId];
     return current ? { displays: { ...s.displays, [sessionId]: { ...current, active: index } } } : {};
   });
-  void attempt(getT().errors.failed.switchDisplay, () => invoke("select_display", { sessionId, index }));
+  void attempt((t) => t.errors.failed.switchDisplay, () => invoke("select_display", { sessionId, index }));
 }
 
 export function setQuality(sessionId: string, quality: Quality) {
   patchView(sessionId, { quality });
-  void attempt(getT().errors.failed.changeQuality, () =>
+  void attempt((t) => t.errors.failed.changeQuality, () =>
     invoke("set_session_quality", { sessionId, quality }),
   );
 }
@@ -457,7 +472,7 @@ export async function setClipboardSync(sessionId: string, enabled: boolean) {
     await invoke("set_clipboard_sync", { sessionId, enabled });
   } catch (error) {
     patchView(sessionId, { clipboardSync: !enabled });
-    notifyError(getT().errors.failed.clipboardSync, error);
+    notifyError((t) => t.errors.failed.clipboardSync, error);
   }
 }
 
@@ -466,14 +481,14 @@ export async function sendClipboardText(sessionId: string) {
   try {
     text = await navigator.clipboard.readText();
   } catch (error) {
-    notifyError(getT().keys.clipboardUnavailable, error);
+    notifyError((t) => t.keys.clipboardUnavailable, error);
     return;
   }
   if (!text) {
     toast.warning(getT().keys.clipboardEmpty);
     return;
   }
-  const ok = await attempt(getT().errors.failed.sendClipboard, async () => {
+  const ok = await attempt((t) => t.errors.failed.sendClipboard, async () => {
     await invoke("send_clipboard_text", { sessionId, text });
     return true;
   });
@@ -511,7 +526,7 @@ export async function sendChat(sessionId: string, text: string): Promise<boolean
   const trimmed = text.trim();
   if (!trimmed) return false;
   // The message is shown when Rust echoes it back as a `session-chat` event (from: "me").
-  const ok = await attempt(getT().errors.failed.sendChat, async () => {
+  const ok = await attempt((t) => t.errors.failed.sendChat, async () => {
     await invoke("send_chat", { sessionId, text: trimmed });
     return true;
   });
@@ -530,7 +545,7 @@ export async function respondIncoming(request: IncomingRequest, accept: boolean,
     await invoke("respond_incoming", { requestId: request.requestId, accept, granted: accept ? granted : null });
   } catch (error) {
     // A dismiss that races with Rust's own timeout is not worth an error.
-    if (accept) notifyError(getT().errors.failed.accept, error);
+    if (accept) notifyError((t) => t.errors.failed.accept, error);
   }
 }
 
@@ -542,12 +557,12 @@ export async function updateHostPermissions(sessionId: string, granted: Permissi
     await invoke("update_session_permissions", { sessionId, granted });
   } catch (error) {
     set((s) => ({ sessions: { ...s.sessions, [sessionId]: previous } }));
-    notifyError(getT().errors.failed.updatePermissions, error);
+    notifyError((t) => t.errors.failed.updatePermissions, error);
   }
 }
 
 export function endHostSession(sessionId: string) {
-  void attempt(getT().errors.failed.endSession, () => invoke("disconnect", { sessionId }));
+  void attempt((t) => t.errors.failed.endSession, () => invoke("disconnect", { sessionId }));
 }
 
 // ---------------------------------------------------------------- settings
@@ -563,7 +578,7 @@ export async function updateSettings(patch: Partial<Settings>): Promise<boolean>
     return true;
   } catch (error) {
     set({ settings: previous });
-    notifyError(getT().errors.failed.save, error);
+    notifyError((t) => t.errors.failed.save, error);
     return false;
   }
 }
@@ -576,7 +591,7 @@ export async function setUnattendedPassword(password: string | null): Promise<bo
     toast.success(password === null ? getT().settings.passwordCleared : getT().passwordDialog.saved);
     return true;
   } catch (error) {
-    notifyError(getT().errors.failed.savePassword, error);
+    notifyError((t) => t.errors.failed.savePassword, error);
     return false;
   }
 }
@@ -595,6 +610,29 @@ export function setSettingsTab(settingsTab: SettingsTab) {
 
 export function setUnattendedDialogOpen(unattendedDialogOpen: boolean) {
   set({ unattendedDialogOpen });
+}
+
+/** Report a Problem… (Settings › About, Help › Report a Problem…): opens over whatever is showing. */
+export function setReportProblemOpen(reportProblemOpen: boolean) {
+  set({ reportProblemOpen });
+}
+
+/**
+ * Send button of Report a Problem… (docs/ARCHITECTURE.md §5.7): Rust queues the report and
+ * tries to send it. A toast says whether KOOMPI has it or it waits on this computer. False
+ * when it couldn't be queued (or the admin refused it): the dialog stays open.
+ */
+export async function sendProblemReport(draft: ProblemDraft, sends: boolean): Promise<boolean> {
+  try {
+    const result = await invoke("send_problem_report", { draft });
+    const t = getT();
+    if (result === "sent") toast.success(t.problems.sent, { description: t.problems.sentHint });
+    else toast(t.problems.queued, { description: sends ? t.problems.queuedHint : t.problems.queuedDevBuild });
+    return true;
+  } catch (error) {
+    notifyError((t) => t.problems.failed, error);
+    return false;
+  }
 }
 
 export async function refreshPermissions() {
@@ -620,7 +658,7 @@ export async function refreshLocalInfo() {
 }
 
 export async function openPermissionSettings(kind: keyof OsPermissions) {
-  await attempt(getT().errors.failed.openSettings, () => invoke("open_os_permission_settings", { kind }));
+  await attempt((t) => t.errors.failed.openSettings, () => invoke("open_os_permission_settings", { kind }));
   setTimeout(() => void refreshPermissions(), 1600);
 }
 
@@ -640,7 +678,7 @@ export async function refreshRecent() {
 
 export async function removeRecent(peerId: string) {
   set((s) => ({ recent: s.recent.filter((r) => r.peerId !== peerId) }));
-  const ok = await attempt(getT().errors.failed.remove, async () => {
+  const ok = await attempt((t) => t.errors.failed.remove, async () => {
     await invoke("remove_recent", { peerId });
     return true;
   });
@@ -649,14 +687,14 @@ export async function removeRecent(peerId: string) {
 }
 
 export async function saveContact(contact: Contact): Promise<boolean> {
-  const contacts = await attempt(getT().errors.failed.save, () => invoke("save_contact", { contact }));
+  const contacts = await attempt((t) => t.errors.failed.save, () => invoke("save_contact", { contact }));
   if (!contacts) return false;
   set({ contacts });
   return true;
 }
 
 export async function deleteContact(peerId: string) {
-  const contacts = await attempt(getT().errors.failed.delete, () => invoke("delete_contact", { peerId }));
+  const contacts = await attempt((t) => t.errors.failed.delete, () => invoke("delete_contact", { peerId }));
   if (contacts) {
     set({ contacts });
     toast(getT().contacts.deleted);

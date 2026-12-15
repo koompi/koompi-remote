@@ -13,6 +13,7 @@ import type {
   SessionReasonCode,
   SessionState,
   Settings,
+  UsagePreview,
 } from "../contract";
 import { DEFAULT_LANGUAGE } from "../contract";
 import type { FileDragEvent, MockControls } from "../backend";
@@ -32,6 +33,7 @@ import {
   seedContacts,
   seedRecent,
 } from "./seed";
+import { MockProblems } from "./problems";
 import { clearAll, load, save } from "./storage";
 import { MockTransfers, baseName } from "./transfers";
 import { MockUpdater } from "./updates";
@@ -111,6 +113,7 @@ export class MockServer {
   private picks = 0;
   private peerFiles = 0;
   private readonly updater: MockUpdater;
+  private readonly problems = new MockProblems();
 
   constructor() {
     // Settings saved before the language setting existed default to Khmer, like Rust.
@@ -343,6 +346,11 @@ export class MockServer {
     open_release_notes: () => {
       console.info(`[mock] would open ${this.updater.releaseNotesUrl()} in the browser`);
     },
+    // Rust builds these from the counts it keeps (usage.rs); the mock shows the same shapes.
+    get_usage_report: () => mockUsagePreview(this.settings),
+    // Rust builds, queues and sends these (problems.rs); the mock "sends" while it is online.
+    preview_problem_report: ({ draft }) => this.problems.preview(draft, this.problemFacts()),
+    send_problem_report: ({ draft }) => this.problems.send(draft, this.problemFacts()),
 
     list_recent: () => this.recent,
     remove_recent: ({ peerId }) => {
@@ -378,6 +386,17 @@ export class MockServer {
   private setLocal(patch: Partial<LocalInfo>) {
     this.local = { ...this.local, ...patch };
     this.emitter.emit("local-info", this.local);
+  }
+
+  /** What a problem report adds (Rust: problems::facts). "Offline" in the dev menu = no internet. */
+  private problemFacts() {
+    return {
+      version: this.local.appVersion,
+      language: this.settings.language,
+      unattended: this.settings.unattendedPasswordSet,
+      remoteId: this.local.id ?? this.identityId,
+      online: this.local.status === "online",
+    };
   }
 
   private updateSettings(next: Settings): Settings {
@@ -694,4 +713,34 @@ export class MockServer {
     this.sessions.set(session.info.sessionId, session);
     this.emitter.emit("session-updated", session.info);
   }
+}
+
+/** A plausible `get_usage_report` answer: yesterday's report and today's counts so far. */
+function mockUsagePreview(settings: Settings): UsagePreview {
+  const destination = "https://dash.lab.koompi.com/api/public/remote/usage";
+  if (!settings.usageCounts) return { sends: true, destination, report: null, today: null };
+  const day = (offset: number) => {
+    const d = new Date(Date.now() + offset * 86_400_000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const yesterday = {
+    day: day(-1),
+    app_minutes: 95,
+    hosted: 2,
+    hosted_minutes: 30,
+    viewed: 1,
+    viewed_minutes: 12,
+    relayed: 3,
+    failed: { peer_offline: 2 },
+  };
+  const report = {
+    schema: 1,
+    install: "9f2c4e8a1b3d5f7092e4c6a8b0d2f416",
+    version: "0.1.6",
+    os: "macos",
+    language: settings.language,
+    days: [yesterday],
+  };
+  const today = { ...yesterday, day: day(0), app_minutes: 14, hosted: 0, hosted_minutes: 0, relayed: 1, failed: {} };
+  return { sends: true, destination, report: JSON.stringify(report, null, 2), today: JSON.stringify(today, null, 2) };
 }
