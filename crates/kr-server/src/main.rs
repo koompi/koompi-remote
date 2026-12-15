@@ -2,11 +2,12 @@
 //!
 //! ```text
 //! kr-server [--rendezvous 0.0.0.0:47800] [--relay 0.0.0.0:47801] [--public-relay-host HOST]
-//!           [--ws 0.0.0.0:8080 [--trusted-proxy CIDR]... [--public-url wss://HOST[:PORT]]]
+//!           [--ws 0.0.0.0:8080 [--trusted-proxy CIDR]... [--public-url wss://HOST[:PORT]]
+//!                              [--admin-token TOKEN]]
 //! ```
 //! Every flag can also be set through the environment (`KR_RENDEZVOUS`, `KR_RELAY`,
 //! `KR_PUBLIC_RELAY_HOST`, `KR_WS`, `KR_TRUSTED_PROXY` (comma-separated), `KR_PUBLIC_URL`,
-//! ...). Log filtering via `RUST_LOG` (default `info`).
+//! `KR_ADMIN_TOKEN`, ...). Log filtering via `RUST_LOG` (default `info`).
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -15,7 +16,7 @@ use std::time::Duration;
 use anyhow::{Context, bail};
 use clap::{Parser, ValueEnum};
 use kr_net::ServerAddr;
-use kr_server::{IpCidr, RateLimit, Server, ServerConfig};
+use kr_server::{AdminToken, IpCidr, RateLimit, Server, ServerConfig};
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum LogFormat {
@@ -108,8 +109,8 @@ struct Args {
     relay_max_session_secs: u64,
 
     /// WebSocket listen address (plain HTTP; terminate TLS in a proxy in front):
-    /// GET /v1/rendezvous and /v1/relay upgrade, GET /health answers "ok".
-    /// Off unless set, e.g. 0.0.0.0:8080.
+    /// GET /v1/rendezvous and /v1/relay upgrade, GET /health answers "ok",
+    /// /v1/admin/* is the admin API (with --admin-token). Off unless set, e.g. 0.0.0.0:8080.
     #[arg(long = "ws", env = "KR_WS", value_name = "ADDR")]
     ws: Option<String>,
 
@@ -127,6 +128,18 @@ struct Args {
     /// Clients connected over WebSocket are sent <base>/v1/relay as the relay.
     #[arg(long, env = "KR_PUBLIC_URL", value_name = "URL")]
     public_url: Option<String>,
+
+    /// Bearer token that turns on the admin API on the WebSocket listener
+    /// (GET /v1/admin/stats, GET and DELETE /v1/admin/ids/{id}). At least 32
+    /// visible ASCII characters; keep it secret and prefer the env var. Off
+    /// (404) unless set.
+    #[arg(
+        long,
+        env = "KR_ADMIN_TOKEN",
+        value_name = "TOKEN",
+        hide_env_values = true
+    )]
+    admin_token: Option<String>,
 
     /// Log output format.
     #[arg(long, env = "KR_LOG_FORMAT", value_enum, default_value_t = LogFormat::Text)]
@@ -171,8 +184,21 @@ impl Args {
             }
             None => None,
         };
+        let admin_token = match non_blank(&self.admin_token) {
+            // Never echo the value.
+            Some(v) => Some(
+                AdminToken::new(v)
+                    .map_err(|e| anyhow::anyhow!("--admin-token / KR_ADMIN_TOKEN: {e}"))?,
+            ),
+            None => None,
+        };
         if ws_addr.is_none() && (public_url.is_some() || !trusted_proxies.is_empty()) {
             tracing::warn!("--public-url / --trusted-proxy have no effect without --ws");
+        }
+        if ws_addr.is_none() && admin_token.is_some() {
+            tracing::warn!(
+                "--admin-token has no effect without --ws (the admin API is served there)"
+            );
         }
         if ws_addr.is_some() && trusted_proxies.is_empty() {
             tracing::info!(
@@ -213,6 +239,7 @@ impl Args {
             ws_addr,
             trusted_proxies,
             public_url,
+            admin_token,
             ..ServerConfig::default()
         })
     }
@@ -278,6 +305,7 @@ async fn main() -> anyhow::Result<()> {
         websocket = %server.ws_addr().map(|a| a.to_string()).unwrap_or_else(|| "<off>".into()),
         public_url = %cfg.public_url.as_ref().map(|u| u.to_string()).unwrap_or_else(|| "<same as client's>".into()),
         trusted_proxies = %trusted.join(","),
+        admin_api = cfg.admin_token.is_some() && cfg.ws_addr.is_some(),
         public_relay_host = cfg.public_relay_host.as_deref().unwrap_or("<same as rendezvous>"),
         data_dir = %cfg.data_dir.as_deref().map(|d| d.display().to_string()).unwrap_or_else(|| "<memory>".into()),
         "kr-server listening"

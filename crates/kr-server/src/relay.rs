@@ -17,6 +17,7 @@ use tokio::sync::oneshot;
 use tracing::Instrument;
 
 use crate::ratelimit::lock;
+use crate::stats::{Active, Stats, add, bump};
 use crate::{ConnGuard, RelayIo, Shared, Waiting, token_expired, token_tag};
 
 const COPY_BUF: usize = 64 * 1024;
@@ -41,8 +42,9 @@ pub(crate) async fn handle(
     shared: Arc<Shared>,
     stream: RelayIo,
     addr: SocketAddr,
-    guard: ConnGuard,
+    mut guard: ConnGuard,
 ) {
+    guard.count_as_socket();
     let span = tracing::info_span!("relay", %addr, token = tracing::field::Empty, role = tracing::field::Empty);
     serve(shared, stream, guard).instrument(span).await
 }
@@ -110,6 +112,8 @@ async fn serve(shared: Arc<Shared>, mut stream: RelayIo, guard: ConnGuard) {
         Err(rx) => match tokio::time::timeout(shared.cfg.pairing_timeout, rx).await {
             Ok(Ok((partner, partner_guard))) => {
                 lock(&shared.tokens).remove(&hello.token);
+                bump(&shared.stats.relays_total);
+                let _active = Active::new(&shared.stats.relays_active);
                 tracing::info!("relay paired");
                 let limits = PipeLimits {
                     idle_timeout: shared.cfg.relay_idle_timeout,
@@ -117,7 +121,7 @@ async fn serve(shared: Arc<Shared>, mut stream: RelayIo, guard: ConnGuard) {
                     max_rate: shared.cfg.relay_max_rate,
                     max_session: shared.cfg.relay_max_session,
                 };
-                pipe(stream, partner, limits).await;
+                pipe(stream, partner, limits, shared.stats.clone()).await;
                 drop(partner_guard);
             }
             Ok(Err(_)) | Err(_) => {
@@ -155,14 +159,20 @@ fn claim(shared: &Shared, token: &RelayToken, role: RelayRole) -> bool {
     true
 }
 
-async fn pipe(a: RelayIo, b: RelayIo, limits: PipeLimits) {
+async fn pipe(a: RelayIo, b: RelayIo, limits: PipeLimits, stats: Arc<Stats>) {
     let activity = Arc::new(Activity::new());
     let quota = Arc::new(Quota {
         max: limits.max_bytes,
         used: AtomicU64::new(0),
     });
-    let mut a = Tracked::new(a, activity.clone(), quota.clone(), limits.max_rate);
-    let mut b = Tracked::new(b, activity.clone(), quota.clone(), limits.max_rate);
+    let mut a = Tracked::new(
+        a,
+        activity.clone(),
+        quota.clone(),
+        stats.clone(),
+        limits.max_rate,
+    );
+    let mut b = Tracked::new(b, activity.clone(), quota.clone(), stats, limits.max_rate);
     let idle_timeout = limits.idle_timeout;
     let check_every = (idle_timeout / 4).clamp(Duration::from_millis(10), Duration::from_secs(5));
     let mut check = tokio::time::interval(check_every);
@@ -286,21 +296,30 @@ impl Throttle {
     }
 }
 
-/// Stream wrapper that records activity and enforces quota and rate.
+/// Stream wrapper that records activity, enforces quota and rate, and adds
+/// the bytes it reads to the server-wide relay byte count.
 struct Tracked<S> {
     inner: S,
     activity: Arc<Activity>,
     quota: Arc<Quota>,
+    stats: Arc<Stats>,
     throttle: Option<Throttle>,
 }
 
 impl<S> Tracked<S> {
-    fn new(inner: S, activity: Arc<Activity>, quota: Arc<Quota>, max_rate: u64) -> Self {
+    fn new(
+        inner: S,
+        activity: Arc<Activity>,
+        quota: Arc<Quota>,
+        stats: Arc<Stats>,
+        max_rate: u64,
+    ) -> Self {
         let throttle = (max_rate > 0).then(|| Throttle::new(max_rate));
         Self {
             inner,
             activity,
             quota,
+            stats,
             throttle,
         }
     }
@@ -326,6 +345,7 @@ impl<S: AsyncRead + Unpin> AsyncRead for Tracked<S> {
             if n > 0 {
                 this.activity.record(n);
                 this.quota.used.fetch_add(n, Ordering::Relaxed);
+                add(&this.stats.relay_bytes_total, n);
                 if let Some(t) = this.throttle.as_mut() {
                     t.tokens -= n as f64;
                 }

@@ -18,8 +18,14 @@
 #       -e KR_PUBLIC_URL=wss://HOST koompi/kr-server
 # Clients then use wss://HOST as the server address. Health check: GET /health -> 200 "ok".
 #
+# Admin API on the same port (/v1/admin/*, for KOOMPI's admin dashboard): pass the secret
+# KR_ADMIN_TOKEN (>= 32 visible ASCII characters) at run time, e.g. from an env file only
+# you can read; never bake it into the image or give it a default here:
+#   docker run ... --env-file kr-admin.env koompi/kr-server   # kr-admin.env: KR_ADMIN_TOKEN=...
+#
 # All flags are also env vars: KR_RENDEZVOUS, KR_RELAY, KR_PUBLIC_RELAY_HOST,
-# KR_PUBLIC_RELAY_PORT, KR_WS, KR_TRUSTED_PROXY, KR_PUBLIC_URL, KR_DATA_DIR, KR_BINDING_TTL_DAYS, KR_PAIRING_TIMEOUT,
+# KR_PUBLIC_RELAY_PORT, KR_WS, KR_TRUSTED_PROXY, KR_PUBLIC_URL, KR_ADMIN_TOKEN (secret),
+# KR_DATA_DIR, KR_BINDING_TTL_DAYS, KR_PAIRING_TIMEOUT,
 # KR_RELAY_IDLE_TIMEOUT, KR_RELAY_MAX_BYTES, KR_RELAY_MAX_RATE, KR_RELAY_MAX_SESSION,
 # KR_MAX_CONNECTIONS, KR_MAX_CONNS_PER_IP, KR_MAX_PENDING_PER_TARGET,
 # KR_MAX_PENDING_PER_PAIR, KR_CONN_RATE_*, KR_CONNECT_RATE_*, KR_LOG_FORMAT;

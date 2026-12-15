@@ -23,6 +23,10 @@
 //!   connection cap, per-IP `Connect` rate, and at most
 //!   `max_pending_per_target` / `max_pending_per_pair` brokered-but-unpaired
 //!   connects (`ConnectFailed{RateLimited}` beyond that).
+//! * **Admin API** (optional, on the WebSocket listener, only with
+//!   [`ServerConfig::admin_token`]): `GET /v1/admin/stats` (counts only),
+//!   `GET` / `DELETE /v1/admin/ids/{id}` to look up or release an ID binding
+//!   (see [`admin`]).
 //!
 //! ```no_run
 //! # async fn demo() -> std::io::Result<()> {
@@ -35,11 +39,13 @@
 //! Dropping (or aborting the task running) [`Server::run`] stops the listeners
 //! and every connection task.
 
+pub mod admin;
 pub mod bindings;
 pub mod proxy;
 mod ratelimit;
 mod relay;
 mod rendezvous;
+mod stats;
 pub mod ws;
 
 use std::collections::HashMap;
@@ -57,10 +63,12 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 
+pub use admin::{AdminToken, AdminTokenError};
 pub use bindings::BindingStore;
 pub use proxy::IpCidr;
 use ratelimit::lock;
 pub use ratelimit::{RateLimit, RateLimiter, ip_key};
+use stats::{Stats, bump};
 
 /// Server configuration. [`Default`] matches the CLI defaults, except that
 /// `data_dir` is `None` (in-memory bindings) for library/test use; the CLI
@@ -123,6 +131,10 @@ pub struct ServerConfig {
     pub public_url: Option<ServerAddr>,
     /// WebSocket ping interval on server-side connections. Default 25 s.
     pub ws_ping_interval: Duration,
+    /// Bearer token for the admin API (`/v1/admin/*` on the WebSocket
+    /// listener, see [`admin`]). `None` turns the API off: those paths are
+    /// `404` like any unknown path. Default `None`.
+    pub admin_token: Option<AdminToken>,
     /// How an ID is derived from a key. Always [`kr_net::peer_id_for_key`] in
     /// production (clients verify it); overridable only so tests can simulate
     /// ID collisions.
@@ -162,6 +174,7 @@ impl Default for ServerConfig {
             trusted_proxies: Vec::new(),
             public_url: None,
             ws_ping_interval: kr_net::WS_PING_INTERVAL,
+            admin_token: None,
             id_for_key: kr_net::peer_id_for_key,
         }
     }
@@ -452,6 +465,8 @@ pub(crate) struct Shared {
     pub waiting: Mutex<HashMap<RelayToken, Waiting>>,
     pub conn_limiter: RateLimiter,
     pub connect_limiter: RateLimiter,
+    /// Counters for the admin API.
+    pub stats: Arc<Stats>,
     conn_counts: Mutex<ConnCounts>,
     next_conn_id: AtomicU64,
     last_cap_warning_ms: AtomicU64,
@@ -476,6 +491,7 @@ impl Shared {
             waiting: Mutex::new(HashMap::new()),
             conn_limiter: RateLimiter::new(cfg.conn_rate),
             connect_limiter: RateLimiter::new(cfg.connect_rate),
+            stats: Arc::new(Stats::new(bindings::now_ms())),
             conn_counts: Mutex::new(ConnCounts::default()),
             next_conn_id: AtomicU64::new(1),
             last_cap_warning_ms: AtomicU64::new(0),
@@ -513,12 +529,14 @@ impl Shared {
     fn admit_ws(self: &Arc<Self>, peer: IpAddr) -> Option<ws::Admission> {
         match ws::early_admission_ip(self, peer) {
             Some(ip) => self.admit(ip).map(ws::Admission::Admitted),
-            None => self
-                .ws_handshakes
-                .clone()
-                .try_acquire_owned()
-                .ok()
-                .map(ws::Admission::Pending),
+            None => {
+                let permit = self.ws_handshakes.clone().try_acquire_owned().ok();
+                if permit.is_none() {
+                    // All proxy handshake slots taken: a global cap.
+                    bump(&self.stats.refused_server_full);
+                }
+                permit.map(ws::Admission::Pending)
+            }
         }
     }
 
@@ -527,21 +545,24 @@ impl Shared {
     /// connections via a trusted proxy: from `X-Forwarded-For`).
     pub(crate) fn admit(self: &Arc<Self>, ip: IpAddr) -> Option<ConnGuard> {
         if lock(&self.conn_counts).total >= self.cfg.max_connections {
-            self.warn_cap();
+            self.refuse_full();
             return None;
         }
         if !self.conn_limiter.check(ip) {
+            bump(&self.stats.refused_rate_limited);
             return None;
         }
         let key = ip_key(ip);
         let mut counts = lock(&self.conn_counts);
         if counts.total >= self.cfg.max_connections {
             drop(counts);
-            self.warn_cap();
+            self.refuse_full();
             return None;
         }
         let n = counts.per_ip.entry(key).or_insert(0);
         if *n >= self.cfg.max_conns_per_ip {
+            drop(counts);
+            bump(&self.stats.refused_rate_limited);
             return None;
         }
         *n += 1;
@@ -549,7 +570,14 @@ impl Shared {
         Some(ConnGuard {
             shared: self.clone(),
             key,
+            socket: false,
         })
+    }
+
+    /// A connection refused by the global cap.
+    fn refuse_full(&self) {
+        bump(&self.stats.refused_server_full);
+        self.warn_cap();
     }
 
     /// WARN at most every 10 s while the global connection cap is hit.
@@ -640,10 +668,27 @@ impl Shared {
 pub(crate) struct ConnGuard {
     shared: Arc<Shared>,
     key: IpAddr,
+    /// Counted in `stats.sockets` (see [`count_as_socket`](Self::count_as_socket)).
+    socket: bool,
+}
+
+impl ConnGuard {
+    /// Count this connection as an open rendezvous/relay socket for the
+    /// admin stats, until the guard is dropped. The guard travels with the
+    /// stream (a paired relay socket is handed to its partner's task).
+    pub fn count_as_socket(&mut self) {
+        if !self.socket {
+            self.socket = true;
+            bump(&self.shared.stats.sockets);
+        }
+    }
 }
 
 impl Drop for ConnGuard {
     fn drop(&mut self) {
+        if self.socket {
+            self.shared.stats.sockets.fetch_sub(1, Ordering::Relaxed);
+        }
         let mut counts = lock(&self.shared.conn_counts);
         counts.total = counts.total.saturating_sub(1);
         decrement(&mut counts.per_ip, self.key);
@@ -709,8 +754,50 @@ mod tests {
         let a = s.admit(ip).unwrap();
         let _b = s.admit(ip).unwrap();
         assert!(s.admit(ip).is_none());
+        assert_eq!(stats::get(&s.stats.refused_rate_limited), 1);
+        assert_eq!(stats::get(&s.stats.refused_server_full), 0);
         drop(a);
         assert!(s.admit(ip).is_some());
+    }
+
+    #[test]
+    fn conn_rate_refusals_are_counted() {
+        let cfg = ServerConfig {
+            conn_rate: RateLimit {
+                burst: 1,
+                per_sec: 0.001,
+            },
+            ..ServerConfig::default()
+        };
+        let store = BindingStore::in_memory(cfg.binding_ttl);
+        let s = Arc::new(Shared::new(cfg, RelayAddr::tcp("", 1), store));
+        let ip: IpAddr = "10.2.2.2".parse().unwrap();
+        let _a = s.admit(ip).unwrap();
+        assert!(s.admit(ip).is_none());
+        assert!(s.admit(ip).is_none());
+        assert_eq!(stats::get(&s.stats.refused_rate_limited), 2);
+    }
+
+    #[test]
+    fn socket_gauge_follows_the_guard() {
+        let cfg = ServerConfig {
+            conn_rate: RateLimit::UNLIMITED,
+            ..ServerConfig::default()
+        };
+        let store = BindingStore::in_memory(cfg.binding_ttl);
+        let s = Arc::new(Shared::new(cfg, RelayAddr::tcp("", 1), store));
+        let ip: IpAddr = "10.3.3.3".parse().unwrap();
+        let plain = s.admit(ip).unwrap(); // e.g. an HTTP request: not a socket
+        let mut a = s.admit(ip).unwrap();
+        a.count_as_socket();
+        a.count_as_socket(); // idempotent
+        assert_eq!(stats::get(&s.stats.sockets), 1);
+        let moved = a; // handed to a relay partner: still counted
+        assert_eq!(stats::get(&s.stats.sockets), 1);
+        drop(plain);
+        assert_eq!(stats::get(&s.stats.sockets), 1);
+        drop(moved);
+        assert_eq!(stats::get(&s.stats.sockets), 0);
     }
 
     #[test]
@@ -727,6 +814,8 @@ mod tests {
             .map(|ip| s.admit(ip.parse().unwrap()).unwrap())
             .collect();
         assert!(s.admit("10.0.0.4".parse().unwrap()).is_none());
+        assert_eq!(stats::get(&s.stats.refused_server_full), 1);
+        assert_eq!(stats::get(&s.stats.refused_rate_limited), 0);
         drop(guards);
         assert!(s.admit("10.0.0.4".parse().unwrap()).is_some());
     }

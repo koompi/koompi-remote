@@ -83,6 +83,7 @@ self-hosting; both transports run side by side on one server.
                                                                    GET /v1/rendezvous  (upgrade)
                                                                    GET /v1/relay       (upgrade)
                                                                    GET /health → 200 "ok", else 404
+                                                                   /v1/admin/* (only with --admin-token, §4.2)
 ```
 
 - **Server address** (app setting, `kr-cli --server`, `spawn_rendezvous`): `host[:port]`
@@ -264,18 +265,53 @@ WebSocket transport (§2.1), all optional; the TCP listeners always run:
 | `--ws ADDR` | `KR_WS` | Plain HTTP/WebSocket listener, e.g. `0.0.0.0:8080` (TLS in the proxy). Routes `/v1/rendezvous`, `/v1/relay`, `/health`. |
 | `--trusted-proxy CIDR` (repeatable) | `KR_TRUSTED_PROXY` (comma-separated) | Peers whose `X-Forwarded-For` is believed, e.g. `172.30.0.1/32`. Unset ⇒ header ignored. |
 | `--public-url wss://HOST[:PORT][/BASE]` | `KR_PUBLIC_URL` | Relay URL sent to WebSocket clients = `<url>/v1/relay`. Unset ⇒ empty URL = "same base as your rendezvous URL". |
+| `--admin-token TOKEN` | `KR_ADMIN_TOKEN` | Turns on the admin API below. A secret: ≥ 32 visible ASCII characters (shorter ⇒ the server refuses to start), set it in the environment, never as a default. Unset ⇒ API off. |
 
-Library: `ServerConfig::{ws_addr, trusted_proxies, public_url, ws_ping_interval}`,
-`Server::ws_addr()`, `kr_server::IpCidr`, `kr_server::proxy::client_ip`. KOOMPI Cloud:
+Library: `ServerConfig::{ws_addr, trusted_proxies, public_url, ws_ping_interval, admin_token}`,
+`Server::ws_addr()`, `kr_server::{IpCidr, AdminToken}`, `kr_server::proxy::client_ip`. KOOMPI Cloud:
 `kr-server --ws 0.0.0.0:8080 --trusted-proxy 172.30.0.1/32 --public-url
 wss://koompiremote-nid5.public.koompi.cloud`, clients use
 `wss://koompiremote-nid5.public.koompi.cloud`.
+
+**Admin API** (for KOOMPI's admin dashboard, the onelab repository). Served only on the
+`--ws` listener and only when `--admin-token` is set; otherwise `/v1/admin/*` is a plain 404
+like any unknown path. Every request needs `Authorization: Bearer <token>` (compared in
+constant time) or gets `401 {"error":"unauthorized"}`. Responses are JSON with
+`Cache-Control: no-store`. Admin requests pass the same per-IP connection limits as any
+other request on the listener (behind a trusted proxy: by the forwarded IP; over the
+limit ⇒ `503 {"error":"busy"}`), so bad-token floods are not free.
+
+| Request | Answer |
+|---|---|
+| `GET /v1/admin/stats` | `200 {"version","started_at","online","sockets","relays_active","relays_total","relay_bytes_total","connects_total","refused":{"rate_limited","id_conflict","server_full","target_offline"},"bindings"}` |
+| `GET /v1/admin/ids/{id}` | `200 {"id":"123456789","bound":true,"online":false,"seen":<ms>,"key":"3fa9c2d4"}`; unbound: `bound:false`, `seen` and `key` null |
+| `DELETE /v1/admin/ids/{id}` | `204` released; `404 not_bound`; `409 online` (a device holds it: never kicked) |
+
+- **Stats are counts only**: never IDs, keys or IP addresses. `started_at` is the process
+  start (Unix ms); every `*_total` and `refused.*` counts since then and resets on restart.
+  `online` = registered peers, `sockets` = open rendezvous + relay connections (TCP and
+  WebSocket, HTTP requests not counted), `relays_active` = paired sessions piping now,
+  `relay_bytes_total` = bytes piped, both directions, `connects_total` = `ConnectReady` sent,
+  `bindings` = live ID bindings. Refusals: `rate_limited` = per-IP connection rate or
+  concurrency, `Connect` rate, pending-connect caps; `server_full` = the global connection
+  cap (and the proxy handshake slots); `id_conflict` = registrations refused with
+  `IdConflict`; `target_offline` = `Connect` to an ID that is not online. Relaxed atomics,
+  bytes counted per read chunk.
+- `{id}` must be exactly 9 ASCII digits, else `400 {"error":"bad_id"}`. `seen` = when the
+  owner was last seen as the binding records it (start or end of its latest registration).
+  `key` = first 8 lowercase hex digits of BLAKE3(public key): the same digits that start the
+  key fingerprint the app shows, never the key itself.
+- **Release** frees an ID for a user who reinstalled (new key) without waiting out the TTL:
+  the next key to register the ID owns it. Written to `id-bindings.jsonl` as a tombstone
+  `{"id":…,"released":<ms>}` and fsync'ed before the `204`; load and compaction honour it.
+  Logged at info with the ID, no IP. Other errors: `404 not_found` (unknown admin path),
+  `405 method_not_allowed`, `500 storage` (the release could not be written; binding kept).
 
 **Security hardening (after the 2026-12-10 review):**
 - **First-come ID binding**: the first key to register an ID owns it, persisted in
   `<data_dir>/id-bindings.jsonl` (`--data-dir`/`KR_DATA_DIR`, Docker `/data` volume). Any
   other key gets `IdConflict` — even while the owner is offline — until the owner is unseen
-  for `--binding-ttl-days` (180). Disk errors fail closed. `IdConflict` therefore means
+  for `--binding-ttl-days` (180) or an admin releases it (admin API above). Disk errors fail closed. `IdConflict` therefore means
   either "same key online elsewhere" or "ID owned by another key" (the latter arrives
   before the client ever got Online ⇒ the app should offer a new identity).
 - Pending-connect limits: ≤ 4 unpaired tokens per target, ≤ 2 per (requester, target)

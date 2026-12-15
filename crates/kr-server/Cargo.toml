@@ -32,6 +32,9 @@ serde_json.workspace = true
 # WebSocket listener (plain ws; TLS is terminated by the proxy in front)
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 httparse = "1.10"
+# admin API: token digest (constant-time compare) and short key fingerprints;
+# already in the tree via kr-net
+blake3 = "1.8"
 
 [dev-dependencies]
 tracing-subscriber.workspace = true

@@ -17,6 +17,7 @@ use tracing::Instrument;
 
 use crate::bindings::{Claim, now_ms, short_key};
 use crate::ratelimit::lock;
+use crate::stats::bump;
 use crate::{ClientTransport, ConnGuard, RegisterOutcome, Shared, TokenState, token_tag};
 
 type Conn<S> = Framed<S, LengthDelimitedCodec>;
@@ -34,11 +35,12 @@ pub(crate) async fn handle<S>(
     shared: Arc<Shared>,
     stream: S,
     addr: SocketAddr,
-    _guard: ConnGuard,
+    mut guard: ConnGuard,
     transport: ClientTransport,
 ) where
     S: AsyncRead + AsyncWrite + Unpin + Send,
 {
+    guard.count_as_socket();
     let conn_id = shared.next_conn_id();
     let span = tracing::info_span!(
         "rendezvous",
@@ -52,6 +54,7 @@ pub(crate) async fn handle<S>(
             Ok(()) => tracing::debug!("connection closed"),
             Err(e) => tracing::debug!(error = %e, "connection closed with error"),
         }
+        drop(guard);
     }
     .instrument(span)
     .await
@@ -182,6 +185,7 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
             last_seen_ms,
             owner_online,
         } => {
+            bump(&shared.stats.refused_id_conflict);
             tracing::warn!(
                 key = %short_key(&public_key),
                 owner_key = %short_key(&owner_key),
@@ -211,6 +215,7 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
     let (tx, mut rx) = mpsc::channel(PEER_QUEUE);
     match shared.register(id, public_key, conn_id, transport, tx) {
         RegisterOutcome::Conflict => {
+            bump(&shared.stats.refused_id_conflict);
             tracing::warn!(key = %short_key(&public_key), "ID is held online by a different key");
             return send_error(
                 &mut conn,
@@ -317,6 +322,11 @@ fn broker(
     target: PeerId,
 ) -> ServerMsg {
     let fail = |reason: ConnectFailure| {
+        match reason {
+            ConnectFailure::RateLimited => bump(&shared.stats.refused_rate_limited),
+            ConnectFailure::PeerOffline => bump(&shared.stats.refused_target_offline),
+            _ => {}
+        }
         tracing::info!(%target, ?reason, "connect failed");
         ServerMsg::ConnectFailed { request_id, reason }
     };
@@ -381,6 +391,7 @@ fn broker(
             TrySendError::Closed(_) => ConnectFailure::PeerOffline,
         });
     }
+    bump(&shared.stats.connects_total);
     tracing::info!(%target, token = %token_tag(&token), "connect brokered");
     ServerMsg::ConnectReady {
         request_id,

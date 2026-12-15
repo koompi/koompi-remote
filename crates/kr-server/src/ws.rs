@@ -4,6 +4,8 @@
 //! * `GET /v1/rendezvous` (WebSocket upgrade) — the rendezvous control channel;
 //! * `GET /v1/relay` (WebSocket upgrade) — the relay;
 //! * `GET` / `HEAD /health` — `200 ok`;
+//! * `/v1/admin/*` — the admin API ([`crate::admin`]), only when an admin
+//!   token is configured;
 //! * anything else — `404`. A WebSocket path without a valid upgrade gets
 //!   `426` (`400` for a malformed key).
 //!
@@ -15,7 +17,9 @@
 //! their own IP at accept time, like TCP. Connections from a trusted proxy
 //! (`trusted_proxies`) are admitted after the head is read, by the client IP
 //! from `X-Forwarded-For` (see [`crate::proxy::client_ip`]); until then they
-//! hold one of [`MAX_PENDING_PROXY_HANDSHAKES`] handshake slots.
+//! hold one of [`MAX_PENDING_PROXY_HANDSHAKES`] handshake slots. Admin
+//! requests go through the same admission (by client IP) before their token
+//! is checked, so a flood of bad tokens is rate limited like any other.
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
@@ -32,7 +36,7 @@ use tokio_tungstenite::tungstenite::protocol::Role;
 use tracing::Instrument;
 
 use crate::proxy::{client_ip, is_trusted};
-use crate::{ClientTransport, ConnGuard, Shared};
+use crate::{ClientTransport, ConnGuard, Shared, admin};
 
 /// Max size of the HTTP request head (request line + headers).
 pub const MAX_REQUEST_HEAD: usize = 8 * 1024;
@@ -134,6 +138,16 @@ async fn http_handshake(
         }
         ("GET", WS_RENDEZVOUS_PATH) => Service::Rendezvous,
         ("GET", WS_RELAY_PATH) => Service::Relay,
+        _ if admin::is_admin_path(path) && shared.cfg.admin_token.is_some() => {
+            let request = admin::Request {
+                method,
+                path,
+                authorization: header_values(&req, "authorization"),
+            };
+            let client = client_addr(shared, &req, peer);
+            serve_admin(shared, stream, &request, client.ip(), admission).await;
+            return None;
+        }
         _ => {
             tracing::debug!(method, path, "no such route");
             respond(stream, 404, "Not Found", "not found\n", method == "HEAD").await;
@@ -155,29 +169,10 @@ async fn http_handshake(
         }
     };
 
-    // The real client: X-Forwarded-For counts only from a trusted proxy.
-    let trusted = &shared.cfg.trusted_proxies;
-    let forwarded: Vec<&str> = req
-        .headers
-        .iter()
-        .filter(|h| h.name.eq_ignore_ascii_case("x-forwarded-for"))
-        .filter_map(|h| std::str::from_utf8(h.value).ok())
-        .collect();
-    let ip = client_ip(peer.ip(), &forwarded, trusted);
-    let via_proxy = is_trusted(peer.ip(), trusted);
-    let client = SocketAddr::new(ip, if via_proxy { 0 } else { peer.port() });
-    tracing::Span::current().record("client", tracing::field::display(ip));
-
-    let guard = match admission {
-        Admission::Admitted(guard) => guard,
-        Admission::Pending(_permit) => match shared.admit(ip) {
-            Some(guard) => guard,
-            None => {
-                tracing::debug!(%ip, "WebSocket connection rejected (connection limits)");
-                respond(stream, 503, "Service Unavailable", "busy\n", false).await;
-                return None;
-            }
-        },
+    let client = client_addr(shared, &req, peer);
+    let Some(guard) = admit_client(shared, admission, client.ip()) else {
+        respond(stream, 503, "Service Unavailable", "busy\n", false).await;
+        return None;
     };
 
     let accept = derive_accept_key(key.as_bytes());
@@ -194,6 +189,67 @@ async fn http_handshake(
     tracing::debug!(?service, "WebSocket upgraded");
     let leftover = buf[head_len..].to_vec();
     Some((service, client, guard, leftover))
+}
+
+/// The real client's address, for limits and logs: `X-Forwarded-For` counts
+/// only from a trusted proxy (then the port is 0).
+fn client_addr(shared: &Shared, req: &httparse::Request<'_, '_>, peer: SocketAddr) -> SocketAddr {
+    let trusted = &shared.cfg.trusted_proxies;
+    let forwarded: Vec<&str> = header_values(req, "x-forwarded-for")
+        .into_iter()
+        .filter_map(|v| std::str::from_utf8(v).ok())
+        .collect();
+    let ip = client_ip(peer.ip(), &forwarded, trusted);
+    let via_proxy = is_trusted(peer.ip(), trusted);
+    tracing::Span::current().record("client", tracing::field::display(ip));
+    SocketAddr::new(ip, if via_proxy { 0 } else { peer.port() })
+}
+
+/// The connection's slot: untrusted peers were admitted at accept time;
+/// connections from a trusted proxy are admitted now, by the client IP.
+fn admit_client(shared: &Arc<Shared>, admission: Admission, ip: IpAddr) -> Option<ConnGuard> {
+    match admission {
+        Admission::Admitted(guard) => Some(guard),
+        Admission::Pending(_permit) => {
+            let guard = shared.admit(ip);
+            if guard.is_none() {
+                tracing::debug!(%ip, "connection rejected (connection limits)");
+            }
+            guard
+        }
+    }
+}
+
+/// Values of every header called `name` (case-insensitive).
+fn header_values<'a>(req: &httparse::Request<'_, 'a>, name: &str) -> Vec<&'a [u8]> {
+    req.headers
+        .iter()
+        .filter(|h| h.name.eq_ignore_ascii_case(name))
+        .map(|h| h.value)
+        .collect()
+}
+
+/// Answer an admin API request (the API is on: a token is configured). The
+/// connection holds a slot of the per-IP limits until the answer is sent.
+async fn serve_admin(
+    shared: &Arc<Shared>,
+    stream: &mut TcpStream,
+    request: &admin::Request<'_>,
+    ip: IpAddr,
+    admission: Admission,
+) {
+    let Some(token) = shared.cfg.admin_token.as_ref() else {
+        return;
+    };
+    let guard = admit_client(shared, admission, ip);
+    let response = match guard {
+        Some(_) => admin::handle(shared, token, request).await,
+        None => admin::Response::error(503, "busy"),
+    };
+    if write_all_flush(stream, &response.to_http()).await.is_ok() {
+        let _ = stream.shutdown().await;
+    }
+    drop(guard);
 }
 
 /// RFC 6455 opening-handshake checks; returns the `Sec-WebSocket-Key`.

@@ -8,11 +8,14 @@
 //! owner is online, and for `ttl` after the owner was last seen.
 //!
 //! Storage: an append-only JSON-lines log (`id-bindings.jsonl`) in the data
-//! directory, one `{"id","key","seen"}` record per bind/refresh, last record per
-//! ID wins. New bindings are fsync'ed before the client is told it registered.
-//! The log is compacted (tmp file + fsync + rename + dir fsync) at start-up and
-//! whenever it grows to twice the live set, so a crash never loses committed
-//! bindings and a torn final line is simply skipped on load.
+//! directory, one `{"id","key","seen"}` record per bind/refresh and one
+//! `{"id","released"}` tombstone per admin release ([`BindingStore::unbind`]);
+//! the last record per ID wins. New bindings and releases are fsync'ed before
+//! anyone is told they happened. The log is compacted (tmp file + fsync +
+//! rename + dir fsync) at start-up and whenever it grows to twice the live
+//! set; compaction writes only live bindings, so tombstones disappear with the
+//! records they cancel. A crash never loses committed bindings or releases, and
+//! a torn final line is simply skipped on load.
 
 use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
@@ -58,11 +61,52 @@ pub enum Claim {
     },
 }
 
+/// Outcome of [`BindingStore::unbind`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unbind {
+    /// The binding is gone (durably): the next key to register the ID owns it.
+    Removed,
+    /// No live binding for this ID.
+    NotBound,
+    /// A device holds the ID right now; nothing was changed.
+    Online,
+}
+
+/// A live binding as reported by [`BindingStore::get`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BindingInfo {
+    /// The owner's public key.
+    pub key: [u8; 32],
+    /// When the owner was last seen (Unix ms): the start or end of its latest registration.
+    pub last_seen_ms: u64,
+    /// At least one registration of the owner is live.
+    pub online: bool,
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 struct Record {
     id: u32,
     key: String,
     seen: u64,
+}
+
+/// An admin release: the ID has no binding from here on (until a later record).
+#[derive(Debug, Serialize, Deserialize)]
+struct Tombstone {
+    id: u32,
+    released: u64,
+}
+
+/// One parsed line of the log.
+enum Entry {
+    Bind {
+        id: PeerId,
+        key: [u8; 32],
+        seen: u64,
+    },
+    Release {
+        id: PeerId,
+    },
 }
 
 #[derive(Debug)]
@@ -131,8 +175,8 @@ impl BindingStore {
                     if line.iter().all(u8::is_ascii_whitespace) {
                         continue;
                     }
-                    match parse_record(&line) {
-                        Some((id, key, seen)) => {
+                    match parse_entry(&line) {
+                        Some(Entry::Bind { id, key, seen }) => {
                             map.insert(
                                 id,
                                 Binding {
@@ -142,6 +186,9 @@ impl BindingStore {
                                     online: 0,
                                 },
                             );
+                        }
+                        Some(Entry::Release { id }) => {
+                            map.remove(&id);
                         }
                         None => skipped += 1,
                     }
@@ -283,6 +330,53 @@ impl BindingStore {
     pub fn owner(&self, id: PeerId) -> Option<[u8; 32]> {
         lock(&self.inner).map.get(&id).map(|b| b.key)
     }
+
+    /// The live binding of `id` at `now`, if any (an expired binding that
+    /// is still held in memory counts as unbound). No I/O.
+    pub fn get(&self, id: PeerId, now: u64) -> Option<BindingInfo> {
+        let inner = lock(&self.inner);
+        let b = inner.map.get(&id)?;
+        (!is_expired(b, now, self.ttl_ms)).then_some(BindingInfo {
+            key: b.key,
+            last_seen_ms: b.last_seen,
+            online: b.online > 0,
+        })
+    }
+
+    /// Number of live (unexpired) bindings at `now`. No I/O, but walks the
+    /// whole table under the lock: for occasional admin queries, not hot paths.
+    pub fn live_len(&self, now: u64) -> usize {
+        let inner = lock(&self.inner);
+        inner
+            .map
+            .values()
+            .filter(|b| !is_expired(b, now, self.ttl_ms))
+            .count()
+    }
+
+    /// Admin release: forget the binding of `id` so the next key to register
+    /// it owns it. Refused (`Online`) while any registration of the owner is
+    /// live; the check and the removal happen under one lock, so a
+    /// registration racing with this call either keeps the ID or binds it
+    /// afresh. The release is written to the log as a tombstone and fsync'ed
+    /// before this returns `Removed`; on a disk error the binding stays.
+    /// Blocking: call from `spawn_blocking`.
+    pub fn unbind(&self, id: PeerId, now: u64) -> io::Result<Unbind> {
+        let mut inner = lock(&self.inner);
+        match inner.map.get(&id) {
+            None => return Ok(Unbind::NotBound),
+            Some(b) if b.online > 0 => return Ok(Unbind::Online),
+            Some(b) if is_expired(b, now, self.ttl_ms) => return Ok(Unbind::NotBound),
+            Some(_) => {}
+        }
+        let tombstone = Tombstone {
+            id: id.get(),
+            released: now,
+        };
+        inner.append_record(&tombstone, now, true, true, self.ttl_ms)?;
+        inner.map.remove(&id);
+        Ok(Unbind::Removed)
+    }
 }
 
 impl Inner {
@@ -298,6 +392,23 @@ impl Inner {
         may_compact: bool,
         ttl_ms: u64,
     ) -> io::Result<()> {
+        let record = Record {
+            id: id.get(),
+            key: to_hex(key),
+            seen,
+        };
+        self.append_record(&record, seen, sync, may_compact, ttl_ms)
+    }
+
+    /// Append one log line (a [`Record`] or a [`Tombstone`]); see [`append`](Self::append).
+    fn append_record<R: Serialize>(
+        &mut self,
+        record: &R,
+        now: u64,
+        sync: bool,
+        may_compact: bool,
+        ttl_ms: u64,
+    ) -> io::Result<()> {
         let Inner { map, log } = self;
         let Some(log) = log.as_mut() else {
             return Ok(());
@@ -308,14 +419,9 @@ impl Inner {
                 // Can't repair here; the in-memory value is persisted at the next compaction.
                 return Ok(());
             }
-            compact_into(map, log, seen, ttl_ms)?;
+            compact_into(map, log, now, ttl_ms)?;
         }
-        let mut line = serde_json::to_vec(&Record {
-            id: id.get(),
-            key: to_hex(key),
-            seen,
-        })
-        .map_err(io::Error::other)?;
+        let mut line = serde_json::to_vec(record).map_err(io::Error::other)?;
         line.push(b'\n');
         let result = log
             .file
@@ -362,9 +468,18 @@ fn duration_ms(d: Duration) -> u64 {
     u64::try_from(d.as_millis()).unwrap_or(u64::MAX)
 }
 
-fn parse_record(line: &[u8]) -> Option<(PeerId, [u8; 32], u64)> {
-    let rec: Record = serde_json::from_slice(line).ok()?;
-    Some((PeerId::new(rec.id)?, from_hex32(&rec.key)?, rec.seen))
+fn parse_entry(line: &[u8]) -> Option<Entry> {
+    if let Ok(rec) = serde_json::from_slice::<Record>(line) {
+        return Some(Entry::Bind {
+            id: PeerId::new(rec.id)?,
+            key: from_hex32(&rec.key)?,
+            seen: rec.seen,
+        });
+    }
+    let tomb: Tombstone = serde_json::from_slice(line).ok()?;
+    Some(Entry::Release {
+        id: PeerId::new(tomb.id)?,
+    })
 }
 
 /// Atomically replace the log with the live set and return an append handle.
@@ -650,6 +765,188 @@ mod tests {
             .count();
         assert_eq!(lines, 1);
         assert_eq!(store.owner(id(500_000_000)), Some([1; 32]));
+    }
+
+    fn log_lines(dir: &Path) -> Vec<String> {
+        fs::read_to_string(dir.join(BINDINGS_FILE))
+            .unwrap()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    #[test]
+    fn unbind_refuses_online_owner_and_frees_the_id() {
+        let store = BindingStore::in_memory(Duration::from_millis(180 * DAY));
+        let t0 = 1_000 * DAY;
+        assert_eq!(store.unbind(id(600_000_000), t0).unwrap(), Unbind::NotBound);
+        assert_eq!(
+            store.claim(id(600_000_000), &[1; 32], t0).unwrap(),
+            Claim::New
+        );
+        assert_eq!(
+            store.get(id(600_000_000), t0 + 1),
+            Some(BindingInfo {
+                key: [1; 32],
+                last_seen_ms: t0,
+                online: true,
+            })
+        );
+        // Never kick a connected owner.
+        assert_eq!(
+            store.unbind(id(600_000_000), t0 + 1).unwrap(),
+            Unbind::Online
+        );
+        assert_eq!(store.owner(id(600_000_000)), Some([1; 32]));
+        store.release(id(600_000_000), &[1; 32], t0 + 5);
+        assert_eq!(
+            store
+                .get(id(600_000_000), t0 + 6)
+                .map(|b| (b.online, b.last_seen_ms)),
+            Some((false, t0 + 5))
+        );
+        assert_eq!(store.live_len(t0 + 6), 1);
+        assert_eq!(
+            store.unbind(id(600_000_000), t0 + 6).unwrap(),
+            Unbind::Removed
+        );
+        assert_eq!(store.get(id(600_000_000), t0 + 6), None);
+        assert_eq!(store.live_len(t0 + 6), 0);
+        assert_eq!(
+            store.unbind(id(600_000_000), t0 + 7).unwrap(),
+            Unbind::NotBound
+        );
+        // A different key now gets the ID as a fresh binding.
+        assert_eq!(
+            store.claim(id(600_000_000), &[2; 32], t0 + 8).unwrap(),
+            Claim::New
+        );
+        assert_eq!(store.owner(id(600_000_000)), Some([2; 32]));
+    }
+
+    #[test]
+    fn expired_binding_reads_as_unbound() {
+        let store = BindingStore::in_memory(Duration::from_millis(DAY));
+        assert_eq!(
+            store.claim(id(610_000_000), &[1; 32], 0).unwrap(),
+            Claim::New
+        );
+        store.release(id(610_000_000), &[1; 32], 0);
+        assert!(store.get(id(610_000_000), DAY).is_some());
+        assert_eq!(store.live_len(DAY), 1);
+        // Past the TTL but not yet pruned: not bound, not counted, not removable.
+        assert_eq!(store.get(id(610_000_000), 2 * DAY), None);
+        assert_eq!(store.live_len(2 * DAY), 0);
+        assert_eq!(store.len(), 1);
+        assert_eq!(
+            store.unbind(id(610_000_000), 2 * DAY).unwrap(),
+            Unbind::NotBound
+        );
+    }
+
+    #[test]
+    fn tombstone_survives_reopen_and_compaction_drops_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let ttl = Duration::from_millis(180 * DAY);
+        let now = now_ms();
+        {
+            let store = BindingStore::open(dir.path(), ttl).unwrap();
+            for (n, key) in [(620_000_000, [1; 32]), (620_000_001, [2; 32])] {
+                assert_eq!(store.claim(id(n), &key, now).unwrap(), Claim::New);
+                store.release(id(n), &key, now);
+            }
+            assert_eq!(store.unbind(id(620_000_000), now).unwrap(), Unbind::Removed);
+            // The release is in the log as a tombstone right away.
+            let lines = log_lines(dir.path());
+            assert_eq!(lines.len(), 3, "{lines:?}");
+            assert_eq!(lines[2], format!("{{\"id\":620000000,\"released\":{now}}}"));
+        }
+        // Reopen: the tombstone is honoured, and start-up compaction writes
+        // only the live binding (no tombstone, no cancelled record).
+        let store = BindingStore::open(dir.path(), ttl).unwrap();
+        assert_eq!(store.len(), 1);
+        assert_eq!(store.owner(id(620_000_000)), None);
+        assert_eq!(store.owner(id(620_000_001)), Some([2; 32]));
+        let lines = log_lines(dir.path());
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(lines[0].contains("620000001"), "{lines:?}");
+        // Released ID: a new key binds it, and that survives a reopen too.
+        assert_eq!(
+            store.claim(id(620_000_000), &[3; 32], now).unwrap(),
+            Claim::New
+        );
+        drop(store);
+        let store = BindingStore::open(dir.path(), ttl).unwrap();
+        assert_eq!(store.owner(id(620_000_000)), Some([3; 32]));
+        assert_eq!(store.len(), 2);
+    }
+
+    #[test]
+    fn last_record_wins_across_bind_release_bind() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(BINDINGS_FILE);
+        let now = now_ms();
+        let bind = |n: u32, key: [u8; 32]| {
+            format!(
+                "{{\"id\":{n},\"key\":\"{}\",\"seen\":{now}}}\n",
+                to_hex(&key)
+            )
+        };
+        let release = |n: u32| format!("{{\"id\":{n},\"released\":{now}}}\n");
+        let log = [
+            bind(630_000_000, [1; 32]),
+            release(630_000_000),
+            bind(630_000_000, [2; 32]), // re-bound after the release
+            bind(630_000_001, [3; 32]),
+            release(630_000_001),                  // released last
+            release(630_000_002),                  // release of an unknown ID: harmless
+            "{\"id\":630000003,\"rele".to_owned(), // torn tombstone
+        ]
+        .concat();
+        fs::write(&path, log).unwrap();
+        let store = BindingStore::open(dir.path(), Duration::from_millis(180 * DAY)).unwrap();
+        assert_eq!(store.owner(id(630_000_000)), Some([2; 32]));
+        assert_eq!(store.owner(id(630_000_001)), None);
+        assert_eq!(store.len(), 1);
+    }
+
+    #[test]
+    fn compaction_drops_tombstones_with_their_records() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = BindingStore::open(dir.path(), Duration::from_millis(DAY)).unwrap();
+        let mut t = now_ms();
+        let live = id(640_000_000);
+        assert_eq!(store.claim(live, &[9; 32], t).unwrap(), Claim::New);
+        for n in 640_000_001..640_000_009 {
+            assert_eq!(store.claim(id(n), &[1; 32], t).unwrap(), Claim::New);
+            store.release(id(n), &[1; 32], t);
+            assert_eq!(store.unbind(id(n), t).unwrap(), Unbind::Removed);
+        }
+        let is_tombstone =
+            |line: &String| matches!(parse_entry(line.as_bytes()), Some(Entry::Release { .. }));
+        assert_eq!(
+            log_lines(dir.path())
+                .iter()
+                .filter(|l| is_tombstone(l))
+                .count(),
+            8
+        );
+        // Grow the log with cheap last-seen refreshes of the live binding
+        // until the periodic maintenance pass wants to compact it.
+        while !store.needs_maintenance() {
+            t += REFRESH_MS;
+            store.release(live, &[9; 32], t);
+            assert_eq!(store.claim(live, &[9; 32], t).unwrap(), Claim::Owner);
+        }
+        assert!(store.maintain(t).unwrap());
+        let lines = log_lines(dir.path());
+        assert_eq!(lines.len(), 1, "only the live binding is left");
+        assert!(!is_tombstone(&lines[0]) && lines[0].contains("640000000"));
+        drop(store);
+        let store = BindingStore::open(dir.path(), Duration::from_millis(DAY)).unwrap();
+        assert_eq!(store.owner(live), Some([9; 32]));
+        assert_eq!(store.owner(id(640_000_001)), None);
+        assert_eq!(store.len(), 1);
     }
 
     #[test]

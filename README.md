@@ -64,6 +64,13 @@ kr-server --ws 0.0.0.0:8080 \
   `wss://` client can still connect to each other.
 - Proxy requirements: WebSocket upgrade support and binary frames up to 256 KiB
   (the server sends at most 64 KiB per frame).
+- Admin API (for KOOMPI's admin dashboard): set `KR_ADMIN_TOKEN` to a secret of at least
+  32 visible ASCII characters (e.g. `openssl rand -hex 32`) and the WebSocket port also
+  answers `GET /v1/admin/stats` (counts only) and `GET` / `DELETE /v1/admin/ids/{id}`
+  (look up or free a stuck ID), each with `Authorization: Bearer <token>`. Keep the token
+  in the environment (a file only the server user can read), never on the command line
+  or in a default. Unset, those paths are 404. Details in
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §4.2.
 
 ### KOOMPI's public server
 
