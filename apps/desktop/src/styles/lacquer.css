@@ -102,29 +102,12 @@ html[data-platform="linux"] {
   display: block;
 }
 
-/* Title-strip full logo (BrandMark variant="app"). Navy grounds (dark, the
-   default): the plain star at the official KOOMPI logo's proportions, since a
-   navy tile would vanish into the navy strip. Light grounds: the app icon
-   tile. 7px = 0.22 × the 30px star; 10px ≈ 0.3 × the 32px tile; 7px radius =
-   the icon's own corner at 32px. */
+/* Title-strip full logo (BrandMark variant="app"): the app icon tile, then
+   REMOTE, the same in both themes (the orange tile reads on navy and on
+   light grounds). 10px ≈ 0.3 × the 32px tile; 7px radius = the icon's own
+   corner at 32px. */
 .brand-app {
-  gap: 7px;
-}
-
-.brand-app__tile {
-  display: none;
-}
-
-:is(.light, [data-theme="light"]) .brand-app {
   gap: 10px;
-}
-
-:is(.light, [data-theme="light"]) .brand-app__star {
-  display: none;
-}
-
-:is(.light, [data-theme="light"]) .brand-app__tile {
-  display: block;
 }
 
 .app-icon-tile {

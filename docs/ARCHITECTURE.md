@@ -846,7 +846,7 @@ Remote Navy under clear-coat glass, a single Saffron accent only on trust; desig
 `DESIGN.md`, binding brief in
 `.impeccable/surfaces/apps-desktop-src.md`):
 1. **App frame** — glass title strip: the KOOMPI Remote full logo, REMOTE wordmark in KOOMPI
-   lettering after the plain star 30 px (dark, the default) or the app icon tile 32 px (light) (Settings › About shows KOOMPI logo | REMOTE), tabs (shown once a session exists: Home + one tab per viewer session,
+   lettering after the app icon tile 32 px, in both themes (Settings › About shows KOOMPI logo | REMOTE), tabs (shown once a session exists: Home + one tab per viewer session,
    closable), network status with the verified (saffron) shield, settings. Host-side banner (saffron rim,
    top centre, never hidden or collapsed while anyone is connected): who, permission
    switches, End.

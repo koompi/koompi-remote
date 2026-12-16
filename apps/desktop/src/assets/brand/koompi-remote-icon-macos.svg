@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>KOOMPI Remote</title>
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#D75B2B"/><stop offset="1" stop-color="#B83D0C"/></linearGradient></defs>
+  <path fill="url(#bg)" d="M285 100H739A185 185 0 0 1 924 285V739A185 185 0 0 1 739 924H285A185 185 0 0 1 100 739V285A185 185 0 0 1 285 100Z"/>
+  <g transform="translate(100 100) scale(0.804688)"><g transform="translate(76 76) scale(0.427451)"><path d="M957 0V685A272 272 0 0 1 685 957H0A1478.5 1478.5 0 0 0 957 0Z" fill="#fff"/><path d="M957 0V685A272 272 0 0 1 685 957H0A1478.5 1478.5 0 0 0 957 0Z" transform="translate(2040 0) scale(-1 1)" fill="#fff"/><path d="M957 0V685A272 272 0 0 1 685 957H0A1478.5 1478.5 0 0 0 957 0Z" transform="translate(0 2040) scale(1 -1)" fill="#fff"/><path d="M957 0V685A272 272 0 0 1 685 957H0A1478.5 1478.5 0 0 0 957 0Z" transform="translate(2040 2040) scale(-1 -1)" fill="#fff"/></g></g>
+</svg>

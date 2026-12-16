@@ -41,8 +41,8 @@
     {
       "id": "remote",
       "name": "KOOMPI Remote",
-      "accent": "#0B1F45",
-      "star": "#FBF7EE",
+      "accent": "#D1450E",
+      "star": "#FFFFFF",
       "tagline": {
         "km": "កម្មវិធីបញ្ជាកុំព្យូទ័រពីចម្ងាយដោយសុវត្ថិភាព ពី KOOMPI។",
         "en": "Secure remote desktop by KOOMPI."

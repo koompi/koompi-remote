@@ -1,5 +1,4 @@
 import appIcon from "../assets/brand/koompi-remote-icon.svg";
-import appMark from "../assets/brand/koompi-remote-mark.svg";
 import logoCharcoal from "../assets/brand/koompi-logo-charcoal.png";
 import logoWhite from "../assets/brand/koompi-logo-white.png";
 import { useT } from "../i18n";
@@ -15,14 +14,10 @@ import { RemoteWordmark } from "./RemoteWordmark";
  *   on navy, Charcoal on light grounds; both files stay in the DOM and the
  *   theme hides one (lacquer.css .brand-logo), so switching theme never
  *   shifts the layout. Keep about 12px clear around it.
- * - `app` (title strip): the KOOMPI Remote full logo, REMOTE at 16px cap.
- *   On navy (dark) a navy tile would vanish into the strip, so the mark is
- *   the plain star with its Saffron pointer at the official KOOMPI logo's
- *   proportions: star 30px (cap = 0.53 star), gap 7px (0.22 star). On light
- *   grounds it is the app icon tile at 32px (the floor for the full icon),
- *   gap 10px. Both marks stay in the DOM and the theme hides one
- *   (lacquer.css .brand-app), like the About logo files. Keep at least 8px
- *   clear around it.
+ * - `app` (title strip): the KOOMPI Remote full logo: the app icon at 32px
+ *   (the floor for the full icon), gap 10px, then REMOTE at 16px cap. The
+ *   orange tile reads on the navy strip and on light grounds alike, so both
+ *   themes show the same mark. Keep at least 8px clear around it.
  *
  * Either way it reads as the full product name to assistive tech.
  */
@@ -32,8 +27,7 @@ export function BrandMark({ variant = "lockup" }: { variant?: "lockup" | "app" }
   if (variant === "app") {
     return (
       <div role="img" aria-label={t.app.name} className="brand-app flex shrink-0 items-center">
-        <img src={appMark} alt="" width={30} height={30} draggable={false} className="brand-app__star size-[30px] shrink-0" />
-        <span className="brand-app__tile app-icon-tile size-8 shrink-0">
+        <span className="app-icon-tile size-8 shrink-0">
           <img src={appIcon} alt="" width={32} height={32} draggable={false} className="size-8" />
         </span>
         <RemoteWordmark height={16} className="shrink-0 text-foreground" />
