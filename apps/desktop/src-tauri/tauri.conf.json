@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "KOOMPI Remote",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "identifier": "org.koompi.remote",
   "build": {
     "frontendDist": "../dist",
@@ -66,6 +66,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "macOS": {
+      "signingIdentity": "-"
+    },
     "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",

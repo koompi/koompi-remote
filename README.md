@@ -30,8 +30,11 @@ pnpm dev                               # UI only, in a browser, with a mock back
   10 minutes, later ones a few. `packaging/windows/build-in-docker.sh check` runs Windows
   clippy only. `.github/workflows/build-windows.yml` builds the same on GitHub's Windows
   runners (adds an `.msi`).
-- Neither is code-signed yet: macOS needs right-click › Open the first time, Windows
-  SmartScreen needs More info › Run anyway.
+- Neither is signed by Apple or Microsoft yet. The Mac app is signed ad-hoc as a whole
+  (`bundle.macOS.signingIdentity: "-"`, from 0.1.6), so the first time macOS says it can't
+  verify the app and System Settings › Privacy & Security › Open Anyway opens it. Before
+  0.1.6 only the program inside was signed, and macOS called a downloaded copy "damaged"
+  with no way to open it. Windows SmartScreen needs More info › Run anyway.
 
 ## Running the server behind an HTTPS proxy
 

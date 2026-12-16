@@ -27,6 +27,9 @@ unset KR_USAGE_URL                   # a test address would be built in (usage c
 unset KR_PROBLEMS_URL                # the same for problem reports (Report a Problem…, ARCHITECTURE §5.7)
 
 (cd apps/desktop && pnpm tauri build)  # Mac: .app.tar.gz + .sig and the .dmg
+# The whole Mac app must carry a valid signature (ad-hoc, signingIdentity "-"): with only the
+# linker's signature macOS calls a downloaded copy "damaged" and offers no Open Anyway.
+codesign --verify --deep --strict "target/release/bundle/macos/KOOMPI Remote.app"
 packaging/windows/build-in-docker.sh   # Windows: setup .exe + .sig in packaging/windows/out
 
 mkdir -p "$out"
@@ -70,6 +73,11 @@ Notes:
 
 - Keep committing `updates/latest.json` for every release: 0.1.5 reads nothing else, it is
   every app's fallback while the admin is unreachable, and the admin imports from it.
+- The Mac app is signed ad-hoc, not by an Apple Developer ID, and not notarised: the first
+  launch of a downloaded copy needs System Settings › Privacy & Security › Open Anyway.
+  Notarisation needs KOOMPI's Apple Developer Program membership (the same item as OneLab
+  Control's D7); Tauri then signs and notarises with `APPLE_SIGNING_IDENTITY`, `APPLE_ID`,
+  `APPLE_PASSWORD` and `APPLE_TEAM_ID`.
 - The CI workflow (`.github/workflows/build-windows.yml`) has no key and builds without
   updater signatures: its installers are for testing, never for the manifest.
 - Without the key in the environment, `build-in-docker.sh` builds an unsigned setup and
