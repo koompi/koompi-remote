@@ -9,7 +9,8 @@ trap 'rm -rf "$work"' EXIT
 render() { pnpm -s tauri icon "src/assets/brand/$1.svg" -o "$work/$1" >/dev/null 2>&1; }
 for v in koompi-remote-icon koompi-remote-icon-macos; do render "$v"; done
 full=$work/koompi-remote-icon/icon.png mac=$work/koompi-remote-icon-macos/icon.png
-px() { magick "$1" -filter Lanczos -resize "$2x$2" "$3"; }
+# PNG32: Tauri needs RGBA; at small sizes ImageMagick would otherwise write a palette PNG.
+px() { magick "$1" -filter Lanczos -resize "$2x$2" "PNG32:$3"; }
 
 # Windows .ico: 16, 24, 32, 48, 64, 256.
 for s in 16 24 32 48 64 256; do px "$full" $s "$work/ico-$s.png"; done
