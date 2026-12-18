@@ -1,6 +1,8 @@
 # KOOMPI app card art
 
-Editorial illustrations for the "More from KOOMPI" cards on Home (`lib/koompiApps.ts`, `koompiArt`).
+Editorial illustrations for the "More from KOOMPI" cards on Home, and the stand-ins for Lab, Cloud
+and OS pictures on the products page (`lib/koompiArt.ts`, `koompiArt`). KOOMPI's admin (onelab,
+`apps/api/src/product_photos/`) starts those three products with copies of them.
 
 - `lab.webp`: a Cambodian school computer lab, a student's hand up. OneLab Control.
 - `cloud.webp`: a developer at dusk beside a small server rack, a pagoda roof outside. KOOMPI Cloud.

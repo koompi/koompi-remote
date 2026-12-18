@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "KOOMPI products list",
-  "description": "What KOOMPI makes, shown on KOOMPI Remote's KOOMPI products page in three groups (software, schools, computers), in Khmer and English. Super admins edit it on KOOMPI's admin; the app downloads it at most once a day. The app checks every entry with these rules and drops one that breaks a rule; it ignores the whole document for a wrong schemaVersion, an unknown top-level key, a malformed `updated`, no `products` array, 0 or more than 24 entries, or no entry left. Serve it compact, as UTF-8, at most 64 KB, or the app ignores it. Author both languages; KOOMPI Remote tolerates a product with one language (shown for both) and rejects control/bidi characters, duplicate ids and redirects.",
+  "description": "What KOOMPI makes, shown on KOOMPI Remote's KOOMPI products page in three groups (software, schools, computers), in Khmer and English. Super admins edit it on KOOMPI's admin; the app downloads it at most once a day. The app checks every entry with these rules and drops one that breaks a rule; it ignores the whole document for a schemaVersion other than 1 or 2, an unknown top-level key, a malformed `updated`, no `products` array, 0 or more than 24 entries, or no entry left. Serve it compact, as UTF-8, at most 64 KB, or the app ignores it. Author both languages; KOOMPI Remote tolerates a product with one language (shown for both) and rejects control/bidi characters, duplicate ids and redirects. Version 2 (2026-12-18) adds each product's optional `photo`, served by the admin at /api/public/koompi-products-v2.json; version 1 (/api/public/koompi-products.json, no `photo`) stays for apps before it, which drop a product with a key they don't know.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -10,7 +10,11 @@
   "additionalProperties": false,
   "properties": {
     "schemaVersion": {
-      "const": 1
+      "enum": [
+        1,
+        2
+      ],
+      "description": "1: no pictures. 2: a product may have `photo`."
     },
     "updated": {
       "type": "string",
@@ -80,6 +84,35 @@
             "minimum": 1,
             "maximum": 100000,
             "description": "Starting price in US dollars: 'From $X', or for schools 'From $X per Ministation'."
+          },
+          "photo": {
+            "type": "object",
+            "required": [
+              "url",
+              "width",
+              "height"
+            ],
+            "additionalProperties": false,
+            "description": "Version 2 only. The product's 16:9 picture on KOOMPI's admin, shown on top of its card in place of its tile. The app fetches it from the list's own server only (a plain GET, at most 256 KB, a JPEG or PNG whose bytes match the path) and shows it from memory; a picture that breaks a rule is left out and the product keeps its tile.",
+            "properties": {
+              "url": {
+                "type": "string",
+                "pattern": "^/api/public/koompi-products/photos/[a-z0-9-]{1,32}-[0-9a-f]{16}\\.(jpg|png)$",
+                "description": "A path on the list's server: the product's own id, then the first 16 hex digits of the picture's SHA-256. A new picture is a new path, so the server may let it be cached for good."
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4000,
+                "description": "In pixels (the admin writes 16:9, at most 960 by 540)."
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4000,
+                "description": "In pixels."
+              }
+            }
           },
           "text": {
             "type": "object",

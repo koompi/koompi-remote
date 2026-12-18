@@ -871,8 +871,8 @@ html[data-theme="light"] .glass.trust-banner {
 /* The products page (features/products/ProductsView.tsx), in the Home tab
    in place of Home. Home's rhythm and surfaces: the same page padding,
    one surface for the heading and one per group, 16px apart, every word on
-   a surface. Cards are tone on tone like device tiles, one link-button
-   each; they keep their own classes, apart from More from KOOMPI's. */
+   a surface. Cards look like More from KOOMPI's, one link-button each;
+   they keep their own classes, apart from Home's. */
 .products-page {
   --pad-b: 20px;
   --pad-i: 20px;
@@ -941,25 +941,22 @@ html[data-theme="light"] .glass.trust-banner {
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* Built like More from KOOMPI's cards (user, 2026-12-18): on the section's
+   surface, a 16:9 picture on top that leans in on hover, then the name with
+   an arrow that nudges out. */
 .card.product-card {
   position: relative;
   flex: 1;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
-  padding: 16px;
+  padding: 0;
   border-radius: 16px;
-  background: var(--default);
+  background: transparent;
   box-shadow: none;
-  transition: background-color 160ms var(--ease-lacquer);
-}
-.product-card:has(.product-card__hit[data-hovered="true"]) {
-  background: color-mix(in oklab, var(--foreground) 10%, transparent);
-}
-.product-card:has(.product-card__hit[data-pressed="true"]) {
-  background: color-mix(in oklab, var(--foreground) 14%, transparent);
 }
 .product-card:has(.product-card__hit[data-focus-visible="true"]) {
-  box-shadow: 0 0 0 2px var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
 }
 .button.product-card__hit {
   position: absolute;
@@ -973,22 +970,62 @@ html[data-theme="light"] .glass.trust-banner {
   box-shadow: none;
   transform: none;
 }
-.product-card__head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.product-card__tile {
-  width: 44px;
-  height: 44px;
-}
-.product-card__tile--neutral {
+.product-card__art {
+  position: relative;
   display: grid;
   flex: none;
   place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--default);
+}
+/* A hairline inside the edge, as on Home: a dark picture keeps its corners
+   on the navy surface and a light one on Paper. */
+.product-card__art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent);
+  pointer-events: none;
+}
+/* Out of flow, so the picture's own 960px never widens the card. */
+.product-card__art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 480ms var(--ease-lacquer);
+}
+.product-card:has(.product-card__hit[data-hovered="true"]) .product-card__art img {
+  transform: scale(1.04);
+}
+/* No picture: its tile in the middle, as on Home. */
+.product-card__mark {
+  width: 72px;
+  height: 72px;
+}
+.product-card__mark--neutral {
+  display: grid;
+  place-items: center;
   border-radius: 22%;
   background: color-mix(in oklab, var(--foreground) 8%, transparent);
-  color: var(--foreground);
+  color: var(--muted);
+}
+.product-card__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 2px;
+}
+.product-card__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 /* The name is Latin (lang="en"): its own line height, not Khmer's 1.8. */
 .card__title.product-card__name {
@@ -996,8 +1033,19 @@ html[data-theme="light"] .glass.trust-banner {
   font-weight: 500;
   line-height: 1.5;
 }
+.product-card__out {
+  color: var(--muted);
+  transition:
+    color 160ms var(--ease-lacquer),
+    translate 160ms var(--ease-lacquer);
+}
+.product-card:has(.product-card__hit[data-hovered="true"]) .product-card__out {
+  color: var(--foreground);
+  translate: 1px -1px;
+}
 .product-card__price {
   display: block;
+  margin-top: -6px;
   font-size: 14px;
   color: var(--muted);
 }
@@ -1019,15 +1067,30 @@ html[data-theme="light"] .glass.trust-banner {
   font-size: 12px;
 }
 .card__footer.product-card__foot {
-  justify-content: flex-end;
-  gap: 4px;
   margin-top: auto;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--muted);
 }
+/* OneLab, alone in its group, takes the whole row: its picture on the left
+   at a card's width, the words beside it. */
+.products-grid[data-group="schools"]:has(> li:only-child) .card.product-card {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 20px;
+}
+.products-grid[data-group="schools"]:has(> li:only-child) .product-card__art {
+  width: min(45%, 420px);
+}
+.products-grid[data-group="schools"]:has(> li:only-child) .product-card__body {
+  align-self: stretch;
+}
 @media (prefers-reduced-motion: reduce) {
-  .product-card {
+  .product-card__art img,
+  .product-card__out {
     transition: none;
+  }
+  .product-card:has(.product-card__hit[data-hovered="true"]) .product-card__art img {
+    transform: none;
   }
 }
 

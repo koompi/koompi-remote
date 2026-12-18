@@ -1,7 +1,4 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import cloudArt from "../assets/koompi-apps/cloud.webp";
-import labArt from "../assets/koompi-apps/lab.webp";
-import osArt from "../assets/koompi-apps/os.webp";
 import builtIn from "../data/koompi-apps.json";
 import type { Language } from "./bridge/contract";
 import { isTauri } from "./bridge";
@@ -22,6 +19,7 @@ import {
   refreshList,
   textLength,
 } from "./koompiLists";
+import { koompiArt } from "./koompiArt";
 import { createStore, useStore } from "./store";
 
 /**
@@ -140,17 +138,6 @@ export interface ShownKoompiApp extends Omit<KoompiApp, "tagline"> {
   taglineLang: Language;
   /** Bundled card art, if this app has one (koompiArt). */
   art: string | undefined;
-}
-
-/**
- * Card art: 16:9 editorial illustrations bundled with the app (960×540
- * WebP, assets/koompi-apps/), keyed by id. Never downloaded: an entry the
- * online list adds without art here gets its product tile instead.
- */
-const ART: Record<string, string> = { lab: labArt, cloud: cloudArt, os: osArt };
-
-export function koompiArt(id: string): string | undefined {
-  return Object.hasOwn(ART, id) ? ART[id] : undefined;
 }
 
 /** The family minus this app, with each tagline in `language` (or the other one). */

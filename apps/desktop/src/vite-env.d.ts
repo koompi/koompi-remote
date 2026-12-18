@@ -10,7 +10,8 @@ interface ImportMetaEnv {
   /**
    * Where the KOOMPI products page downloads its list
    * (docs/koompi-products.schema.json). Same rule: https on koompi.com or a
-   * subdomain; unset or empty = built-in list only, no request.
+   * subdomain; unset or empty = built-in list only, no request. Products'
+   * pictures (version 2) are fetched from this address's server only.
    */
   readonly VITE_KOOMPI_PRODUCTS_URL?: string;
 }

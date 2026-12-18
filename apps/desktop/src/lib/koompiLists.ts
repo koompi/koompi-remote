@@ -119,9 +119,10 @@ export function listUrl(value: string | undefined): string | null {
   return url && isKoompiUrl(url) ? url : null;
 }
 
-async function readCapped(response: Response): Promise<string | null> {
+/** The body, if it is at most `max` bytes (declared or read); null if bigger. */
+export async function readBytes(response: Response, max: number): Promise<Uint8Array<ArrayBuffer> | null> {
   const declared = Number(response.headers.get("content-length"));
-  if (declared > MAX_BYTES || !response.body) return null;
+  if (declared > max || !response.body) return null;
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -129,7 +130,7 @@ async function readCapped(response: Response): Promise<string | null> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_BYTES) {
+    if (size > max) {
       void reader.cancel();
       return null;
     }
@@ -141,7 +142,12 @@ async function readCapped(response: Response): Promise<string | null> {
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  return bytes;
+}
+
+async function readCapped(response: Response): Promise<string | null> {
+  const bytes = await readBytes(response, MAX_BYTES);
+  return bytes && new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
 
 /** Lists already checked in this run (by cache key). */

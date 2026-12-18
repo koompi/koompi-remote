@@ -16,6 +16,7 @@ import {
   refreshList,
   textLength,
 } from "./koompiLists";
+import { koompiArt } from "./koompiArt";
 import { isProductUrl } from "./productLinks";
 import { createStore, useStore } from "./store";
 
@@ -29,11 +30,13 @@ import { createStore, useStore } from "./store";
  * KOOMPI's admin (the onelab repository, docs/products-list.md).
  *
  * Everything that comes from the network is untrusted: it is checked field
- * by field, a bad entry is dropped, text is rendered as text, and there are
- * no remote images (software is drawn as the KOOMPI star on its tile
- * colours, like the Home strip; the rest get the page's own neutral tile or
- * none). Links pass isProductUrl (lib/productLinks.ts), which checks them
- * again before they open.
+ * by field, a bad entry is dropped, text is rendered as text, and links pass
+ * isProductUrl (lib/productLinks.ts), which checks them again before they
+ * open. Version 2 of the list (2026-12-18) may name a picture for a product:
+ * only a path on the list's own server that KOOMPI's admin wrote, loaded by
+ * lib/productPhotos.ts. Without one, software is drawn as the KOOMPI star on
+ * its tile colours, like the Home strip; the rest get the page's own neutral
+ * tile or none.
  */
 
 export type ProductGroup = "software" | "schools" | "computers";
@@ -57,13 +60,26 @@ export interface Product {
   tile?: { accent: string; star: string };
   /** Starting price in US dollars. */
   fromUsd?: number;
+  /** Version 2: its 16:9 picture on KOOMPI's admin (a path on the list's server) and its size. */
+  photo?: { path: string; width: number; height: number };
+  /**
+   * Not in the list: KOOMPI Remote's own art for this product
+   * (lib/koompiArt.ts, Lab, Cloud and OS), shown when a version 1 list
+   * (or the built-in copy) can't say which picture it has, and in place of
+   * its picture while that loads or if it can't. A version 2 list without a
+   * picture for it means none: its tile.
+   */
+  art?: string;
   /** At least one language; the other falls back to it. */
   text: Partial<Record<Language, ProductText>>;
 }
 
 export const KOOMPI_SITE = "https://koompi.com";
 
-const CACHE_KEY = "kr.koompiProducts.v1";
+/** Version 2 lists (with pictures) since 2026-12-18; a new key, so the first launch asks at once. */
+const CACHE_KEY = "kr.koompiProducts.v2";
+/** Before 2026-12-18 (version 1, no pictures): still shown until the first version 2 list comes. */
+const OLD_CACHE_KEY = "kr.koompiProducts.v1";
 
 // ---------------------------------------------------------------- validation
 // Shared rules (ids, names, colours, contrast, unsafe text) are in koompiLists.ts.
@@ -76,6 +92,12 @@ const PRICE_MAX = 100_000;
 const GROUPS = new Set<unknown>(PRODUCT_GROUPS);
 const TOP_KEYS = new Set(["schemaVersion", "updated", "products"]);
 const PRODUCT_KEYS = new Set(["id", "group", "name", "url", "tile", "fromUsd", "text"]);
+/** Version 2 adds each product's picture. */
+const PRODUCT_KEYS_V2 = new Set([...PRODUCT_KEYS, "photo"]);
+const PHOTO_KEYS = new Set(["url", "width", "height"]);
+/** The admin's picture paths: the product's id and the picture's hash (a new picture, a new path). */
+const PHOTO_PATH_RE = /^\/api\/public\/koompi-products\/photos\/([a-z0-9-]{1,32})-[0-9a-f]{16}\.(jpg|png)$/;
+const PHOTO_SIDE_MAX = 4000;
 const TILE_KEYS = new Set(["accent", "star"]);
 const TEXT_KEYS = new Set(["description", "facts"]);
 
@@ -109,9 +131,18 @@ function parseTile(value: unknown): Product["tile"] | null {
   return { accent: accent.toUpperCase(), star: star.toUpperCase() };
 }
 
+function parsePhoto(value: unknown, id: string): Product["photo"] | null {
+  if (!isRecord(value) || !onlyKeys(value, PHOTO_KEYS)) return null;
+  const { url, width, height } = value;
+  if (typeof url !== "string" || PHOTO_PATH_RE.exec(url)?.[1] !== id) return null;
+  const side = (n: unknown): n is number =>
+    typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= PHOTO_SIDE_MAX;
+  return side(width) && side(height) ? { path: url, width, height } : null;
+}
+
 /** One entry, or null to drop it. */
-function parseProduct(value: unknown): Product | null {
-  if (!isRecord(value) || !onlyKeys(value, PRODUCT_KEYS)) return null;
+function parseProduct(value: unknown, version: 1 | 2): Product | null {
+  if (!isRecord(value) || !onlyKeys(value, version === 2 ? PRODUCT_KEYS_V2 : PRODUCT_KEYS)) return null;
   const { id, group, name, url, fromUsd, text } = value;
   if (typeof id !== "string" || !ID_RE.test(id)) return null;
   if (!GROUPS.has(group)) return null;
@@ -127,6 +158,13 @@ function parseProduct(value: unknown): Product | null {
     if (typeof fromUsd !== "number" || !Number.isInteger(fromUsd) || fromUsd < 1 || fromUsd > PRICE_MAX) return null;
     product.fromUsd = fromUsd;
   }
+  if (value.photo !== undefined) {
+    // A picture that breaks a rule is left out; the product still shows, with its tile.
+    const photo = parsePhoto(value.photo, id);
+    if (photo) product.photo = photo;
+  }
+  const art = koompiArt(id);
+  if (art && (version === 1 || product.photo)) product.art = art;
   if (!isRecord(text) || !onlyKeys(text, new Set(LANGUAGES))) return null;
   for (const language of LANGUAGES) {
     if (text[language] === undefined) continue;
@@ -138,19 +176,21 @@ function parseProduct(value: unknown): Product | null {
 }
 
 /**
- * A whole document, or null if it fails as a document (wrong version,
- * unknown keys, a malformed `updated`, no list, 0 or more than 24 entries)
- * or no entry survives. Bad entries are dropped one at a time; a repeated id
- * keeps its first entry.
+ * A whole document, or null if it fails as a document (a version other than
+ * 1 or 2, unknown keys, a malformed `updated`, no list, 0 or more than 24
+ * entries) or no entry survives. Bad entries are dropped one at a time; a
+ * repeated id keeps its first entry.
  */
 export function parseKoompiProducts(value: unknown): Product[] | null {
-  if (!isRecord(value) || !onlyKeys(value, TOP_KEYS) || value.schemaVersion !== 1) return null;
+  if (!isRecord(value) || !onlyKeys(value, TOP_KEYS)) return null;
+  const version = value.schemaVersion;
+  if (version !== 1 && version !== 2) return null;
   if (value.updated !== undefined && (typeof value.updated !== "string" || !DATE_RE.test(value.updated))) return null;
   const list = value.products;
   if (!Array.isArray(list) || list.length === 0 || list.length > MAX_PRODUCTS) return null;
   const products: Product[] = [];
   for (const entry of list) {
-    const product = parseProduct(entry);
+    const product = parseProduct(entry, version);
     if (product && !products.some((p) => p.id === product.id)) products.push(product);
   }
   return products.length > 0 ? products : null;
@@ -161,7 +201,10 @@ export function parseKoompiProducts(value: unknown): Product[] | null {
 const builtInProducts = parseKoompiProducts(builtIn) ?? [];
 
 const koompiProductsStore = createStore({
-  products: parseKoompiProducts(readListCache(CACHE_KEY)?.list) ?? builtInProducts,
+  products:
+    parseKoompiProducts(readListCache(CACHE_KEY)?.list) ??
+    parseKoompiProducts(readListCache(OLD_CACHE_KEY)?.list) ??
+    builtInProducts,
 });
 
 export function useKoompiProducts(): Product[] {

@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronLeft, GraduationCap } from "@gravity-ui/icons";
+import { ArrowUpRight, ChevronLeft, Display, GraduationCap } from "@gravity-ui/icons";
 import { Button, Card, Chip } from "@heroui/react";
 import { useEffect, useId, useMemo, useRef } from "react";
 import { showHome } from "../../app/actions";
@@ -14,6 +14,7 @@ import {
   type ShownProduct,
 } from "../../lib/koompiProducts";
 import { openProductPage, productHost } from "../../lib/productLinks";
+import { useProductPhoto } from "../../lib/productPhotos";
 import { useHomeReady } from "../home/notices";
 
 /**
@@ -23,13 +24,16 @@ import { useHomeReady } from "../home/notices";
  * surface, never on the bare lattice; one surface for the heading, one per
  * group (software, schools, computers). Each product is one HeroUI Card that
  * is a single link-button to its page on koompi.com (or koompi.cloud),
- * opened in the browser; the card's foot names the site it opens.
+ * opened in the browser; the card's foot names the site it opens. Cards are
+ * built like More from KOOMPI's (user, 2026-12-18): a 16:9 picture on top,
+ * then the name with an arrow out.
  *
  * The products come from the products list (lib/koompiProducts.ts): the
  * built-in copy, or the last one downloaded from KOOMPI's admin, in the
- * current language. A group with no products has no section. No remote
- * images. Opening the page checks for a fresh list at most once a day, and
- * only once Home is ready, so setup sends no request.
+ * current language. A group with no products has no section. A product's
+ * picture comes from KOOMPI's admin (lib/productPhotos.ts). Opening the page
+ * checks for a fresh list at most once a day, and only once Home is ready,
+ * so setup sends no request.
  * Back, Home (⌘1) and ⌘[ return to Home.
  */
 export function ProductsView() {
@@ -141,6 +145,7 @@ function ProductSection({ group, title, products, note }: ProductSectionProps) {
  * One product. A transparent HeroUI Button over the whole card makes it a
  * single link-button (as in More from KOOMPI): its name is the product, its
  * price and the site it opens; the description and facts are read after it.
+ * The picture and the arrow are decorative.
  */
 function ProductCard({ product }: { product: ShownProduct }) {
   const t = useT();
@@ -157,33 +162,33 @@ function ProductCard({ product }: { product: ShownProduct }) {
 
   return (
     <Card className="product-card">
-      <div className="product-card__head">
-        <ProductTile product={product} />
-        <div className="min-w-0 flex-1">
+      <ProductArt product={product} />
+      <div className="product-card__body">
+        <div className="product-card__head">
           <Card.Title lang="en" className="product-card__name">
             {product.name}
           </Card.Title>
-          {price && <span className="product-card__price tabular">{price}</span>}
+          <ArrowUpRight aria-hidden="true" className="product-card__out size-4 shrink-0" />
         </div>
+        {price && <span className="product-card__price tabular">{price}</span>}
+        <Card.Description id={descriptionId} lang={product.textLang} className="product-card__description">
+          {product.description}
+        </Card.Description>
+        {hasFacts && (
+          <ul id={factsId} lang={product.textLang} className="product-card__facts">
+            {product.facts.map((fact, index) => (
+              <li key={`${index}:${fact}`}>
+                <Chip size="sm" className="product-card__fact">
+                  {fact}
+                </Chip>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Card.Footer aria-hidden="true" className="product-card__foot">
+          {product.group === "schools" ? t.products.estimate : host}
+        </Card.Footer>
       </div>
-      <Card.Description id={descriptionId} lang={product.textLang} className="product-card__description">
-        {product.description}
-      </Card.Description>
-      {hasFacts && (
-        <ul id={factsId} lang={product.textLang} className="product-card__facts">
-          {product.facts.map((fact, index) => (
-            <li key={`${index}:${fact}`}>
-              <Chip size="sm" className="product-card__fact">
-                {fact}
-              </Chip>
-            </li>
-          ))}
-        </ul>
-      )}
-      <Card.Footer aria-hidden="true" className="product-card__foot">
-        {product.group === "schools" ? t.products.estimate : host}
-        <ArrowUpRight className="size-3.5" />
-      </Card.Footer>
       <Button
         variant="ghost"
         aria-label={t.products.cardLabel(product.name, price, host)}
@@ -196,27 +201,41 @@ function ProductCard({ product }: { product: ShownProduct }) {
 }
 
 /**
- * Software: the KOOMPI star on the product's accent (.product-tile, as in
- * More from KOOMPI). Schools (OneLab): an outline icon on a neutral tile,
- * since only software has a product colour; a tile in the list for any other
- * group is ignored. Computers: no tile; the price leads.
+ * The card's 16:9 picture, decorative: its picture from KOOMPI's admin;
+ * else KOOMPI Remote's own art for it (Lab, Cloud, OS: while the picture
+ * loads, if it can't, or when the list can't say); else, in the middle of
+ * the same space as on Home, software's KOOMPI star on its accent
+ * (.product-tile), or an outline icon on a neutral tile (only software has
+ * a product colour; a tile in the list for any other group is ignored).
+ * While a picture loads with no art to stand in, the space stays empty, so
+ * nothing moves.
  */
-function ProductTile({ product }: { product: ShownProduct }) {
-  if (product.group === "software" && product.tile) {
-    return (
-      <span
-        aria-hidden="true"
-        className="product-tile product-card__tile"
-        style={{ backgroundColor: product.tile.accent, color: product.tile.star }}
-      />
-    );
+function ProductArt({ product }: { product: ShownProduct }) {
+  const photo = useProductPhoto(product.photo?.path);
+  const picture = photo ?? product.art;
+  let mark = null;
+  if (picture) {
+    mark = <img src={picture} alt="" width={960} height={540} decoding="async" draggable={false} />;
+  } else if (photo === null) {
+    if (product.group === "software" && product.tile) {
+      mark = (
+        <span
+          className="product-tile product-card__mark"
+          style={{ backgroundColor: product.tile.accent, color: product.tile.star }}
+        />
+      );
+    } else {
+      const Icon = product.group === "schools" ? GraduationCap : Display;
+      mark = (
+        <span className="product-card__mark product-card__mark--neutral">
+          <Icon className="size-8" />
+        </span>
+      );
+    }
   }
-  if (product.group === "schools") {
-    return (
-      <span aria-hidden="true" className="product-card__tile product-card__tile--neutral">
-        <GraduationCap className="size-5" />
-      </span>
-    );
-  }
-  return null;
+  return (
+    <div aria-hidden="true" className="product-card__art">
+      {mark}
+    </div>
+  );
 }

@@ -933,9 +933,10 @@ software (Lab, Cloud, OS), driven by JSON so the list can change without code.
   `apps/desktop/src/data/koompi-apps.json` ships in the app. Each app hides its own entry by `id`
   (Remote hides `remote`). Icons are not files: the app draws the official star in `star` on a tile in
   `accent` (brand guide › Product family), so a new product needs no image. Card art is separate from
-  the list: `koompiArt(id)` in `lib/koompiApps.ts` maps known ids to illustrations bundled in
+  the list: `koompiArt(id)` in `lib/koompiArt.ts` maps known ids to illustrations bundled in
   `apps/desktop/src/assets/koompi-apps/` (16:9, 960×540 WebP); an id without art shows its tile.
-  Art is never downloaded, so the online list cannot add pictures.
+  Home's art is never downloaded, so the Home list cannot add pictures (the products page's can,
+  §6.3).
 - **Online copy:** `VITE_KOOMPI_APPS_URL`, read at build time, must be an https address on koompi.com or
   a subdomain (CSP `connect-src` allows only those). Unset = no request, built-in list only. Release
   builds take it from `apps/desktop/.env.production`: `https://dash.lab.koompi.com/api/public/koompi-apps.json`,
@@ -959,10 +960,11 @@ software (Lab, Cloud, OS), driven by JSON so the list can change without code.
   its whole header, or 32px or more into the art (plates trimmed by at most 24px, or the panel grown via
   `--devices-fill`). It can't be hidden. See all opens the KOOMPI
   products page.
-- **To add a product:** add it on the admin's KOOMPI Remote › More from KOOMPI page (KOOMPI or OneLab + one plain word, a
-  reserved accent from the brand guide, Khmer and English taglines ≤ 90 characters, a koompi.com link;
-  the admin refuses what the app would drop). At each release, refresh the built-in copy from the
-  online file.
+- **To add a product:** add it on the admin's KOOMPI Products page and turn on **A card on KOOMPI
+  Remote's Home** (one list with the products page since 2026-12-18; the admin builds this file from
+  it). A card needs KOOMPI or OneLab + one plain word, a reserved accent from the brand guide, Khmer
+  and English taglines ≤ 90 characters and a koompi.com link; the admin refuses what the app would
+  drop. At each release, refresh the built-in copy from the online file.
 
 ### 6.3 KOOMPI products page (products list)
 
@@ -978,26 +980,46 @@ Owner decision 2026-12-11: like More from KOOMPI, it is driven by JSON that can 
   schools "per Ministation") and `text.en` / `text.km` (`description` ≤ 300 characters, up to 4
   `facts` ≤ 40). 1 to 24 products. Within a group the page keeps the file's order; a group with no
   products has no section; the prices note (no date) sits under the last section when a product has
-  a price.
+  a price. Version 2 (owner decision 2026-12-18) adds an optional `photo` per product: `url`, a path
+  on the list's own server (`/api/public/koompi-products/photos/{id}-{16 hex}.jpg` or `.png`), and its
+  `width` and `height`. Version 1 has no `photo`; the admin serves both.
 - **Online copy:** `VITE_KOOMPI_PRODUCTS_URL`, with the same rules as `VITE_KOOMPI_APPS_URL` (§6.2:
   https on koompi.com or a subdomain, read at build time, unset = no request). Release builds use
-  `https://dash.lab.koompi.com/api/public/koompi-products.json` (`.env.production`), served by KOOMPI's
+  `https://dash.lab.koompi.com/api/public/koompi-products-v2.json` (`.env.production`; before
+  2026-12-18 `koompi-products.json`, version 1), served by KOOMPI's
   admin (the onelab repository, `docs/products-list.md`), where super admins edit both lists. The page
   asks when it opens, only once Home is ready (setup sends no request), at most once per 24 h, with the
   strip's download code (`lib/koompiLists.ts`: plain GET, no cookies or referrer, no redirects, 5 s,
   64 KB cap). The server sends `Access-Control-Allow-Origin: *` and keeps the file compact; a file over
   64 KB is ignored.
 - **Validation:** field by field. A bad entry is dropped and a repeated id keeps the first; the whole
-  document is ignored for a wrong `schemaVersion`, an unknown top-level key, a malformed `updated`, no
-  `products`, 0 or more than 24 entries, or no entry left. Text is trimmed and rendered as text (no
-  control characters, bidi overrides or isolates, U+FEFF); a product with one language shows it for
-  both. No remote images. Links are checked again before they open (`isProductUrl`,
+  document is ignored for a `schemaVersion` other than 1 or 2, an unknown top-level key, a malformed
+  `updated`, no `products`, 0 or more than 24 entries, or no entry left. Text is trimmed and rendered
+  as text (no control characters, bidi overrides or isolates, U+FEFF); a product with one language
+  shows it for both. Links are checked again before they open (`isProductUrl`,
   `lib/productLinks.ts`), and the opener's scope allows only koompi.com, its subdomains and koompi.cloud.
+- **Cards:** built like More from KOOMPI's (2026-12-18): a 16:9 picture on top that leans in on hover,
+  the name with an arrow out, then price, description, facts and the site it opens. With no picture,
+  the product's tile (software) or an outline icon sits in the middle of the same space, so cards in a
+  row line up; OneLab, alone in its group, puts its picture beside the words.
+- **Pictures:** a `photo` that breaks a rule is left out and the product keeps its tile (a `photo` in
+  a version 1 document is an unknown key: the product is dropped). The admin writes each picture 16:9,
+  at most 960×540. The card shows it (`lib/productPhotos.ts`): fetched from the list's own server only (the path resolved
+  against `VITE_KOOMPI_PRODUCTS_URL`, same origin, `isKoompiUrl`), with the list's download rules
+  (plain GET, no cookies or referrer, no redirects, 5 s) and a 256 KB cap, only a JPEG or PNG whose
+  bytes match its path, shown from memory as a `blob:` URL (CSP `img-src 'self' blob: data:`;
+  `connect-src` already allows koompi.com). A path holds the picture's hash, so the admin serves it
+  immutable and the web view's cache keeps it between launches. Offline or a bad answer: the tile,
+  and the page tries again on the next visit. Lab, Cloud and OS show Home's bundled art
+  (`koompiArt`, the `art` the parser adds) while their picture loads, when it can't load, and when the
+  list is version 1 (the built-in copy can't name pictures); a version 2 list without a picture for
+  them means none, so their tile shows. Card art on Home (§6.2) is still never downloaded.
 - **Offline or a bad file:** the built-in copy shows at once; the last download that validated is
-  kept in localStorage (`kr.koompiProducts.v1`) and shown from then on; a failed or invalid download
-  changes nothing on screen.
-- **Self-check:** `pnpm check:lists` runs the validator's cases (`lib/koompiProducts.check.ts`), and the
-  built-in copy must pass them all.
+  kept in localStorage (`kr.koompiProducts.v2`; an app updated from before 2026-12-18 shows its
+  `kr.koompiProducts.v1` copy until the first version 2 list comes, which it asks for at once) and
+  shown from then on; a failed or invalid download changes nothing on screen.
+- **Self-check:** `pnpm check:lists` runs the validator's cases (`lib/koompiProducts.check.ts`,
+  pictures and their addresses included), and the built-in copy must pass them all.
 - **To change a product:** edit it on the admin (the admin refuses what the app would drop). At each
   release, refresh the built-in copy from the online file.
 
