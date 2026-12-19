@@ -94,7 +94,11 @@ export function ProductsView() {
               </h1>
               <p className="products-lead">{t.products.lead}</p>
             </div>
-            <Button variant="secondary" onPress={() => void openProductPage(KOOMPI_SITE)} className="shrink-0 rounded-full">
+            <Button
+              variant="secondary"
+              onPress={() => void openProductPage(KOOMPI_SITE)}
+              className="opens-browser shrink-0 rounded-full"
+            >
               {t.products.visitSite}
               <ArrowUpRight className="size-4" />
             </Button>

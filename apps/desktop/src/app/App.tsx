@@ -5,6 +5,7 @@ import { IncomingRequestDialog } from "../features/incoming/IncomingRequestDialo
 import { SettingsModal } from "../features/settings/SettingsModal";
 import { ReportProblemDialog } from "../features/problems/ReportProblemDialog";
 import { UnattendedPasswordDialog } from "../features/settings/UnattendedPasswordDialog";
+import { useDesktopWindow } from "../hooks/useDesktopWindow";
 import { useFullscreenSync } from "../hooks/useFullscreenSync";
 import { useT } from "../i18n";
 import { applyPlatform } from "../lib/platform";
@@ -37,6 +38,7 @@ export function App() {
   useThemeFromSettings();
   usePlatformFromLocalInfo();
   useFullscreenSync();
+  useDesktopWindow();
 
   useEffect(() => {
     let cleanup: (() => void) | undefined;

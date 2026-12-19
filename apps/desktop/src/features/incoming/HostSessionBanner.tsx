@@ -11,7 +11,7 @@ import { ChatDrawer } from "../session/ChatDrawer";
 import { FilesPanel } from "../session/FilesPanel";
 
 /**
- * Host side: a saffron-rimmed navy banner, top centre, for every session that is
+ * Host side: an orange-rimmed dark banner, top centre, for every session that is
  * on this device: who, what they may do, Files, Chat and End. Always shown while
  * anyone is connected (full screen included); never collapses. Host sessions
  * have no tab, so their Files panel (a popover under the Send files button) and

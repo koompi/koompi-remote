@@ -3,7 +3,7 @@ import { Badge, Tabs } from "@heroui/react";
 import { useEffect } from "react";
 import { BrandMark } from "../components/BrandMark";
 import { IconButton } from "../components/IconButton";
-import { KbachBackdrop } from "../components/kbach/KbachBackdrop";
+import { CambodiaBackdrop } from "../components/CambodiaBackdrop";
 import { useAppShortcuts } from "../hooks/useAppShortcuts";
 import { HomeView } from "../features/home/HomeView";
 import { ProductsView } from "../features/products/ProductsView";
@@ -23,7 +23,7 @@ import { useUpdateReady } from "./updates";
 const PANEL_CLASS = "relative mt-0 min-h-0 flex-1 p-0 data-[inert=true]:hidden";
 
 /**
- * App frame: the Kbach lattice behind the whole window, a glass title strip
+ * App frame: a photo of Cambodia (or the Kbach lattice) behind the whole window, a glass title strip
  * with the session tabs (once a session is open), network status and
  * settings; the host "connected"
  * banner (always shown while someone is on this device, full screen too);
@@ -49,7 +49,7 @@ export function AppFrame() {
 
   return (
     <div className="relative isolate h-full">
-      <KbachBackdrop />
+      <CambodiaBackdrop />
       <Tabs
         selectedKey={activeTab}
         onSelectionChange={(key) => selectTab(String(key))}
@@ -93,7 +93,7 @@ export function AppFrame() {
             <DevMenu />
             <NetworkChip />
             {/* A downloaded update waiting for a restart: a small dot in the
-                accent (the unread badges' colour; never saffron, never red),
+                accent (the unread badges' colour, orange; never red),
                 named in the button's label. */}
             <Badge.Anchor>
               <IconButton

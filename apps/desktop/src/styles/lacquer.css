@@ -2,8 +2,9 @@
  * Surface materials and app-wide shape.
  *
  *   .glass          a flat tone shift under a blur, for raised surfaces on the
- *                   lattice: title strip, Home surfaces, docks, the host
- *                   banner. On Home in light, .home-surface makes it Paper.
+ *                   photo (or the lattice): title strip, Home surfaces, docks,
+ *                   the host banner. On Home in light, .home-surface makes it
+ *                   solid, like OneLab Control's content cards.
  *   .tile           a device tile; data-live="true" turns it solid with a
  *                   trust-coloured hairline along its top edge.
  *   .kr-rise        the one entrance: rise 4px and fade in.
@@ -15,32 +16,26 @@
  * Performance (KOOMPI laptops, WebKitGTK): only .glass blurs, never the whole
  * window, and blur is never animated. On Linux (html[data-platform="linux"],
  * set by lib/platform.ts) and when the OS asks for reduced transparency, every
- * glass surface becomes opaque KOOMPI Navy (Paper in light), no backdrop-filter.
+ * glass surface becomes opaque (HeroUI's dark surface, or white in light), no
+ * backdrop-filter.
  */
 
 :root {
   --glass-filter: blur(var(--glass-blur)) saturate(1.2);
-  /* Security warnings: a red-tinted card (Paper in light, Night in dark). */
+  /* Security warnings: a red-tinted card (white in light, Night in dark). */
   --alarm-fill: color-mix(in oklab, var(--danger) 9%, var(--surface));
   --ease-lacquer: cubic-bezier(0.22, 1, 0.36, 1);
-  /* Docks: KOOMPI Navy at 88 % under the blur, so labels read over any
-     plate or remote screen. */
-  --dock-fill: oklch(0.288 0.08 257.9 / 0.88);
+  /* Docks: the glass colour at 88 % under the blur, so labels read over
+     any plate or remote screen. */
+  --dock-fill: color-mix(in oklab, var(--kr-glass) 88%, transparent);
   --dock-gap: 6px;
   --dock-height: 40px;
-  --home-hairline: oklch(0.199 0.036 257.7 / 0.06);
-}
-
-.light,
-[data-theme="light"] {
-  --dock-fill: oklch(0.988 0.003 106.4 / 0.88);
-  --home-hairline: oklch(0.199 0.036 257.7 / 0.06);
+  --home-hairline: oklch(0.2103 0.0059 285.89 / 0.06);
 }
 
 .dark,
 [data-theme="dark"] {
-  --dock-fill: oklch(0.288 0.08 257.9 / 0.88);
-  --home-hairline: oklch(0.988 0.003 106.4 / 0.1);
+  --home-hairline: oklch(0.9911 0 0 / 0.1);
   --alarm-fill: color-mix(in oklab, var(--danger) 16%, var(--kr-stage));
 }
 
@@ -89,7 +84,7 @@ html[data-platform="linux"] {
 }
 
 /* Product lockup (components/BrandMark.tsx, About): the official logo file for the
-   theme, never recoloured. White on navy (the default), Charcoal on light. */
+   theme, never recoloured. White in dark, Charcoal in light. */
 .brand-logo--charcoal {
   display: none;
 }
@@ -103,7 +98,7 @@ html[data-platform="linux"] {
 }
 
 /* Title-strip full logo (BrandMark variant="app"): the app icon tile, then
-   REMOTE, the same in both themes (the orange tile reads on navy and on
+   REMOTE, the same in both themes (the orange tile reads on dark and on
    light grounds). 10px ≈ 0.3 × the 32px tile; 7px radius = the icon's own
    corner at 32px. */
 .brand-app {
@@ -123,17 +118,17 @@ html[data-shell="tauri"][data-platform="macos"] .kr-titlebar {
   padding-inline-start: 82px;
 }
 
-/* The host banner floats, with a saffron rim because it is about trust.
-   It is always a navy island (data-theme="dark" on the element), so in the
-   light theme it is a solid Remote Navy card: saffron never meets Canvas. */
+/* The host banner floats, with an orange rim because it is about trust.
+   It is always a dark island (data-theme="dark" on the element), so in the
+   light theme it is a solid card in HeroUI's dark surface. */
 .glass.trust-banner {
-  border-color: var(--saffron);
+  border-color: var(--remote-orange);
   box-shadow: var(--float-shadow);
 }
 
 html.light .glass.trust-banner,
 html[data-theme="light"] .glass.trust-banner {
-  background: var(--remote-navy);
+  background: var(--eclipse);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -155,8 +150,8 @@ html[data-theme="light"] .glass.trust-banner {
   border-radius: 6px;
 }
 
-/* The verified shield: saffron glyph; on light grounds it sits in a small
-   Remote Navy chip (components/VerifiedShield.tsx). */
+/* The verified shield: an orange glyph with a white check, the same in both
+   themes (components/VerifiedShield.tsx); the chip is clear. */
 .trust-chip {
   display: inline-grid;
   flex: none;
@@ -168,12 +163,13 @@ html[data-theme="light"] .glass.trust-banner {
 
 /* ---- Home surfaces ---------------------------------------------------- */
 /* As few surfaces as Home needs: notices, the connect surface, the devices
-   panel, the strip. Light: Paper on Canvas, separated by tone and spacing,
-   with no border, shadow or blur at rest. Dark: glass. The 1px border stays
-   (transparent in light) so both themes share one geometry. Lines inside a
-   surface are --home-hairline (6% Ink on Paper). */
+   panel, the strip. Light: solid white on the grey (or the washed photo),
+   separated by tone and spacing, with no border, shadow or blur at rest.
+   Dark: glass. The 1px border stays (transparent in light) so both themes
+   share one geometry. Lines inside a surface are --home-hairline (6% of
+   the text colour). */
 :is(.light, [data-theme="light"]) .glass.home-surface {
-  background: var(--paper);
+  background: var(--surface);
   border-color: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -491,15 +487,16 @@ html[data-theme="light"] .glass.trust-banner {
 /* The "Help someone" address field shows the format as a hint (123 456 789).
    At 28px in the muted colour it read as an address already typed in, so
    the hint is a step lighter and regular weight: clearly a hint, and still
-   AA at the 22px short size (Ink 60% on Paper 4.7:1; Paper 50% on the dark
-   field 5.0:1). A typed address stays full colour at 500. */
+   AA at the 22px short size (the text colour at 60% on white, 4.7:1 or
+   more; white at 50% on the dark field, 5.0:1 or more). A typed address
+   stays full colour at 500. */
 .home-address-input::placeholder {
-  color: color-mix(in srgb, var(--ink) 60%, var(--paper));
+  color: color-mix(in srgb, var(--foreground) 60%, var(--surface));
   font-weight: 400;
   opacity: 1;
 }
 :is(.dark, [data-theme="dark"]) .home-address-input::placeholder {
-  color: color-mix(in srgb, var(--paper) 50%, transparent);
+  color: color-mix(in srgb, var(--foreground) 50%, transparent);
 }
 
 /* This device's address on Home: up to 64px, shrinking with its column so
@@ -656,7 +653,7 @@ html[data-theme="light"] .glass.trust-banner {
   background: var(--default);
 }
 /* A hairline inside the edge, so a dark picture keeps its corners on the
-   navy surface and a light one on Paper. */
+   dark surface and a light one on white. */
 .koompi-card__art::after {
   content: "";
   position: absolute;
@@ -730,8 +727,8 @@ html[data-theme="light"] .glass.trust-banner {
 
 /* A product icon drawn, not downloaded: the official KOOMPI star in the
    entry's star colour on its accent (both validated, star at 4.5:1 or
-   better), 22% corners, the star at 56%. In dark a Paper 12% rim keeps a
-   dark tile's edge on the navy panel. */
+   better), 22% corners, the star at 56%. In dark a 12% white rim keeps a
+   dark tile's edge on the dark panel. */
 .product-tile {
   position: relative;
   display: grid;
@@ -754,7 +751,7 @@ html[data-theme="light"] .glass.trust-banner {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--paper) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--white) 12%, transparent);
 }
 
 /* ---- Device tiles ----------------------------------------------------- */
@@ -772,14 +769,14 @@ html[data-theme="light"] .glass.trust-banner {
   background: var(--tile-live);
 }
 
-/* On a Paper panel a tile is told apart by a 6% rim (Paper on Paper). */
+/* On a white panel a tile is told apart by a 6% rim (white on white). */
 :is(.light, [data-theme="light"]) .tile {
   border-color: var(--home-hairline);
 }
 
 /* The live inlay: a straight 2px band inside the tile, directly under the
    top rim, stopping where the corners begin to curve (16px, the radius).
-   Saffron on navy; navy on Paper. */
+   Orange, as the trust colour. */
 .tile[data-live="true"]::before {
   content: "";
   position: absolute;
@@ -981,7 +978,7 @@ html[data-theme="light"] .glass.trust-banner {
   background: var(--default);
 }
 /* A hairline inside the edge, as on Home: a dark picture keeps its corners
-   on the navy surface and a light one on Paper. */
+   on the dark surface and a light one on white. */
 .product-card__art::after {
   content: "";
   position: absolute;
@@ -1102,12 +1099,12 @@ html[data-theme="light"] .glass.trust-banner {
   height: 8px;
   flex: none;
   border-radius: 9999px;
-  /* #12805C on light grounds; the lifted tint (#47A781) on navy. */
+  /* #12805C on light grounds; the lifted tint (#47A781) on dark. */
   background: var(--success-soft-foreground);
 }
 
 /* On a session tab, tucked into the screen icon's corner: the trust colour
-   (saffron on navy, navy on Paper), ringed in the strip's ground. */
+   (orange), ringed in the strip's ground. */
 .live-dot--sm {
   width: 6px;
   height: 6px;
@@ -1124,8 +1121,7 @@ html[data-theme="light"] .glass.trust-banner {
 }
 
 /* The Settings gear while an update waits for a restart: an 8px dot in the
-   accent (the unread badges' colour, ivory on navy, navy on light; never
-   saffron or red) on the gear's top-right shoulder, ringed in the ground.
+   accent (the unread badges' colour, orange; never red) on the gear's top-right shoulder, ringed in the ground.
    Static: no pulse. The gear's accessible name says why. */
 .badge.kr-gear-dot {
   top: 7px;
@@ -1184,14 +1180,14 @@ html[data-theme="light"] .glass.trust-banner {
   content: "";
   position: absolute;
   inset: 12px;
-  border: 1px dashed oklch(0.988 0.003 106.4 / 0.5);
+  border: 1px dashed oklch(1 0 0 / 0.5);
   border-radius: 16px;
   pointer-events: none;
 }
 
 .kr-drop[data-allowed="false"]::before {
   border-style: solid;
-  border-color: oklch(0.988 0.003 106.4 / 0.14);
+  border-color: oklch(1 0 0 / 0.14);
 }
 
 .kr-drop__card {
@@ -1254,8 +1250,7 @@ html[data-theme="light"] .glass.trust-banner {
 /* ---- HeroUI parts restyled to the world -------------------------------- */
 
 /* Title-strip tabs: no track; the selected tab is a small tone-shift pill
-   (not the ivory selection: a live tab carries a saffron dot, and saffron
-   never sits on a light ground). */
+   (not the orange selection: a live tab carries an orange dot). */
 /* (The class sits on the list container itself.) */
 .tabs__list-container.kr-titletabs,
 .tabs__list-container.kr-sidetabs {
@@ -1277,7 +1272,7 @@ html[data-theme="light"] .glass.trust-banner {
 }
 
 /* Settings sections: a vertical list; the chosen row wears the selection
-   tone, ivory on navy, navy on Paper. */
+   tone, orange with white text. */
 .kr-sidetabs .tabs__indicator {
   background: var(--segment);
   box-shadow: none;
@@ -1299,14 +1294,14 @@ html[data-theme="light"] .glass.trust-banner {
   border-radius: 9999px;
 }
 
-/* In light it sits on Paper: a tone, no ring. */
+/* In light it sits on white: a tone, no ring. */
 :is(.light, [data-theme="light"]) .tabs__list-container.kr-segment {
   background: var(--default);
   box-shadow: none;
 }
 
-/* The chosen segment wears the selection tone: ivory on navy, navy on
-   Paper. */
+/* The chosen segment wears the selection tone: orange with white
+   text. */
 .kr-segment .tabs__indicator {
   background: var(--segment);
   box-shadow: none;
@@ -1318,7 +1313,8 @@ html[data-theme="light"] .glass.trust-banner {
 
 /* A mistyped field is a nudge, so it shows amber; alarm red stays with
    hanging up and identity problems. HeroUI's invalid ring reads --danger.
-   The error text is Ink on light grounds and the lifted amber on navy. */
+   The error text is the text colour on light grounds and the lifted amber
+   on dark. */
 [data-invalid="true"],
 [aria-invalid="true"],
 .field-error {
@@ -1340,7 +1336,7 @@ html[data-theme="light"] .glass.trust-banner {
   color: var(--foreground);
 }
 
-/* Danger menu and list items: the lifted red on navy. */
+/* Danger menu and list items: the lifted red on dark. */
 .dark :is(.list-box-item--danger, .menu-item--danger),
 [data-theme="dark"] :is(.list-box-item--danger, .menu-item--danger) {
   --danger: var(--danger-soft-foreground);

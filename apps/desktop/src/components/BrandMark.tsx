@@ -11,12 +11,12 @@ import { RemoteWordmark } from "./RemoteWordmark";
  *   brand minimum), a thin divider, then the REMOTE wordmark at the KOOMPI
  *   letters' own cap height (half the logo height), so both words read as
  *   one lettering. White logo
- *   on navy, Charcoal on light grounds; both files stay in the DOM and the
+ *   in dark, Charcoal in light; both files stay in the DOM and the
  *   theme hides one (lacquer.css .brand-logo), so switching theme never
  *   shifts the layout. Keep about 12px clear around it.
  * - `app` (title strip): the KOOMPI Remote full logo: the app icon at 32px
  *   (the floor for the full icon), gap 10px, then REMOTE at 16px cap. The
- *   orange tile reads on the navy strip and on light grounds alike, so both
+ *   orange tile reads on the dark strip and on light grounds alike, so both
  *   themes show the same mark. Keep at least 8px clear around it.
  *
  * Either way it reads as the full product name to assistive tech.

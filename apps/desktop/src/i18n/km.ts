@@ -153,7 +153,7 @@ export const km: Strings = {
     favourites: "ចំណូលចិត្ត",
     add: "បន្ថែមឧបករណ៍",
     empty: "មិនទាន់មានឧបករណ៍ក្នុងបញ្ជីទេ",
-    emptyHint: "រក្សាទុកឧបករណ៍ដែលអ្នកភ្ជាប់ញឹកញាប់ ដោយដាក់ឈ្មោះ និងស្លាក។",
+    emptyHint: "រក្សាទុកឧបករណ៍ដែលអ្នកភ្ជាប់ញឹកញាប់។",
     noMatches: "រកមិនឃើញឧបករណ៍ដែលត្រូវនឹងការស្វែងរកទេ",
     colName: "ឈ្មោះ",
     colAddress: "លេខសម្គាល់",
@@ -425,6 +425,28 @@ export const km: Strings = {
     fileReceived: "បានរក្សាទុក {file} ក្នុង Downloads", // REVIEW: new (file transfer)
   },
 
+  shortcuts: {
+    inApp: "ក្នុងកម្មវិធី", // REVIEW: new (keyboard shortcuts)
+    inSession: "ក្នុងវគ្គ", // REVIEW: new (keyboard shortcuts)
+    openSettings: "បើកការកំណត់", // REVIEW: new (keyboard shortcuts)
+    typeAddress: "វាយលេខសម្គាល់", // REVIEW: new (keyboard shortcuts)
+    typeAddressHint: "ក្នុង «ជួយអ្នកផ្សេង» នៅទំព័រដើម។", // REVIEW: new (keyboard shortcuts)
+    home: "បង្ហាញទំព័រដើម", // REVIEW: new (keyboard shortcuts)
+    sessionTab: "បង្ហាញផ្ទាំងវគ្គ", // REVIEW: new (keyboard shortcuts)
+    sessionTabHint: "តាមលំដាប់ផ្ទាំង។", // REVIEW: new (keyboard shortcuts)
+    lastTab: "បង្ហាញផ្ទាំងចុងក្រោយ", // REVIEW: new (keyboard shortcuts)
+    previousTab: "បង្ហាញផ្ទាំងមុន", // REVIEW: new (keyboard shortcuts)
+    nextTab: "បង្ហាញផ្ទាំងបន្ទាប់", // REVIEW: new (keyboard shortcuts)
+    back: "ថយក្រោយ", // REVIEW: new (keyboard shortcuts)
+    backHint: "ពីផលិតផល KOOMPI ទៅទំព័រដើម។", // REVIEW: new (keyboard shortcuts)
+    takeKeyboardBack: "យកក្ដារចុចមកវិញ", // REVIEW: new (keyboard shortcuts)
+    takeKeyboardBackHint: "ពេលអ្នកកំពុងបញ្ជាកុំព្យូទ័រម្ខាងទៀត គ្រប់គ្រាប់ចុចត្រូវបានផ្ញើទៅកុំព្យូទ័រនោះ។", // REVIEW: new (keyboard shortcuts)
+    endSession: "បញ្ចប់វគ្គ", // REVIEW: new (keyboard shortcuts)
+    endSessionHint: "ពេលក្ដារចុចត្រឡប់មកកុំព្យូទ័រនេះវិញ។", // REVIEW: new (keyboard shortcuts)
+    hold: "ចុច {key} ឱ្យជាប់", // REVIEW: new (keyboard shortcuts)
+    through: "ដល់", // REVIEW: new (keyboard shortcuts)
+  },
+
   settings: {
     title: "ការកំណត់",
     tabsLabel: "ផ្នែកការកំណត់",
@@ -433,6 +455,7 @@ export const km: Strings = {
     network: "បណ្ដាញ",
     display: "ការបង្ហាញ",
     permissions: "សិទ្ធិ",
+    shortcuts: "ផ្លូវកាត់ក្ដារចុច", // REVIEW: new (keyboard shortcuts)
     about: "អំពី",
 
     deviceName: "ឈ្មោះឧបករណ៍",
@@ -442,6 +465,21 @@ export const km: Strings = {
     themeLight: "ភ្លឺ",
     themeDark: "ងងឹត",
     language: "ភាសា",
+    // REVIEW: new 2026-12-19 (background photo, as in OneLab Control), not yet read by a Khmer speaker.
+    background: "ផ្ទៃខាងក្រោយ",
+    backgroundBody: "រូបថតកម្ពុជានៅពីក្រោយ KOOMPI Remote។ ពណ៌ផ្ទាំងប្ដូរតាមរូបថតនោះ។",
+    photoShuffle: "ថ្មីរាល់ពេលបើក",
+    photoNone: "គ្មានរូបថត",
+    // The place names as in OneLab Control.
+    photos: {
+      angkorWat: { place: "ប្រាសាទអង្គរវត្ត", where: "ខេត្តសៀមរាប" },
+      bayon: { place: "ប្រាសាទបាយ័ន អង្គរធំ", where: "ខេត្តសៀមរាប" },
+      taProhm: { place: "ប្រាសាទតាព្រហ្ម", where: "ខេត្តសៀមរាប" },
+      banteaySrei: { place: "ប្រាសាទបន្ទាយស្រី", where: "ខេត្តសៀមរាប" },
+      royalPalace: { place: "ព្រះបរមរាជវាំង", where: "រាជធានីភ្នំពេញ" },
+      tonleSap: { place: "បឹងទន្លេសាប", where: "ភូមិលើទឹក" },
+      sugarPalms: { place: "ដើមត្នោត", where: "ដើមឈើជាតិរបស់កម្ពុជា" },
+    },
 
     // Anonymous usage counts (ARCHITECTURE §5.6). Every string below is machine-drafted.
     privacy: "ឯកជនភាព", // REVIEW: new (usage counts)
@@ -466,7 +504,7 @@ export const km: Strings = {
     usageDevBuild: "កំណែសម្រាប់អភិវឌ្ឍន៍នេះ មិនរាប់ និងមិនផ្ញើអ្វីទាំងអស់។", // REVIEW: new (usage counts)
     usageUnavailable: "មិនអាចបង្ហាញរបាយការណ៍នៅពេលនេះបានទេ។", // REVIEW: new (usage counts)
     usageProblems:
-      "ការរាយការណ៍បញ្ហាគឺដាច់ដោយឡែក៖ វាផ្ញើតែពេលអ្នកចុច ផ្ញើ ជាមួយរបាយការណ៍ដែលអ្នកឃើញនៅទីនោះ មិនថាស្ថិតិប្រើប្រាស់បើក ឬបិទទេ។", // REVIEW: new (problem reports)
+      "ការរាយការណ៍បញ្ហាគឺដាច់ដោយឡែក៖ វាផ្ញើតែពេលអ្នកចុច ផ្ញើ ជាមួយរបាយការណ៍ដែលអ្នកឃើញនៅទីនោះ។", // REVIEW: new (problem reports)
 
     acceptIncoming: "អនុញ្ញាតការភ្ជាប់ចូល",
     acceptIncomingHint: "ពេលបិទ គ្មាននរណាអាចមើល ឬបញ្ជាឧបករណ៍នេះបានទេ។",
@@ -613,7 +651,7 @@ export const km: Strings = {
     generic: "មានបញ្ហាកើតឡើង",
     connectFailed: "មិនអាចចាប់ផ្ដើមការតភ្ជាប់បានទេ",
     selfConnect: "នេះជាលេខសម្គាល់របស់ឧបករណ៍នេះផ្ទាល់",
-    loadFailed: "មិនអាចទាញទិន្នន័យពីសេវាកម្ម KOOMPI Remote បានទេ",
+    loadFailed: "មិនអាចទាញទិន្នន័យបានទេ",
     fullscreenFailed: "មិនអាចប្រើពេញអេក្រង់បានទេ",
     failed: {
       disconnect: "មិនអាចផ្ដាច់ការតភ្ជាប់បានទេ",

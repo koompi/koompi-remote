@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: core defaults, native full screen for the session view, and dragging the window by the title strip (macOS overlay title bar); opening KOOMPI web pages from the More from KOOMPI strip (koompi.com) and the KOOMPI products page (koompi.com, and koompi.cloud itself for KOOMPI Cloud)",
+  "description": "Main window: core defaults, native full screen for the session view, dragging the window by the title strip (macOS overlay title bar), the window title naming the computer on screen and the title bar following Appearance; opening KOOMPI web pages from the More from KOOMPI strip (koompi.com) and the KOOMPI products page (koompi.com, and koompi.cloud itself for KOOMPI Cloud)",
   "windows": [
     "main"
   ],
@@ -9,6 +9,8 @@
     "core:default",
     "core:window:allow-set-fullscreen",
     "core:window:allow-start-dragging",
+    "core:window:allow-set-title",
+    "core:window:allow-set-theme",
     {
       "identifier": "opener:allow-open-url",
       "allow": [

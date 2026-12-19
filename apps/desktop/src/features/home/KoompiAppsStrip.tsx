@@ -26,7 +26,7 @@ const SLIDE = ".home-strip__slide";
  * The header row carries the title and See all (the KOOMPI products page).
  * It can't be hidden: KOOMPI promotes its products here (owner, 2026-12-12).
  * Product accents appear only on product tiles (the KOOMPI star in the
- * entry's colours, never Saffron), which stand in for art an entry doesn't
+ * entry's colours, never the trust orange), which stand in for art an entry doesn't
  * ship with.
  *
  * Always shown, offline and during setup

@@ -20,7 +20,7 @@ import type { ScaleMode } from "../lib/video/geometry";
 
 export const HOME_TAB = "home";
 
-export type SettingsTab = "general" | "security" | "network" | "display" | "permissions" | "about";
+export type SettingsTab = "general" | "security" | "network" | "display" | "permissions" | "shortcuts" | "about";
 
 /** The session dock's popovers (at most one open). */
 export type DockPanel = "security" | "screen" | "keys" | "files";

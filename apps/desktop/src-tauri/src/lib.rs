@@ -3,7 +3,7 @@
 //! docs/ARCHITECTURE.md §5).
 //!
 //! * Data dir: `kr_session::default_data_dir(KR_PROFILE)`, shared with kr-cli
-//!   (`identity.key`, `settings.json`, `contacts.json`, `recent.json`).
+//!   (`identity.key`, `settings.json`, `contacts.json`, `recent.json`, `window.json`).
 //! * Received files: the user's Downloads folder (never opened or run).
 //! * Updates: updater.rs (tauri-plugin-updater, used from Rust only).
 //! * Anonymous usage counts: usage.rs (`usage.json`, weekly report to KOOMPI's admin).
@@ -27,6 +27,7 @@ mod thumbnail;
 mod updater;
 mod usage;
 mod video;
+mod window;
 
 use std::sync::Arc;
 
@@ -110,12 +111,14 @@ pub fn run() {
         .expect("error while building the KOOMPI Remote app");
 
     app.run(|handle, event| {
-        if let tauri::RunEvent::Exit = event
-            && let Some(state) = handle.try_state::<AppState>()
-        {
-            log::info!("shutting down");
-            state.usage.shutdown();
-            state.shutdown();
+        if let tauri::RunEvent::Exit = event {
+            // ⌘Q on macOS and an update's restart quit without closing the window first.
+            window::save(handle);
+            if let Some(state) = handle.try_state::<AppState>() {
+                log::info!("shutting down");
+                state.usage.shutdown();
+                state.shutdown();
+            }
         }
     });
 }
@@ -211,7 +214,8 @@ fn setup(app: &mut tauri::App) -> Result<(), String> {
     }
 
     if let Some(window) = app.get_webview_window("main") {
-        fit_window_to_screen(&window);
+        // Where it was closed, fitted to the screen; shows the window (window.rs).
+        window::place(&window, &data_dir);
         if let Some(profile) = &profile {
             // Tell two local instances apart (ARCHITECTURE §5.4).
             let _ = window.set_title(&format!("{APP_NAME} ({profile})"));

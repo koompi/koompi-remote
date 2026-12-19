@@ -135,6 +135,18 @@ export function ConnectCard() {
               className="home-address-input tabular h-16 rounded-2xl ps-6 text-[1.75rem] font-medium tracking-[0.02em] home-short:h-11 home-short:text-[1.375rem]"
               autoComplete="off"
               spellCheck={false}
+              onKeyDown={(event) => {
+                // Enter connects, as on a desktop: to the suggestion picked with the arrow keys,
+                // else to what was typed. While the suggestions are open the ComboBox keeps
+                // Enter for itself (it picks the suggestion and stops the form), so the form
+                // is sent once that has happened. With the list closed, the form's own Enter
+                // already sends it.
+                if (event.key !== "Enter" || !event.isDefaultPrevented() || offline || busy) return;
+                const picked = event.currentTarget.getAttribute("aria-activedescendant");
+                if (!picked && !input.trim()) return;
+                const form = event.currentTarget.form;
+                requestAnimationFrame(() => form?.requestSubmit());
+              }}
             />
             <ComboBox.Trigger className="end-3" />
           </ComboBox.InputGroup>

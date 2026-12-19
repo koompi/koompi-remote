@@ -45,6 +45,7 @@ import {
   type UsagePreview,
 } from "../../lib/bridge";
 import { UpdateRow } from "../updates/UpdateRow";
+import { BackdropPicker } from "./BackdropPicker";
 import { SettingRow, SettingSection } from "./SettingRow";
 
 /** host, host:port, or a wss:// address (the backend validates fully). */
@@ -157,6 +158,8 @@ export function GeneralSettings({ settings }: { settings: Settings }) {
             </Select.Popover>
           </Select>
         </SettingRow>
+
+        <BackdropPicker />
       </SettingSection>
 
       <UsageCountsSection settings={settings} />

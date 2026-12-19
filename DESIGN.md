@@ -1,37 +1,34 @@
 ---
 name: KOOMPI Remote
-description: Khmer lacquerware in KOOMPI's own colours, a flat navy desktop where one saffron accent marks trust and nothing else.
+description: A sibling of OneLab Control: HeroUI's neutral greys, Remote's orange for action and trust, and a washed photo of Cambodia behind the window.
 colors:
-  remote-navy: "#0B1F45"
-  koompi-navy: "#0E2A52"
-  night: "#08101C"
-  saffron: "#F2A93B"
-  remote-ivory: "#FBF7EE"
-  paper: "#FBFBF9"
-  canvas: "#F4F4F1"
-  stone: "#E9E9E4"
-  ink: "#0B1626"
-  slate: "#465161"
-  mist: "#7A8391"
-  muted-on-navy: "#A9B0BC"
-  surface-secondary-dark: "#17325A"
-  surface-tertiary-dark: "#203A61"
-  tile-live-dark: "#1A3358"
-  surface-secondary-light: "#F7F7F4"
-  surface-tertiary-light: "#F0F0EC"
-  accent-hover-dark: "#EEE7D9"
-  accent-hover-light: "#19325B"
-  signal-cyan: "#38A7C8"
-  signal-cyan-deep: "#1C93B4"
+  remote-orange: "#D1450E"
+  remote-orange-lift: "#F47249"
+  accent-hover: "#C23600"
+  background-light: "#F5F5F5"
+  surface-light: "#FFFFFF"
+  surface-secondary-light: "#EFEFF0"
+  surface-tertiary-light: "#EAEAEB"
+  foreground-light: "#18181B"
+  muted-light: "#575760"
+  background-dark: "#060607"
+  surface-dark: "#18181B"
+  surface-secondary-dark: "#232325"
+  surface-tertiary-dark: "#262728"
+  foreground-dark: "#FCFCFC"
+  muted-dark: "#9F9FA9"
+  night: "#0D0D0F"
+  mist: "#7F7F87"
   success: "#12805C"
   warning: "#B4590A"
   danger: "#C81E3A"
   danger-hover: "#B30F30"
-  success-on-navy: "#47A781"
-  warning-on-navy: "#DC7E3D"
-  danger-on-navy: "#FF5F69"
+  success-on-dark: "#47A781"
+  warning-on-dark: "#DC7E3D"
+  danger-on-dark: "#FF5F69"
   charcoal: "#343434"
-  stage-foreground: "#E8E8E4"
+  white: "#FFFFFF"
+  stage-foreground: "#E8E8E8"
 typography:
   display-id:
     fontFamily: "Lexend Variable, Lexend, Kantumruy Pro Variable, Kantumruy Pro, Noto Sans Khmer, system-ui, sans-serif"
@@ -90,46 +87,39 @@ spacing:
   titlebar-height: "48px"
 components:
   button-primary:
-    backgroundColor: "{colors.remote-ivory}"
-    textColor: "{colors.remote-navy}"
+    backgroundColor: "{colors.remote-orange}"
+    textColor: "{colors.white}"
     rounded: "{rounded.pill}"
     height: "44px"
     typography: "{typography.label}"
   button-primary-hover:
-    backgroundColor: "{colors.accent-hover-dark}"
-  button-primary-light:
-    backgroundColor: "{colors.remote-navy}"
-    textColor: "{colors.remote-ivory}"
-    rounded: "{rounded.pill}"
-    height: "44px"
-  button-primary-light-hover:
-    backgroundColor: "{colors.accent-hover-light}"
+    backgroundColor: "{colors.accent-hover}"
   button-primary-disabled:
-    textColor: "{colors.muted-on-navy}"
+    textColor: "{colors.muted-dark}"
     rounded: "{rounded.pill}"
     height: "44px"
   button-dock:
-    textColor: "{colors.paper}"
+    textColor: "{colors.foreground-dark}"
     rounded: "{rounded.pill}"
     height: "32px"
     padding: "0 14px 0 12px"
     typography: "{typography.label}"
   button-end:
     backgroundColor: "{colors.danger}"
-    textColor: "{colors.paper}"
+    textColor: "{colors.white}"
     rounded: "{rounded.pill}"
     height: "40px"
     padding: "0 20px 0 16px"
   button-end-hover:
     backgroundColor: "{colors.danger-hover}"
   panel-glass:
-    backgroundColor: "{colors.koompi-navy}"
-    textColor: "{colors.paper}"
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.foreground-dark}"
     rounded: "{rounded.panel}"
     padding: "20px"
   panel-home-light:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.ink}"
+    backgroundColor: "{colors.surface-light}"
+    textColor: "{colors.foreground-light}"
     rounded: "{rounded.panel}"
     padding: "20px"
   notice:
@@ -137,21 +127,21 @@ components:
     padding: "6px 12px 6px 16px"
     typography: "{typography.body}"
   tile-live:
-    backgroundColor: "{colors.tile-live-dark}"
-    textColor: "{colors.paper}"
+    backgroundColor: "{colors.surface-secondary-dark}"
+    textColor: "{colors.foreground-dark}"
     rounded: "{rounded.panel}"
   tile-quiet:
-    textColor: "{colors.muted-on-navy}"
+    textColor: "{colors.muted-dark}"
     rounded: "{rounded.panel}"
   input-id:
-    textColor: "{colors.paper}"
+    textColor: "{colors.foreground-dark}"
     rounded: "{rounded.panel}"
     height: "64px"
     padding: "0 0 0 24px"
     typography: "{typography.id-field}"
   segment-selected:
-    backgroundColor: "{colors.remote-ivory}"
-    textColor: "{colors.remote-navy}"
+    backgroundColor: "{colors.remote-orange}"
+    textColor: "{colors.white}"
     rounded: "{rounded.pill}"
   tag:
     rounded: "{rounded.tag}"
@@ -166,60 +156,53 @@ components:
 
 **Creative North Star: "Lacquer & Gold Leaf"**
 
-KOOMPI Remote is Khmer lacquerware rendered in the KOOMPI brand's own colours. The window body is flat Remote Navy, laid with a faint tone-on-tone Kbach lattice, and the working surfaces sit on it as clear-coat glass: a tone shift under a blur, never a sheen. One accent, Saffron, is spent only on trust: this device's ID, live connections, verified keys, the host-session banner rim. Everywhere else the palette is navy, Paper and status colour used in software only. Colour proper lives inside plates (device thumbnails and the remote screen), which sit on Night so the remote desktop's own colours read true.
+KOOMPI Remote is OneLab Control's sibling (owner, 2026-12-19: its design should take after OneLab Control's). Behind the window is a photo of Cambodia, the same seven as OneLab Control's, under a heavy wash of the window's own colour that takes on the photo's hue; with no photo, the faint Kbach lattice on HeroUI's plain grey. The neutrals are HeroUI's own, light and dark, as in OneLab Control, and the working surfaces sit on the photo as solid panels in light and clear-coat glass in dark: a tone shift under a blur, never a sheen. One accent, Remote's orange (the app icon's tile), carries the primary action, selection and trust: this device's ID, live connections, verified keys, the host-session banner rim. The two apps are told apart by their colour, as their icons are (OneLab Control is KOOMPI blue). Colour proper lives inside plates (device thumbnails and the remote screen), which sit on Night so the remote desktop's own colours read true.
 
-The system is code-led and built for Operate mode on a desktop window from 900×600 to full HD and up. On a smaller screen (a 1366×768 laptop at 125% leaves about 1090×545 points) the window opens shrunk to fit above the taskbar, so the dock is never hidden; the session view, dialogs and host banner hold at that size and Home scrolls. Home is bilaterally symmetric and holds as few surfaces as it needs: compact notices when something needs attention, one connect surface with two equal columns ("Get help" with the saffron ID, "Help someone" with the ID field and the Connect pill) split by an inset hairline, the devices panel below, and under them a "More from KOOMPI" row of editorial cards that Home scrolls to. Home has no dock: Settings is the title strip's gear and Add device is the "+" in the devices header. A session is a remote screen on Night with one floating glass dock: Screen & quality, Keyboard & clipboard, Files, Chat, then End, isolated by space and the only red. Density follows the room Home actually has (container queries on window height), and the thumbnail plates are fitted so the first row of tiles stays whole wherever the layout allows.
+Until 2026-12-19 the look was "Lacquer & Gold Leaf" (the North Star above): flat Remote Navy with a Saffron trust accent and ivory pills. The layout, shapes, type, glass rules and components below are unchanged from it; only the colours and the backdrop changed (the owner chose to keep Remote's own layout rather than OneLab Control's sidebar).
 
-Provenance: the direction was rolled with `impeccable concept-seed --scope direction --mode operate` (DIRECTION CONCEPT SEED key 6b874ae3f8f60f97f8fc90372f725173, SEED REFERENCE seed:e6d1028774540420, ASSIGNED INDEX 5, Khmer lacquerware and gold leaf; `--check-seed` reports SEED KNOWN); the owner picked the assigned card. The owner then made the KOOMPI brand guidelines 1.0 binding, which re-coloured the world: gold leaf became Saffron, the ground became flat Remote Navy, gradients went away. Interaction patterns were informed by Apple references found through Mobbin research (Apple Home tiles that restyle in place, call-app floating bottom bars with End set apart, macOS overlay title bars, Settings sidebars).
+The system is code-led and built for Operate mode on a desktop window from 900×600 to full HD and up. On a smaller screen (a 1366×768 laptop at 125% leaves about 1090×545 points) the window opens shrunk to fit above the taskbar, so the dock is never hidden; the session view, dialogs and host banner hold at that size and Home scrolls. Home is bilaterally symmetric and holds as few surfaces as it needs: compact notices when something needs attention, one connect surface with two equal columns ("Get help" with the orange ID, "Help someone" with the ID field and the Connect pill) split by an inset hairline, the devices panel below, and under them a "More from KOOMPI" row of editorial cards that Home scrolls to. Home has no dock: Settings is the title strip's gear and Add device is the "+" in the devices header. A session is a remote screen on Night with one floating glass dock: Screen & quality, Keyboard & clipboard, Files, Chat, then End, isolated by space and the only red. Density follows the room Home actually has (container queries on window height), and the thumbnail plates are fitted so the first row of tiles stays whole wherever the layout allows.
+
+Provenance: the direction was rolled with `impeccable concept-seed --scope direction --mode operate` (DIRECTION CONCEPT SEED key 6b874ae3f8f60f97f8fc90372f725173, SEED REFERENCE seed:e6d1028774540420, ASSIGNED INDEX 5, Khmer lacquerware and gold leaf; `--check-seed` reports SEED KNOWN); the owner picked the assigned card. The owner then made the KOOMPI brand guidelines 1.0 binding, which re-coloured the world: gold leaf became Saffron, the ground became flat Remote Navy, gradients went away. On 2026-12-19 the owner re-coloured it again to sit beside OneLab Control: HeroUI's neutrals, Remote's orange in place of Saffron and the navy and ivory pills, and OneLab Control's photos of Cambodia behind the window. Interaction patterns were informed by Apple references found through Mobbin research (Apple Home tiles that restyle in place, call-app floating bottom bars with End set apart, macOS overlay title bars, Settings sidebars).
 
 **Key Characteristics:**
-- Flat Remote Navy ground, KOOMPI Navy surfaces, Night behind the remote screen; no gradients anywhere.
-- One accent, Saffron, on trust only, on navy only, at most about 5% of a layout.
+- A photo of Cambodia behind the window under an 85% wash in the window's colour, tinted with the photo's hue (Settings › General › Background: a new one each launch, a chosen one, or none); Night behind the remote screen; no gradients anywhere.
+- HeroUI's neutral greys in both themes; one accent, Remote's orange (#D1450E), for the primary action, selection and trust.
 - Clear-coat glass on small top-level surfaces, opaque on Linux and when transparency is reduced.
-- Kbach lattice behind the window, tone on tone, static, visible only in gutters.
+- Kbach lattice behind the window when there is no photo, tone on tone, static, visible only in gutters.
 - Lexend for Latin, Kantumruy Pro for Khmer at line-height 1.8; one typeface per script.
 - Pills for buttons, 16px panels and tiles, 6px tags; shadows only on things that float.
 - State restyles an element in place (a tile turns solid when its device is online).
-- In light, Home surfaces are Paper on Canvas, told apart by tone and spacing, with no border, shadow or blur at rest.
+- In light, Home surfaces are solid white on the washed photo (or grey), told apart by tone and spacing, with no border, shadow or blur at rest, like OneLab Control's content cards.
 
 ## Colors
 
-A navy body with one warm trust accent; neutrals are the brand's papers and inks, and status hues are reserved for software state.
+HeroUI's neutral greys with one warm accent, Remote's orange, as OneLab Control is HeroUI's greys with KOOMPI blue. Status hues are reserved for software state. Values are in `apps/desktop/src/styles/theme.css`; what the theme does not set is HeroUI's own default.
 
 ### Primary
-- **Saffron** (#F2A93B): the trust accent and the only warm colour in the chrome. It marks this device's ID numerals, the verified shield, the 2px live inlay on online tiles, the host-banner rim and the live dot on a session tab. The pointer in the app mark's star is Saffron too, as brand artwork, and appears in the title strip only on navy. It sits only on navy (8.1:1 on Remote Navy, 7.1:1 on KOOMPI Navy). In the light theme the same trust slots turn Remote Navy, and the shield keeps its saffron inside a small navy chip.
-- **Remote Ivory** (#FBF7EE): the primary action in dark. Connect and the selected segment are ivory pills with Remote Navy text (15:1). Hover darkens to a warmer ivory.
-
-### Secondary
-- **Signal Cyan** (#38A7C8 on navy; deepened in its own hue on light grounds): the focus ring and nothing else.
+- **Remote Orange** (#D1450E, the app icon's tile): the primary action (Connect, white text 4.6:1, hover #C23600), the selected segment and Settings section, switches and radios, and trust: this device's ID numerals, the verified shield (orange with a white check), the 2px live inlay on online tiles, the host-banner rim and the live dot on a session tab. The same orange in both themes.
+- **Orange on dark** (#F47249): the same hue lifted for trust text on dark grounds (the ID numerals: 6.2:1 on the dark surface, 7.1:1 on the dark background). On white the ID is the orange itself (4.6:1, at display size).
 
 ### Neutral
-- **Remote Navy** (#0B1F45): the dark ground behind everything; the primary pill and trust colour in light.
-- **KOOMPI Navy** (#0E2A52): raised opaque surfaces (cards, menus, dialogs), the glass tint at 70% under blur, docks at 88%, and the opaque fallback for every glass surface.
-- **Night** (#08101C): the session stage and thumbnail plates in dark, the modal scrim at 62%; it is the stage colour in both themes.
-- **Paper** (#FBFBF9): text on navy; the surface and glass colour in light.
-- **Muted on Navy** (#A9B0BC): secondary text on navy (Paper at about 66%: 7.4:1 on Remote Navy, 6.5:1 on KOOMPI Navy).
-- **Canvas** (#F4F4F1): the light ground.
-- **Stone** (#E9E9E4): light plates and the light-theme Kbach colour; quiet tiles in light are Stone at 50%.
-- **Ink** (#0B1626) and **Slate** (#465161): text and secondary text in light (Slate 7.8:1 on Paper).
-- **Mist** (#7A8391): decorative captions only; never body text.
+- **HeroUI's greys**, light: background #F5F5F5, surfaces white, #EFEFF0 and #EAEAEB, text #18181B. Dark: background #060607, surface #18181B (also the glass tint at 70% under blur, docks at 88%, and the opaque fallback), #232325 and #262728, text #FCFCFC. Borders, separators, fields, focus ring (the accent) and the modal scrim are HeroUI's.
+- **Grey text**: #575760 in light, a step darker than HeroUI's #71717A, as OneLab Control uses over its photos: quiet tiles and the segmented control sit on grey tones where HeroUI's fell to 4.1–4.4:1; this keeps every line at 4.5:1 or more. Dark keeps HeroUI's #9F9FA9. Both take the photo's hue at low chroma.
+- **Night** (#0D0D0F): the session stage, and thumbnail plates in dark; neutral, so the remote desktop's own colours read true.
+- **Mist** (#7F7F87): decorative captions only; never body text.
 - **Charcoal** (#343434): the official logo on light grounds, and the REMOTE wordmark beside it in the About lockup.
-- Borders and separators are the text colour at 12% and 9%; glass rims at 10%. Lines inside a Home surface (the centre hairline, the rule above the unattended row, a tile's rim on a Paper panel) are a softer hairline: Ink at 6% in light, Paper at 10% in dark.
+- **The photo's tint:** with a photo, the wash and the glass take on its hue at low chroma (Angkor Wat 12°, Banteay Srei 42°, Bayon 250°, Royal Palace 80°, Ta Prohm 125°, Tonle Sap 235°, Sugar palms 110°; the same as OneLab Control), at HeroUI's own lightness so text keeps its contrast. Buttons, selection, trust and status never take it.
+- Lines inside a Home surface (the centre hairline, the rule above the unattended row, a tile's rim on a white panel) are a soft hairline: the text colour at 6% in light, white at 10% in dark.
 
 ### Product accents
-- "More from KOOMPI" draws each product as the official KOOMPI star on a tile in that product's own brand accent, with a star colour the data must hold at 4.5:1 or better. These accents are content, not system tokens, and appear nowhere else in the chrome except the same tiles on the KOOMPI products page; never Saffron.
+- "More from KOOMPI" draws each product as the official KOOMPI star on a tile in that product's own brand accent, with a star colour the data must hold at 4.5:1 or better. These accents are content, not system tokens, and appear nowhere else in the chrome except the same tiles on the KOOMPI products page.
 
 ### Status
-- **Success** (#12805C), **Warning** (#B4590A), **Danger** (#C81E3A) are fills, dots and icons. On navy, text and the small glyphs beside it use lifted tints in the same hue: #47A781, #DC7E3D, #FF5F69 (all at least 4.8:1). Status titles stay in the main text colour; the hue goes on the icon.
+- **Success** (#12805C), **Warning** (#B4590A), **Danger** (#C81E3A) are fills, dots and icons. On dark grounds, text and the small glyphs beside it use lifted tints in the same hue: #47A781, #DC7E3D, #FF5F69 (all at least 4.8:1). Status titles stay in the main text colour; the hue goes on the icon.
 
 ### Named Rules
-**The Single Inlay Rule.** Saffron marks trust and liveness and nothing else. If an element is not an ID, a verified key, a live connection or a host-session warning, it is not saffron.
-
-**The Navy Only Rule.** Saffron never meets Canvas or Paper. In the light theme trust slots are Remote Navy, and any saffron glyph rides inside a navy chip or a navy island (the host banner forces `data-theme="dark"`).
+**The One Orange Rule.** Orange is the action, the selection and trust. Nothing decorative is orange, and the photo's tint never touches it.
 
 **The Red Means Stop Rule.** Danger red is for hanging up and identity problems only. A mistyped field is a nudge and shows amber; the invalid ring is remapped from danger to warning.
 
-**The Colour In Plates Rule.** Chroma lives inside plates (thumbnails, the remote screen, and the card art and product tiles in "More from KOOMPI", which are plates of another product's world). The chrome around them stays navy, Paper and status.
+**The Colour In Plates Rule.** Chroma lives inside plates (thumbnails, the remote screen, and the card art and product tiles in "More from KOOMPI", which are plates of another product's world). The chrome around them stays HeroUI's greys, the orange and status.
 
 ## Typography
 
@@ -271,19 +254,19 @@ The connect surface is one surface in two equal columns with no gap, the hairlin
 
 ## Elevation & Depth
 
-Depth is tonal first. Surfaces are flat at rest and get a 1px edge (the text colour at 8%, fields at 14% to 16%) instead of a shadow. Home's surfaces in light go further: Paper on Canvas with no edge at all (the 1px border stays, transparent, so both themes share one geometry). Glass separates raised surfaces from the lattice by a tone shift and a blur (14px, saturate 1.2), never by sheen or glow. Only things that float cast a shadow: docks, popovers, dialogs, toasts and the host banner.
+Depth is tonal first. Surfaces are flat at rest and get a 1px edge (the text colour at 8%, fields at 14% to 16%) instead of a shadow. Home's surfaces in light go further: solid white on the washed photo (or grey) with no edge at all (the 1px border stays, transparent, so both themes share one geometry). Glass separates raised surfaces from the photo (or the lattice) by a tone shift and a blur (14px, saturate 1.2), never by sheen or glow. Only things that float cast a shadow: docks, popovers, dialogs, toasts and the host banner.
 
 ### Shadow Vocabulary
 - **Surface edge** (`box-shadow: 0 0 0 1px` text colour at 8%): cards and panels at rest.
-- **Overlay** (`0 0 0 1px` text colour at 10%, `0 24px 56px -24px` Night at 85% in dark; `0 20px 48px -20px` Ink at 30% in light): popovers and dialogs.
-- **Float** (`0 20px 48px -24px` Night at 85% in dark; `0 16px 40px -20px` Ink at 35% in light): docks and the host banner.
+- **Overlay** (`0 0 0 1px` text colour at 10%, HeroUI's own overlay shadow): popovers and dialogs.
+- **Float** (`0 20px 48px -24px` black at 70% in dark; `0 16px 40px -20px` the text colour at 35% in light): docks and the host banner.
 
 ### Named Rules
 **The Floating Things Rule.** A shadow means the element floats above the page. Nothing that sits in the flow casts one.
 
-**The Paper At Rest Rule.** In the light theme a Home surface (notices, the connect surface, the devices panel) is plain Paper on Canvas: no border, shadow or blur at rest. Tone and spacing separate it; lines inside it are 6% Ink.
+**The Solid At Rest Rule.** In the light theme a Home surface (notices, the connect surface, the devices panel) is plain white on the washed photo or the grey: no border, shadow or blur at rest. Tone and spacing separate it; lines inside it are the text colour at 6%.
 
-**The Small Glass Rule.** Only small top-level surfaces blur (the title strip, the Home surfaces in dark, the session dock, the host banner). Parts that sit on glass use the glass tint without their own blur, so blur never stacks, and blur is never animated. On Linux (`html[data-platform="linux"]`, WebKitGTK) and under `prefers-reduced-transparency`, every glass surface becomes opaque KOOMPI Navy (Paper in light).
+**The Small Glass Rule.** Only small top-level surfaces blur (the title strip, the Home surfaces in dark, the session dock, the host banner). Parts that sit on glass use the glass tint without their own blur, so blur never stacks, and blur is never animated. On Linux (`html[data-platform="linux"]`, WebKitGTK) and under `prefers-reduced-transparency`, every glass surface becomes opaque (HeroUI's dark surface, white in light, tinted with the photo's hue).
 
 ## Shapes
 
@@ -294,9 +277,9 @@ The live inlay is a straight 2px band inside the top rim of an online tile, stop
 ## Components
 
 ### Buttons
-Calm, round and labelled; the eye finds the one ivory pill.
+Calm, round and labelled; the eye finds the one orange pill.
 - **Shape:** full pill (9999px).
-- **Primary:** Remote Ivory with Remote Navy text in dark, Remote Navy with ivory text in light; 44px tall, 16px 500 with a trailing arrow (Connect). Hover shifts the tone a step.
+- **Primary:** Remote's orange with white text in both themes (4.6:1); 44px tall, 16px 500 with a trailing arrow (Connect). Hover shifts the tone a step.
 - **Primary, disabled** (Connect while offline): the same pill in the address field's own tone and edge, with its label and arrow muted, at full opacity, so it reads "not ready yet" and sits with the field; never a washed-out primary.
 - **Dock buttons:** ghost pills 32px tall, icon plus a short 13px label (Screen, Keyboard, Files, Chat; the full name stays the accessible name and the popover's title), never icon-only; the button whose popover is open wears the default tint.
 - **End / danger:** the danger fill with white text (5.7:1), 32px in the session dock, 36px in the host banner. It is the only red in a dock.
@@ -309,17 +292,17 @@ Calm, round and labelled; the eye finds the one ivory pill.
 
 ### Device Tiles (signature)
 Apple Home-style tiles that restyle in place.
-- **Live** (online): solid (KOOMPI Navy a tone lighter in dark, Paper in light), the saffron (navy in light) 2px inlay along the top, the name in 16px 500, a success dot with the word for the state.
-- **Quiet** (offline or unknown): translucent (clear in dark, Stone 50% in light), plate dimmed to 55% to 62% and desaturated, the name muted at 400, a hollow ring beside the state word. Hovering a quiet tile lifts its plate to 85%.
-- **Plate:** 8px corners, Night (dark) or Stone (light), thumbnail or OS glyph; transitions run 160ms on the lacquer ease.
+- **Live** (online): solid (HeroUI's secondary surface in dark, white in light), the orange 2px inlay along the top, the name in 16px 500, a success dot with the word for the state.
+- **Quiet** (offline or unknown): translucent (clear in dark, HeroUI's tertiary grey at 50% in light), plate dimmed to 55% to 62% and desaturated, the name muted at 400, a hollow ring beside the state word. Hovering a quiet tile lifts its plate to 85%.
+- **Plate:** 8px corners, Night (dark) or HeroUI's tertiary grey (light), thumbnail or OS glyph (its label in the full text colour, since a quiet tile dims the whole plate); transitions run 160ms on the lacquer ease.
 - **One target:** the whole tile connects, not only the plate (the plate's button stretches a layer over the tile; only the ⋮ menu sits above it). Hover lifts the tile 4% toward the text colour, pressing 8%; tone only, no scale. Keyboard focus rings the whole tile. Right-click anywhere on a tile opens its actions menu at the pointer, the same menu as ⋮.
 
 ### Home Surfaces
 - **Corner Style:** 16px.
-- **Background:** dark, the glass tint (KOOMPI Navy 70%) under a 14px blur with a 1px rim at 10%, opaque fallback as above; light, plain Paper with no rim and no blur.
+- **Background:** dark, the glass tint (HeroUI's dark surface at 70%, tinted with the photo) under a 14px blur with a 1px rim at 10%, opaque fallback as above; light, plain white with no rim and no blur.
 - **Shadow Strategy:** none at rest.
 - **Internal Padding:** one padding for every surface, following the Home rhythm tiers (20, 24, 32, 40px; 12 by 20px when short).
-- **Address hint:** the ID field's placeholder (`123 456 789`) is regular weight and a step lighter than muted text (Ink 60% on Paper, 4.7:1; Paper 50% on the dark field, 5.0:1), so it never reads as an address already typed in.
+- **Address hint:** the ID field's placeholder (`123 456 789`) is regular weight and a step lighter than muted text (the text colour at 60% on white, white at 50% on the dark field; both 4.5:1 or more), so it never reads as an address already typed in.
 - **Connect surface:** "Get help" (title, helper line, the ID with its copy button, the device name, unattended access) and "Help someone" (title, helper line, the ID field, Use password, Connect) as two columns, split by the inset Home hairline. Before there is an address, muted dots (`••• ••• •••`, 45% of the muted colour) hold the ID's place, so nothing moves when it arrives.
 - **Unattended access:** a list-style row at the foot of "Get help": the Home hairline above it, then a 44px ghost row (lock icon, name, state in the muted colour, chevron) whose text aligns with the column.
 
@@ -333,19 +316,19 @@ No box of its own: a 28px line icon, a 16px 500 title, one sentence in the muted
 The lowest-priority thing on Home: a storefront row under the devices panel that Home scrolls to (layout under Home rhythm).
 - **Data:** one JSON list shared by every KOOMPI app (schema `docs/koompi-apps.schema.json`, built-in copy `src/data/koompi-apps.json`, read by `lib/koompiApps.ts`); the app hides its own entry. An optional online copy on koompi.com replaces it only when it validates.
 - **Safety:** everything from the network is untrusted: checked field by field (KOOMPI names, `#RRGGBB` colours, star on accent at 4.5:1 or better, https koompi.com links only, short taglines without control or bidi characters), rendered as text, no remote images. Links open in the default browser.
-- **Cards:** one HeroUI Card per product with no frame of its own: the art (16px corners, a 10% hairline inside the edge so dark art keeps its corners on navy and light art on Paper), then the name in Lexend 500 at 16px (like a device name, a clear step under the 18px section title) with a muted ↗ (it opens the browser), then the tagline at 14px in the muted colour, two lines at most. The whole card is one link-button; on hover the art leans in (scale 1.04 over 480ms) and the ↗ brightens; focus rings the whole card (2px at a 4px offset). No label above the name: the brand bans spaced-out uppercase, and Khmer has no capitals.
+- **Cards:** one HeroUI Card per product with no frame of its own: the art (16px corners, a 10% hairline inside the edge so dark art keeps its corners on a dark surface and light art on white), then the name in Lexend 500 at 16px (like a device name, a clear step under the 18px section title) with a muted ↗ (it opens the browser), then the tagline at 14px in the muted colour, two lines at most. The whole card is one link-button; on hover the art leans in (scale 1.04 over 480ms) and the ↗ brightens; focus rings the whole card (2px at a 4px offset). No label above the name: the brand bans spaced-out uppercase, and Khmer has no capitals.
 - **Card art:** editorial illustrations bundled with the app, by id (`assets/koompi-apps/`, 960×540 WebP, about 35 to 115 KB each), never downloaded. Cambodian scenes in daylight or lamplight, ink linework and flat colour with a paper grain, mostly paper neutrals and navy with the product accent as a small detail; no letters. Every laptop is KOOMPI hardware: charcoal, never a bright colour, with the KOOMPI star on the lids we can see (Lab's front laptops, Cloud's laptop), composited from the official star file in the lid's perspective and a little lighter than the lid, like a debossed mark; a laptop seen from the screen side (OS) has a deep chin with the KOOMPI wordmark from the official logo file in light grey, as on KOOMPI's own laptops. The star and wordmark are never redrawn, retyped or generated. Lab: a school computer lab, a student's hand up. Cloud: a developer at dusk beside a small server rack, a pagoda roof outside. OS: a student at a laptop on a shaded balcony. Made with Magnific One and the KOOMPI brand kit (2026-12-11); real classroom photographs can replace them later.
 - **Product tiles:** the official KOOMPI star in the entry's star colour on its brand accent, drawn rather than downloaded. A card whose entry has no bundled art (one the online list added) shows its tile at 72px, centred on a plain tone plate.
 - **See all** opens the KOOMPI Products page (below).
 - **Visibility:** from the first launch (offline and setup included; only the online refresh waits for Home to be ready), below connect and devices; always shown, never hidden (owner, 2026-12-12).
 
 ### Docks (signature)
-A call-app-style pill in its own band under the remote screen (6px above and below it), bottom centre, 40px tall, KOOMPI Navy at 88% under the blur (Paper 88% in light), float shadow. There is one dock, in sessions; Home has none.
+A call-app-style pill in its own band under the remote screen (6px above and below it), bottom centre, 40px tall, the glass colour at 88% under the blur (HeroUI's dark surface, or white in light, tinted with the photo), float shadow. There is one dock, in sessions; Home has none.
 - **Session dock:** identity (name, verified shield, view-only chip, stats at 1440px and wider in a fixed 176px slot held from the start, because Lexend's digits are proportional and a slot sized to its text moved every button each second), a separator, Screen & quality, Keyboard & clipboard, Files (with a badge counting files waiting or moving), Chat (with an unread badge), then a wider gap and rule and End in red. Panels open as popovers above it and stop 56px below the window top.
 - **No tucking** (owner, 2026-12-11): the dock used to float over the remote screen and slide down to a 16px lip, but it came back whenever the pointer neared the bottom edge, which is exactly where a Windows taskbar is, so reaching for the taskbar brought the dock over it. Now it simply stays in its band. Holding Escape for one second hands the keyboard back from the remote screen; a tap passes Escape through.
 
 ### Host Session Banner (signature)
-Whenever someone is on this computer: a floating navy island (always dark themed, solid Remote Navy in light) with a saffron rim and float shadow, saying who, what they may do (the Control, Clipboard and Files switches), and offering Send files, Chat and End. Host sessions have no tab, so the banner's Chat button (with the unread count as a badge, like the dock's) and the new-message toast are where the person at this computer opens the chat drawer; the drawers mount outside the tabs (`HostChatDrawers`). When KOOMPI Remote is minimized or behind other windows, which is usual for the person being helped, a new message also shows as a system notification (the sender's device name over the message), and the taskbar button flashes or the Dock icon bounces; clicking the notification brings the window back with that chat open. The window never jumps forward by itself for a message.
+Whenever someone is on this computer: a floating dark island (always dark themed, solid HeroUI dark surface in light) with an orange rim and float shadow, saying who, what they may do (the Control, Clipboard and Files switches), and offering Send files, Chat and End. Host sessions have no tab, so the banner's Chat button (with the unread count as a badge, like the dock's) and the new-message toast are where the person at this computer opens the chat drawer; the drawers mount outside the tabs (`HostChatDrawers`). When KOOMPI Remote is minimized or behind other windows, which is usual for the person being helped, a new message also shows as a system notification (the sender's device name over the message), and the taskbar button flashes or the Dock icon bounces; clicking the notification brings the window back with that chat open. The window never jumps forward by itself for a message.
 
 ### Files
 Files go both ways, viewer to host ("send a file to PC1") and host to viewer, under one grant: the host's Files permission (docs/ARCHITECTURE.md §3.1). Rust moves the bytes and saves received files in Downloads, never opening them; the UI shows where each file is (`app/files.ts`, `features/session/FilesPanel.tsx`).
@@ -365,12 +348,12 @@ Files go both ways, viewer to host ("send a file to PC1") and host to viewer, un
 
 ### Updates
 KOOMPI Remote updates itself (docs/ARCHITECTURE.md §5.5): Rust checks 10 s after start and every 6 hours, downloads a newer version in the background and verifies it. Nothing installs until the user restarts, and never during a session. The UI keeps the status in the store (`app/updates.ts`) and words every error code.
-- **Home notice:** once the update is ready, a notice joins the row above Home, last in line. It shows a circled down arrow, "KOOMPI Remote 0.1.5 is ready" and "Restart KOOMPI Remote to start using it.", then Later and What's new (ghost) and Restart to update (secondary, like every notice action; Connect stays the one ivory pill on Home). Later hides it until the app starts again or a newer version is ready.
+- **Home notice:** once the update is ready, a notice joins the row above Home, last in line. It shows a circled down arrow, "KOOMPI Remote 0.1.5 is ready" and "Restart KOOMPI Remote to start using it.", then Later and What's new (ghost) and Restart to update (secondary, like every notice action; Connect stays the one orange pill on Home). Later hides it until the app starts again or a newer version is ready.
 - **During a session:** while any session (either way) is connected, Restart to update is disabled and the detail line says "Finish your session first." If Rust refuses anyway (`session_active`), the same line shows.
 - **Restarting:** pressed, the notice becomes "Restarting to update…" with a spinner in place of the icon until the app closes; on Windows the setup's own progress window takes over. If the install fails after Rust accepted it, an amber notice says why, with Close.
 - **Never interrupts:** no dialog and no toast, ever, and nothing over a session. An automatic check that can't reach the server says nothing anywhere.
-- **Settings › About:** the first row is "Version 0.1.4", with the updater's state under it and its actions at the end. Before any check, a hint that it checks by itself and asks before installing. Check for updates is a secondary pill with a spinner while it checks. Then "You have the latest version" beside a success check, with "Last checked: 3:05 PM" (or Yesterday, or a date); "Downloading version 0.1.5…" over a small accent progress bar with "12.4 MB of 18.4 MB"; or "Version 0.1.5 is ready" with What's new and Restart to update. Here Restart is an ivory pill, the panel's one primary action, and a secondary pill while it waits for a session to end, since a disabled primary would read washed out. A failed check shows why after a small amber warning glyph; offline only when the user asked for the check. The lines run at 14px in Khmer (the Khmer Floor Rule).
-- **Gear dot:** while an update is ready, the title strip's Settings gear wears an 8px dot on its top-right shoulder, in the accent like the dock's unread badges (ivory on navy, navy on light), ringed in the ground and static. The gear's name becomes "Settings (update ready)". The dot is not Saffron (it isn't trust) and not red (nothing is wrong). It shows on every page, sessions included, as the quiet reminder once Later has hidden the notice, and goes with the strip in full screen.
+- **Settings › About:** the first row is "Version 0.1.4", with the updater's state under it and its actions at the end. Before any check, a hint that it checks by itself and asks before installing. Check for updates is a secondary pill with a spinner while it checks. Then "You have the latest version" beside a success check, with "Last checked: 3:05 PM" (or Yesterday, or a date); "Downloading version 0.1.5…" over a small accent progress bar with "12.4 MB of 18.4 MB"; or "Version 0.1.5 is ready" with What's new and Restart to update. Here Restart is an orange pill, the panel's one primary action, and a secondary pill while it waits for a session to end, since a disabled primary would read washed out. A failed check shows why after a small amber warning glyph; offline only when the user asked for the check. The lines run at 14px in Khmer (the Khmer Floor Rule).
+- **Gear dot:** while an update is ready, the title strip's Settings gear wears an 8px dot on its top-right shoulder, in the accent like the dock's unread badges (orange), ringed in the ground and static. The gear's name becomes "Settings (update ready)". The dot is not red (nothing is wrong). It shows on every page, sessions included, as the quiet reminder once Later has hidden the notice, and goes with the strip in full screen.
 - **Errors** (`UpdateErrorCode`), all amber nudges: offline, "Couldn't check for updates. Check your internet connection."; session_active, "Finish your session first."; bad_signature, "The download couldn't be confirmed as KOOMPI's own, so it wasn't installed."; failed, "The update couldn't be finished." The last two add that KOOMPI Remote will try again later.
 
 **The Ask Before Restart Rule.** An update is news, not an alarm: it waits on Home and in About until the user chooses to restart, and it never restarts the app, interrupts a session or covers the remote screen.
@@ -384,12 +367,18 @@ A dialog (`features/problems/ReportProblemDialog.tsx`, docs/ARCHITECTURE.md §5.
 **The Read Before Send Rule.** Everything a report carries is in *See what's sent* before it leaves, the Remote ID only when ticked, and nothing the person didn't write in the dialog other than the app's version, system and the few details listed there.
 
 ### Brand Marks
-- **Title strip:** the KOOMPI Remote full logo, the REMOTE wordmark at 16px cap height, at least 8px clear. The mark is the app icon tile at 32px, gap 10px, in both themes: the orange tile reads on the navy strip as well as on light grounds. REMOTE is drawn in the KOOMPI wordmark's lettering (geometric heavy monoline capitals, circular O), never typed in a font: `components/RemoteWordmark.tsx`, source `assets/brand/remote-wordmark.svg`, `currentColor` (ivory on navy, Ink on light).
-- **Settings › About:** the official KOOMPI logo (white on navy, Charcoal on light, 24px tall), a thin divider, then the REMOTE wordmark at the KOOMPI letters' cap height (12px), under the 64px icon; both logo files stay in the DOM and the theme hides one.
+- **Title strip:** the KOOMPI Remote full logo, the REMOTE wordmark at 16px cap height, at least 8px clear. The mark is the app icon tile at 32px, gap 10px, in both themes: the orange tile reads on the dark strip as well as on light grounds. REMOTE is drawn in the KOOMPI wordmark's lettering (geometric heavy monoline capitals, circular O), never typed in a font: `components/RemoteWordmark.tsx`, source `assets/brand/remote-wordmark.svg`, `currentColor` (the text colour: white in dark, near black in light).
+- **Settings › About:** the official KOOMPI logo (white in dark, Charcoal in light, 24px tall), a thin divider, then the REMOTE wordmark at the KOOMPI letters' cap height (12px), under the 64px icon; both logo files stay in the DOM and the theme hides one.
 - **App icon:** the white KOOMPI star filling an orange tile (#D1450E), the icon every KOOMPI app shares in its own colour (owner, 2026-12-16; OneLab Control is KOOMPI blue). Until then it was an ivory star on Remote Navy with a Saffron pointer in its centre.
 
+### Photo of Cambodia
+Behind the whole window (`components/CambodiaBackdrop.tsx`, `styles/photo.css`), as behind OneLab Control's app (owner, 2026-12-19): one of seven photos of Cambodia (Angkor Wat, Bayon, Ta Prohm, Banteay Srei, the Royal Palace, Tonle Sap, sugar palms), the same files as OneLab Control's, from Pexels (sources and licence terms in `assets/cambodia/README.md`). It fills the window under an 85% wash of the window's own colour, tinted with the photo's hue, so it is only a tint behind the panels and the glass strip. It fades in over 600ms (off under reduced motion), is static and contained, and the session's Night stage covers it, so it never sits behind a remote screen.
+- **Settings › General › Background:** HeroUI's RadioGroup of pictures: New each launch (the default; a different photo from the last launch), each photo by name, or No photo (the Kbach lattice on HeroUI's grey). Per computer, kept in the webview's storage like the window's place, not in settings.json. The window behind Settings changes as you pick.
+- **Contrast:** measured from rendered pixels on Home, first run and Settings, light and dark, English and Khmer, with no photo and several photos: every line 4.5:1 or more, except "No preview" on an offline device's dimmed plate in dark (3.8:1, from the quiet-tile dimming, unchanged).
+- **Licence:** the photos are only ever shown inside the app, under its wash and panels; never offered on their own to save or set as a wallpaper.
+
 ### Kbach Lattice
-A diamond lattice of Kbach flowers behind the whole window (solid flowers at cell centres, outline flowers at corners). Pitch follows the window's short side (55px to 125px). Dark: Paper at 4% (outlines about 2.4%) on Remote Navy; light: Stone at 35% on Canvas (lowered from 7% / 60% at the owner's request, so content leads). It is static, one flat colour, contained so it never repaints, and covered by the Night stage in sessions.
+When Background is No photo: a diamond lattice of Kbach flowers behind the whole window (solid flowers at cell centres, outline flowers at corners). Pitch follows the window's short side (55px to 125px). Dark: white at 4% (outlines about 2.4%) on HeroUI's dark background; light: a grey a step darker than the background (#DEDEDF) at 35% (lowered from 7% / 60% at the owner's request, so content leads). It is static, one flat colour, contained so it never repaints, and covered by the Night stage in sessions.
 
 ### KOOMPI Products
 A page about what KOOMPI makes (`features/products/ProductsView.tsx`), shown in the Home tab in place of Home, so the title strip and tabs stay as they are. Ways in: See all in the "More from KOOMPI" header, View › KOOMPI Products in the macOS menu bar, and See KOOMPI products in Settings › About. Ways out: Back (‹ Home) at the top, Home ⌘1, ⌘[ (Back, as in Safari and Finder), ⌘L, and Add Device. Home stays mounted underneath, so a half-typed address and the devices tab survive the visit. Arriving, focus goes to the page title; leaving, back to See all.
@@ -408,20 +397,20 @@ One entrance (`kr-rise`): rise 4px and fade in over 160ms on `cubic-bezier(0.22,
 ## Do's and Don'ts
 
 ### Do:
-- **Do** spend Saffron (#F2A93B) only on ID numerals, the verified shield, the live inlay, the host-banner rim and the live tab dot, and only on navy.
-- **Do** make every primary action an ivory pill on navy (navy pill on light), 44px tall.
+- **Do** keep Remote's orange for the primary action, selection and trust (ID numerals, the verified shield, the live inlay, the host-banner rim, the live tab dot).
+- **Do** make every primary action an orange pill with white text, 44px tall.
 - **Do** set Khmer at line-height 1.8 at every size, with no letter-spacing or uppercase.
-- **Do** keep all text on surfaces; the Kbach lattice shows only in gutters.
-- **Do** keep light-theme Home surfaces plain Paper on Canvas at rest, with 6% Ink lines inside them.
+- **Do** keep all text on surfaces; the photo and the Kbach lattice show only in gutters.
+- **Do** keep light-theme Home surfaces plain white at rest, with lines at 6% of the text colour inside them.
 - **Do** keep optional content ("More from KOOMPI") below the first screen rather than let it cost the first row of device tiles.
 - **Do** restyle a tile in place for state, and always pair a status dot or ring with the state in words.
 - **Do** isolate End by space and a rule, and keep it the only red in a dock.
-- **Do** give every glass surface its opaque fallback (KOOMPI Navy, Paper in light) for Linux and reduced transparency.
-- **Do** keep the logo as the official file in one flat colour (white on navy, Charcoal on light), 24px minimum, and the app icon at 32px minimum.
+- **Do** give every glass surface its opaque fallback (HeroUI's dark surface, white in light) for Linux and reduced transparency.
+- **Do** keep the logo as the official file in one flat colour (white in dark, Charcoal in light), 24px minimum, and the app icon at 32px minimum.
 
 ### Don't:
 - **Don't** use gradients, sheens or glows anywhere.
-- **Don't** put Saffron on Canvas or Paper.
+- **Don't** tint the orange, the status colours or the remote screen with the photo's hue, or show a photo on its own (to save, or as a wallpaper).
 - **Don't** use red for validation; mistyped input is amber.
 - **Don't** cast shadows on anything that does not float.
 - **Don't** blur large areas, the whole window, stacked glass, or animate a blur.

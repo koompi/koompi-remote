@@ -1,0 +1,60 @@
+/*
+ * The photo of Cambodia behind the window (components/CambodiaBackdrop.tsx), as behind
+ * OneLab Control's app (owner, 2026-12-19). The photo fills the window under a heavy wash of
+ * the window's own colour, so it is only a tint behind the panels and the glass strip; the
+ * session stage (Night) covers it, so it never sits behind a remote screen.
+ *
+ * The photo's colour: the wash and the glass (--kr-glass, theme.css) take on its hue
+ * (--tint-hue, --tint-chroma, set on <html> with data-photo-tint), at HeroUI's own lightness
+ * (the glass a hair under white, which has no colour), so text keeps its contrast. Buttons,
+ * selection and status colours do not change. No photo: HeroUI's neutrals and the lattice.
+ *
+ * Unlayered on purpose: these beat theme.css (in @layer base) on <html>; an element that sets
+ * its own theme (the host banner, data-theme="dark") keeps its own values.
+ */
+
+:root {
+  --kr-wash: var(--background);
+}
+
+:root[data-photo-tint] {
+  --kr-wash: oklch(0.9702 var(--tint-chroma) var(--tint-hue));
+  --kr-glass: oklch(0.995 calc(var(--tint-chroma) * 0.35) var(--tint-hue));
+}
+
+:root[data-photo-tint]:is(.dark, [data-theme="dark"]) {
+  --kr-wash: oklch(0.12 calc(var(--tint-chroma) * 0.8) var(--tint-hue));
+  --kr-glass: oklch(0.2103 calc(var(--tint-chroma) * 0.7) var(--tint-hue));
+}
+
+.kr-photo {
+  /* Never repaints with the content scrolling above it. */
+  contain: strict;
+  background: var(--kr-wash);
+}
+
+.kr-photo__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: kr-photo-in 600ms var(--ease-lacquer) both;
+}
+
+/* 85 % of the window's colour over the photo, as behind OneLab Control's app. */
+.kr-photo__wash {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--kr-wash) 85%, transparent);
+}
+
+@keyframes kr-photo-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kr-photo__img {
+    animation: none;
+  }
+}

@@ -1,4 +1,4 @@
-import { CircleInfo, Display, Gear, Globe, Shield, ShieldCheck } from "@gravity-ui/icons";
+import { CircleInfo, Display, Gear, Globe, Keyboard, Shield, ShieldCheck } from "@gravity-ui/icons";
 import { Modal, Spinner, Tabs } from "@heroui/react";
 import type { ReactNode } from "react";
 import { closeSettings, setSettingsTab } from "../../app/actions";
@@ -12,6 +12,7 @@ import {
   PermissionsSettings,
   SecuritySettings,
 } from "./SettingsPanels";
+import { ShortcutsSettings } from "./ShortcutsSettings";
 
 const TABS: { id: SettingsTab; label: (t: Strings) => string; icon: ReactNode }[] = [
   { id: "general", label: (t) => t.settings.general, icon: <Gear className="size-4" /> },
@@ -19,6 +20,7 @@ const TABS: { id: SettingsTab; label: (t: Strings) => string; icon: ReactNode }[
   { id: "network", label: (t) => t.settings.network, icon: <Globe className="size-4" /> },
   { id: "display", label: (t) => t.settings.display, icon: <Display className="size-4" /> },
   { id: "permissions", label: (t) => t.settings.permissions, icon: <ShieldCheck className="size-4" /> },
+  { id: "shortcuts", label: (t) => t.settings.shortcuts, icon: <Keyboard className="size-4" /> },
   { id: "about", label: (t) => t.settings.about, icon: <CircleInfo className="size-4" /> },
 ];
 
@@ -67,6 +69,7 @@ export function SettingsModal() {
                     {item.id === "network" && <NetworkSettings settings={settings} />}
                     {item.id === "display" && <DisplaySettings settings={settings} />}
                     {item.id === "permissions" && <PermissionsSettings />}
+                    {item.id === "shortcuts" && <ShortcutsSettings />}
                     {item.id === "about" && <AboutSettings />}
                   </Tabs.Panel>
                 ))}

@@ -7,8 +7,10 @@
 @import "@fontsource-variable/lexend";
 /* Brand tokens (rebrand here). */
 @import "./styles/theme.css";
-/* Kbach Khmer backdrop behind the window. */
+/* Kbach Khmer backdrop behind the window (Settings › Background › No photo). */
 @import "./styles/kbach.css";
+/* The photo of Cambodia behind the window, and its colour. */
+@import "./styles/photo.css";
 /* Glass, tiles, docks, shape and motion. */
 @import "./styles/lacquer.css";
 
@@ -32,6 +34,19 @@
   /* Native-feeling: no text cursor over static text, no image dragging. */
   img {
     -webkit-user-drag: none;
+  }
+
+  /* Desktop apps show the arrow over buttons, tabs and switches; the hand is
+     for what opens a web page in the browser (as in KOOMPI Lab's console).
+     HeroUI's own setting, so every component follows it. */
+  :root {
+    --cursor-interactive: default;
+  }
+
+  .opens-browser,
+  .koompi-card__hit,
+  .product-card__hit {
+    --cursor-interactive: pointer;
   }
 }
 
