@@ -1,0 +1,15 @@
+{
+  "version": "0.1.6",
+  "notes": "KOOMPI Remote 0.1.6",
+  "pub_date": "2026-12-19T07:45:45Z",
+  "platforms": {
+    "darwin-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTeW5MazhHVzcxVFhmK0ZxTGZvUHlTeG1ZdHptY1FoN0pJblZWWklZQnBFcEJaRmFyamltd3lVbE1kQUlsUTdtN2R6eG12Umdhc2wzeXNaTEtsTEFHOXU2M01GREF1Q3dFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NjY2MTI3CWZpbGU6S09PTVBJIFJlbW90ZS5hcHAudGFyLmd6CXZlcnNpb246MC4xLjYKMTlwYXF4dDZoVHN2R2M5WXEvcnpqM2Ewd012clo0bDN4dkxqUmpEdkNZNXlHRkJxQmdIam14azBXVXNTM3M3dWV1T0ttejdQdk1MK3BRcytMUTh3QVE9PQo=",
+      "url": "https://github.com/koompi/koompi-remote/releases/download/v0.1.6/KOOMPI_Remote_0.1.6_aarch64.app.tar.gz"
+    },
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTeW5MazhHVzcxVFR2R2NFOU93cy9RV2VNR3B1Vk0zVXMrdWQ1WXY3dkZmUmpwSHo1RHN0c3lVeEF5RXRwS3dOSCswTFlvR2tqNEJoL1hmVUZSek9uSEtLYTR0MEZkY0FJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NjY2MzE3CWZpbGU6S09PTVBJIFJlbW90ZV8wLjEuNl94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4xLjYKZms1aU1mdnJaODhSYWx1N016K3NDL3VFeFB0bndhQVk3THptdmpEcHhCK1ljTW1KSEdWUlp1RFdaUFFBMXhxUU9lOEFWRjMwYk1jOU9VZ0xkQXBqQ3c9PQo=",
+      "url": "https://github.com/koompi/koompi-remote/releases/download/v0.1.6/KOOMPI_Remote_0.1.6_x64-setup.exe"
+    }
+  }
+}
