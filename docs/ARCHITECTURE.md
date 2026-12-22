@@ -669,8 +669,8 @@ updater capability for the webview).
 - **Installing** (`install_update`): refused with `session_active` while any session
   (viewer or host) is connected, so a helper never drops a person they are helping.
   Windows runs the NSIS setup in passive mode (`plugins.updater.windows.installMode`),
-  which closes the app, updates it for the current user (no administrator prompt)
-  and starts it again; macOS replaces the .app and the app restarts itself.
+  which closes the app, updates it in Program Files (after Windows' administrator
+  prompt, unless the app runs as administrator) and starts it again; macOS replaces the .app and the app restarts itself.
 - **Events**: `update-status` with the full `UpdateStatus` on every change
   (download progress at most ~4/s). Errors are codes (`offline`, `bad_signature`,
   `session_active`, `failed`); the UI words them. Offline is quiet: no error UI
@@ -836,13 +836,25 @@ Windows drops input that a normal program sends to a window running as administr
 the helper sees Windows Terminal (Admin) but cannot click or type in it, and `SendInput`
 reports success, so the injector cannot tell. `src-tauri/src/admin.rs` is the way in:
 
-- `get_admin_mode` → `"not_applicable"` (not Windows, or a `KR_PROFILE` instance), `"on"`,
+- `get_admin_status` → `mode`: `"not_applicable"` (not Windows, or a `KR_PROFILE` instance), `"on"`,
   `"available"`, or `"standard_account"` (another account's administrator password would start
   the app with that account's data and another ID, so it is not offered).
 - `restart_as_admin` (from the host banner, or Settings › Permissions, after a confirmation)
   shows Windows' UAC prompt. No ⇒ `false`, nothing changes. Yes ⇒ this copy ends, sessions
   with it, and the new one (`--after=<pid>`) waits for it to end, then registers the same ID;
-  the helper connects again. It lasts until the app is closed or updated.
+  the helper connects again. Without "always" it lasts until the app is closed or updated.
+- **Always** (from 0.1.8). Setup asks once, on its own page (`windows/hooks.nsh`): Allow or Not
+  now. Updates show no pages, so the app asks once on Home (`ask`), and `restart_as_admin` with
+  `always` does the same. Allow registers a scheduled task for that Windows account (highest
+  rights, no trigger) and keeps the choice in HKLM (`AdminApps-<SID>`). A normal start then runs
+  the task, passes its arguments to the administrator copy and ends; if none appears in 10 s it
+  opens normally. `set_admin_always` turns it off (Settings › Permissions); uninstall removes the
+  tasks. Two things keep it from giving other programs administrator rights: it is only offered
+  to a copy in Program Files, which they cannot replace (so setup installs there and needs an
+  administrator), and an administrator copy drops `WEBVIEW2_*` from its environment.
+  Setup skips the question when it runs with another account's administrator password.
+- Setups before 0.1.8 installed in the user's own folder. The new one closes that copy, and the
+  app removes it as that user (`--remove-old-copy`); data and ID stay.
 - The administrator copy has its own WebView2 folder (`<app local data>/admin`). A normal
   second start cannot open its single-instance mutex, which the plugin mistakes for "nobody
   runs", so `hand_over_to_admin_copy` passes the arguments on and ends first.

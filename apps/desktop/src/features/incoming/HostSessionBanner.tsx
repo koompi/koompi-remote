@@ -95,7 +95,7 @@ function HostSessionRow({ session }: { session: SessionInfo }) {
   const granted = session.granted ?? { view: true, controlInput: false, clipboard: false, fileTransfer: false };
   const who = session.peerName ?? displayPeerId(session.peerId);
   const unread = useApp((s) => s.unread[session.sessionId] ?? 0);
-  const adminAvailable = useApp((s) => s.adminMode === "available");
+  const adminAvailable = useApp((s) => s.admin.mode === "available");
   const filesOpen = useApp((s) => s.hostFiles === session.sessionId);
   const busyFiles = useApp((s) => s.transfers[session.sessionId]?.filter(isBusy).length ?? 0);
   const set = (patch: Partial<typeof granted>) => void updateHostPermissions(session.sessionId, { ...granted, ...patch });

@@ -45,13 +45,23 @@ pub fn run() {
     #[cfg_attr(not(windows), allow(unused_mut))]
     let mut context = tauri::generate_context!();
     #[cfg(windows)]
+    let mut always_error: Option<String> = None;
+    #[cfg(windows)]
     {
+        if let Some(code) = admin::setup_command() {
+            std::process::exit(code);
+        }
+        admin::remove_old_copy();
         admin::wait_for_previous();
         if admin::is_admin() {
+            if let Err(e) = admin::prepare_admin_copy() {
+                always_error = Some(e);
+            }
             // `setup` opens the window instead, with its own WebView2 folder.
             context.config_mut().app.windows[0].create = false;
         } else if matches!(platform::profile_from_env(), Ok(None))
-            && admin::hand_over_to_admin_copy(&context.config().identifier)
+            && (admin::hand_over_to_admin_copy(&context.config().identifier)
+                || admin::start_through_task(&context.config().identifier))
         {
             return;
         }
@@ -80,7 +90,13 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         // Automatic updates (updater.rs), from Rust only: no `updater:` permission either.
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .setup(|app| setup(app).map_err(Into::into))
+        .setup(move |app| {
+            #[cfg(windows)]
+            if let Some(e) = always_error {
+                log::error!("cannot always open as administrator: {e}");
+            }
+            setup(app).map_err(Into::into)
+        })
         .on_menu_event(menu::on_event)
         .invoke_handler(tauri::generate_handler![
             commands::get_local_info,
@@ -89,7 +105,8 @@ pub fn run() {
             commands::set_unattended_password,
             commands::get_os_permissions,
             commands::open_os_permission_settings,
-            commands::get_admin_mode,
+            commands::get_admin_status,
+            commands::set_admin_always,
             commands::restart_as_admin,
             commands::connect,
             commands::disconnect,
@@ -385,6 +402,18 @@ mod tests {
         let icon = conf["bundle"]["windows"]["nsis"]["installerIcon"].as_str().expect("installerIcon is set");
         assert_eq!(icon, "icons/icon.ico");
         assert!(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(icon).is_file());
+    }
+
+    #[test]
+    fn the_windows_setup_installs_in_program_files_and_asks_about_administrator_apps() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json is JSON");
+        let nsis = &conf["bundle"]["windows"]["nsis"];
+        // Anywhere else a normal program could replace the app that runs as administrator.
+        assert_eq!(nsis["installMode"], "perMachine");
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let hooks = std::fs::read(folder.join(nsis["installerHooks"].as_str().expect("installerHooks is set"))).unwrap();
+        assert!(hooks.starts_with(b"\xEF\xBB\xBF"), "NSIS needs the BOM to read the Khmer");
     }
 
     #[test]

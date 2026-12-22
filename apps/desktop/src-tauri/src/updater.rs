@@ -26,9 +26,10 @@
 //!   - Windows: the plugin writes the NSIS setup to a temp folder, runs
 //!     `cleanup_before_exit` (which hides the window and releases the single-instance
 //!     lock), starts the setup with `/P /UPDATE /R /ARGS …` (passive: a progress bar only,
-//!     for the current user, no administrator prompt; `/R` starts the app again with the
-//!     same arguments) and ends this process at once with `std::process::exit(0)`, so
-//!     `install_update` never returns there.
+//!     after Windows' administrator prompt, unless this copy is one: the app is in Program
+//!     Files from 0.1.8; `/R` starts the app again, as the user, with the same arguments)
+//!     and ends this process at once with `std::process::exit(0)`, so `install_update`
+//!     only returns there when the user answers No (`failed`, the window comes back).
 //!   - macOS: the plugin unpacks the `.app.tar.gz` next to the app and swaps the bundles
 //!     (asking for an administrator password only when the user cannot write to the app's
 //!     folder); then [`tauri::AppHandle::request_restart`] goes through the normal exit

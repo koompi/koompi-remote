@@ -22,6 +22,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   openPermissionSettings,
   refreshPermissions,
+  setAdminAlways,
   setAdminRestartOpen,
   setReportProblemOpen,
   setUnattendedDialogOpen,
@@ -38,7 +39,7 @@ import { useCopy } from "../../hooks/useCopy";
 import { LANGUAGE_NAMES, toLanguage, useT, type Strings } from "../../i18n";
 import {
   invoke,
-  type AdminMode,
+  type AdminStatus,
   type OsPermissions,
   type PermissionState,
   type Quality,
@@ -419,16 +420,15 @@ const STATE_CHIP: Record<PermissionState, { color: "success" | "warning" | "defa
   not_applicable: { color: "default", label: (t) => t.settings.notApplicable },
 };
 
-const ADMIN_HINT: Record<Exclude<AdminMode, "not_applicable">, (t: Strings) => string> = {
-  on: (t) => t.admin.hintOn,
-  available: (t) => t.admin.hintAvailable,
-  standard_account: (t) => t.admin.hintStandard,
-};
+function adminHint(t: Strings, { mode, always }: AdminStatus): string {
+  if (mode === "on") return always ? t.admin.hintAlwaysOn : t.admin.hintOn;
+  return mode === "available" ? t.admin.hintAvailable : t.admin.hintStandard;
+}
 
 export function PermissionsSettings() {
   const t = useT();
   const permissions = useApp((s) => s.osPermissions);
-  const adminMode = useApp((s) => s.adminMode);
+  const admin = useApp((s) => s.admin);
   const rows: { kind: keyof OsPermissions; label: string; hint: string }[] = [
     { kind: "screenRecording", label: t.settings.screenRecording, hint: t.settings.screenRecordingHint },
     { kind: "accessibility", label: t.settings.accessibility, hint: t.settings.accessibilityHint },
@@ -455,16 +455,21 @@ export function PermissionsSettings() {
           );
         })}
         {/* Windows: administrator windows ignore input from a normal program (§5.8). */}
-        {adminMode !== "not_applicable" && (
-          <SettingRow label={t.admin.label} description={ADMIN_HINT[adminMode](t)}>
-            <Chip size="sm" variant="soft" color={adminMode === "on" ? "success" : "default"}>
-              {adminMode === "on" ? t.admin.on : t.admin.off}
+        {admin.mode !== "not_applicable" && (
+          <SettingRow label={t.admin.label} description={adminHint(t, admin)}>
+            <Chip size="sm" variant="soft" color={admin.mode === "on" ? "success" : "default"}>
+              {admin.mode === "on" ? t.admin.on : t.admin.off}
             </Chip>
-            {adminMode === "available" && (
+            {admin.mode === "available" && (
               <Button size="sm" variant="secondary" onPress={() => setAdminRestartOpen(true)}>
-                {t.admin.confirm}
+                {admin.canAlways ? t.admin.confirmAllow : t.admin.confirm}
               </Button>
             )}
+          </SettingRow>
+        )}
+        {admin.mode === "on" && admin.canAlways && (
+          <SettingRow label={t.admin.always} description={t.admin.alwaysHint}>
+            <SwitchControl label={t.admin.always} isSelected={admin.always} onChange={(on) => void setAdminAlways(on)} />
           </SettingRow>
         )}
       </SettingSection>

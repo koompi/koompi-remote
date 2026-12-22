@@ -15,7 +15,7 @@ use tauri::{AppHandle, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
-use crate::admin::{self, AdminMode};
+use crate::admin::{self, AdminMode, AdminStatus};
 use crate::dto::{
     self, Contact, FileTransfer, InputEvent, LocalInfo, NotificationLabels, Permissions, ProblemDraft, ProblemPreview,
     ProblemSendResult, Quality, RecentSession, SessionInfo, Settings, UpdateErrorCode, UpdateStatus, UsagePreview,
@@ -107,14 +107,26 @@ pub async fn open_os_permission_settings(kind: PermissionKind) -> CmdResult<()> 
 
 /// Whether this device lets others control windows that run as administrator (§5.8).
 #[tauri::command]
-pub async fn get_admin_mode() -> CmdResult<AdminMode> {
-    Ok(admin::mode())
+pub async fn get_admin_status() -> CmdResult<AdminStatus> {
+    Ok(admin::status())
+}
+
+/// Administrator copy: open as administrator every time, without a prompt, or stop that.
+#[tauri::command]
+pub async fn set_admin_always(on: bool) -> CmdResult<AdminStatus> {
+    const FAILED: &str = "Could not change how the app opens";
+    tauri::async_runtime::spawn_blocking(move || admin::set_always(on))
+        .await
+        .map_err(|e| internal(FAILED, e))?
+        .map_err(|e| internal(FAILED, e))?;
+    Ok(admin::status())
 }
 
 /// Windows: start again as administrator after the user agrees in Windows' own
-/// prompt, and end this copy (sessions end with it). `false`: they said No.
+/// prompt, and end this copy (sessions end with it). `always`: from now on open that
+/// way without a prompt. `false`: they said No.
 #[tauri::command]
-pub async fn restart_as_admin(app: AppHandle, window: WebviewWindow) -> CmdResult<bool> {
+pub async fn restart_as_admin(app: AppHandle, window: WebviewWindow, always: bool) -> CmdResult<bool> {
     const FAILED: &str = "Could not restart as administrator";
     if admin::mode() != AdminMode::Available {
         return Err(internal(FAILED, "not available here"));
@@ -127,7 +139,7 @@ pub async fn restart_as_admin(app: AppHandle, window: WebviewWindow) -> CmdResul
         0
     };
     // Blocks until the user answers.
-    let started = tauri::async_runtime::spawn_blocking(move || admin::start_as_admin(owner))
+    let started = tauri::async_runtime::spawn_blocking(move || admin::start_as_admin(owner, always))
         .await
         .map_err(|e| internal(FAILED, e))?
         .map_err(|e| internal(FAILED, e))?;

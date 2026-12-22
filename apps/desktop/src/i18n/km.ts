@@ -360,10 +360,19 @@ export const km: Strings = {
     hintOn: "អ្នកផ្សេងអាចបញ្ជាកម្មវិធីដែលបើកជា administrator ដូចជា Windows Terminal (Admin) រហូតដល់អ្នកបិទ KOOMPI Remote។",
     hintAvailable: "អ្នកផ្សេងមិនអាចចុច ឬវាយអក្សរក្នុងកម្មវិធីដែលបើកជា administrator ដូចជា Windows Terminal (Admin) បានទេ លុះត្រាតែអ្នកចាប់ផ្ដើម KOOMPI Remote ឡើងវិញជា administrator។",
     hintStandard: "អ្នកផ្សេងមិនអាចចុច ឬវាយអក្សរក្នុងកម្មវិធីដែលបើកជា administrator បានទេ។ ដើម្បីអនុញ្ញាត សូមចូល Windows ដោយប្រើគណនី administrator។",
+    hintAlwaysOn: "អ្នកផ្សេងអាចបញ្ជាកម្មវិធីដែលបើកជា administrator ដូចជា Windows Terminal (Admin)។", // REVIEW: new (administrator apps)
+    always: "បើកជា administrator ជានិច្ច", // REVIEW: new (administrator apps)
+    alwaysHint: "Windows មិនសួររាល់ដងទេ។ បើអ្នកបិទវា ការប្ដូរនេះចាប់ផ្ដើមពេលអ្នកបើក KOOMPI Remote លើកក្រោយ។", // REVIEW: new (administrator apps)
     on: "បើក",
     off: "បិទ",
+    askTitle: "ឱ្យអ្នកជួយបញ្ជាកម្មវិធី administrator ឬ?", // REVIEW: new (administrator apps)
+    askBody: "ដូចជា Windows Terminal (Admin)។ អ្នកអាចប្ដូរពេលក្រោយក្នុង ការកំណត់ › សិទ្ធិ។", // REVIEW: new (administrator apps)
+    notNow: "កុំទាន់", // REVIEW: new (administrator apps)
     allow: "អនុញ្ញាតកម្មវិធី administrator",
     confirmTitle: "ចាប់ផ្ដើមឡើងវិញជា administrator?",
+    confirmAlwaysTitle: "អនុញ្ញាតកម្មវិធី administrator?", // REVIEW: new (administrator apps)
+    confirmAlways: "ចាប់ពីពេលនេះ KOOMPI Remote បើកជា administrator ជានិច្ចលើកុំព្យូទ័រនេះ។ អ្នកអាចបិទវាក្នុង ការកំណត់ › សិទ្ធិ។", // REVIEW: new (administrator apps)
+    confirmAllow: "អនុញ្ញាត", // REVIEW: new (administrator apps)
     confirmBody:
       "បន្ទាប់មក ម្ខាងទៀតអាចបញ្ជាអ្វីៗទាំងអស់លើកុំព្យូទ័រនេះ រួមទាំងកម្មវិធីដែលបើកជា administrator។ សូមធ្វើបែបនេះសម្រាប់តែមនុស្សដែលអ្នកទុកចិត្តប៉ុណ្ណោះ។",
     confirmSteps: "ចុច Yes ពេល Windows សួរ។ វគ្គដែលកំពុងបើកនឹងបញ្ចប់ ដូច្នេះម្ខាងទៀតត្រូវភ្ជាប់មកម្ដងទៀត។ លេខសម្គាល់របស់អ្នកនៅដដែល។",
@@ -684,6 +693,7 @@ export const km: Strings = {
       save: "មិនអាចរក្សាទុកបានទេ",
       savePassword: "មិនអាចរក្សាទុកពាក្យសម្ងាត់បានទេ",
       openSettings: "មិនអាចបើក System Settings បានទេ",
+      adminAlways: "មិនអាចប្ដូររបៀបបើក KOOMPI Remote បានទេ", // REVIEW: new (administrator apps)
       restartAsAdmin: "មិនអាចចាប់ផ្ដើមឡើងវិញជា administrator បានទេ", // REVIEW: new (administrator apps)
       remove: "មិនអាចដកចេញបានទេ",
       delete: "មិនអាចលុបបានទេ",

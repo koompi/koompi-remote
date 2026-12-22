@@ -5,7 +5,7 @@ import type {
   Contact,
   IncomingRequest,
   LocalInfo,
-  AdminMode,
+  AdminStatus,
   OsPermissions,
   Permissions,
   Quality,
@@ -39,6 +39,8 @@ import { clearAll, load, save } from "./storage";
 import { MockTransfers, baseName } from "./transfers";
 import { MockUpdater } from "./updates";
 import { MOCK_DISPLAYS, SyntheticStream } from "./videoSource";
+
+const NO_ADMIN: AdminStatus = { mode: "not_applicable", always: false, canAlways: false, ask: false };
 
 interface MockChannel {
   onmessage: (packet: ArrayBuffer) => void;
@@ -255,10 +257,16 @@ export class MockServer {
       }, 1200);
     },
 
-    // Try the Windows states with localStorage["kr.mock.adminMode"] = '"available"'.
-    get_admin_mode: () => load<AdminMode>("adminMode", () => "not_applicable"),
-    restart_as_admin: () => {
-      save<AdminMode>("adminMode", "on");
+    // Try the Windows states with localStorage["kr.mock.admin"] =
+    // '{"mode":"available","always":false,"canAlways":true,"ask":true}'.
+    get_admin_status: () => load<AdminStatus>("admin", () => NO_ADMIN),
+    set_admin_always: ({ on }) => {
+      const status: AdminStatus = { ...load<AdminStatus>("admin", () => NO_ADMIN), always: on, ask: false };
+      save("admin", status);
+      return status;
+    },
+    restart_as_admin: ({ always }) => {
+      save<AdminStatus>("admin", { ...load<AdminStatus>("admin", () => NO_ADMIN), mode: "on", always, ask: false });
       setTimeout(() => location.reload(), 300);
       return true;
     },

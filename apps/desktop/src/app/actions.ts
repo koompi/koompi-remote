@@ -20,7 +20,7 @@ import {
 import { clockTime, displayPeerId } from "../lib/format";
 import type { ScaleMode } from "../lib/video/geometry";
 import { rememberError } from "./errorLog";
-import { HOME_TAB, appStore, omit, type DevicesTab, type DockPanel, type SessionView, type SettingsTab } from "./store";
+import { ADMIN_ASK_KEY, HOME_TAB, appStore, omit, type DevicesTab, type DockPanel, type SessionView, type SettingsTab } from "./store";
 
 const { get, set } = appStore;
 
@@ -120,14 +120,14 @@ export async function bootstrap(): Promise<Unlisten> {
     }),
   ]);
 
-  const [localInfo, settings, sessions, recent, contacts, osPermissions, adminMode] = await Promise.allSettled([
+  const [localInfo, settings, sessions, recent, contacts, osPermissions, admin] = await Promise.allSettled([
     invoke("get_local_info"),
     invoke("get_settings"),
     invoke("list_sessions"),
     invoke("list_recent"),
     invoke("list_contacts"),
     invoke("get_os_permissions"),
-    invoke("get_admin_mode"),
+    invoke("get_admin_status"),
   ]);
   const value = <T,>(result: PromiseSettledResult<T>) => (result.status === "fulfilled" ? result.value : null);
   const failed = [localInfo, settings, sessions].find((r) => r.status === "rejected");
@@ -141,7 +141,7 @@ export async function bootstrap(): Promise<Unlisten> {
     recent: value(recent) ?? [],
     contacts: value(contacts) ?? [],
     osPermissions: value(osPermissions),
-    adminMode: value(adminMode) ?? "not_applicable",
+    admin: value(admin) ?? s.admin,
     sessions: Object.fromEntries(sessionList.map((info) => [info.sessionId, info])),
     // Every viewer session Rust still lists gets a tab — including one that
     // already failed before this window loaded (e.g. a command-line launch
@@ -668,10 +668,23 @@ export function setAdminRestartOpen(adminRestartOpen: boolean) {
   set({ adminRestartOpen });
 }
 
-/** Windows asks the user first; on Yes the app closes and comes back as administrator. */
+/** Windows asks the user first; on Yes the app closes and comes back as administrator, every time where it can. */
 export async function restartAsAdmin() {
-  const started = await attempt((t) => t.errors.failed.restartAsAdmin, () => invoke("restart_as_admin"));
+  const started = await attempt((t) => t.errors.failed.restartAsAdmin, () =>
+    invoke("restart_as_admin", { always: get().admin.canAlways }),
+  );
   if (started === false) toast(getT().admin.declined);
+}
+
+export async function setAdminAlways(on: boolean) {
+  const admin = await attempt((t) => t.errors.failed.adminAlways, () => invoke("set_admin_always", { on }));
+  if (admin) set({ admin });
+}
+
+/** "Not now": the question does not come back; Settings and the host banner still offer it. */
+export function dismissAdminAsk() {
+  localStorage.setItem(ADMIN_ASK_KEY, "1");
+  set({ adminAskDismissed: true });
 }
 
 export function dismissPermissionsBanner() {

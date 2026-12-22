@@ -5,7 +5,7 @@ import type {
   FileTransfer,
   IncomingRequest,
   LocalInfo,
-  AdminMode,
+  AdminStatus,
   OsPermissions,
   Quality,
   RecentSession,
@@ -59,13 +59,18 @@ export interface SessionDisplays {
   active: number;
 }
 
+/** localStorage: the user answered "Not now" on Home. */
+export const ADMIN_ASK_KEY = "kr.adminAskDismissed";
+
 export interface AppState {
   booted: boolean;
   localInfo: LocalInfo | null;
   settings: Settings | null;
   osPermissions: OsPermissions | null;
   /** Windows: may others control windows that run as administrator? */
-  adminMode: AdminMode;
+  admin: AdminStatus;
+  /** "Not now" to the question on Home (kept on this computer). */
+  adminAskDismissed: boolean;
   adminRestartOpen: boolean;
   permissionsBannerDismissed: boolean;
 
@@ -126,7 +131,8 @@ export const appStore = createStore<AppState>({
   localInfo: null,
   settings: null,
   osPermissions: null,
-  adminMode: "not_applicable",
+  admin: { mode: "not_applicable", always: false, canAlways: false, ask: false },
+  adminAskDismissed: localStorage.getItem(ADMIN_ASK_KEY) !== null,
   adminRestartOpen: false,
   permissionsBannerDismissed: false,
   sessions: {},

@@ -10,7 +10,8 @@
 #
 # The setup is not code-signed yet: Windows shows "Unknown publisher" and SmartScreen's
 # "Windows protected your PC" (More info > Run anyway).
-# The setup installs for the current user (no administrator needed) and fetches Microsoft
+# The setup installs in Program Files (Windows asks for an administrator), asks whether helpers
+# may control administrator apps (apps/desktop/src-tauri/windows/hooks.nsh), and fetches Microsoft
 # Edge WebView2 if the PC lacks it (Windows 10/11 normally have it).
 # Updates: with TAURI_SIGNING_PRIVATE_KEY (and its password) in the environment, from
 # `source packaging/signing-env.sh`, the setup is also signed for the updater and the

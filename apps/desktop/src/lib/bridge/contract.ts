@@ -99,10 +99,20 @@ export type PermissionState = "granted" | "denied" | "not_determined" | "not_app
 /**
  * Windows: can others control windows that run as administrator (Windows
  * Terminal (Admin), an installer)? docs/ARCHITECTURE.md §5.8.
- * "on": yes. "available": after `restart_as_admin`. "standard_account": no, the
+ * "on": yes, until the app closes. "available": after `restart_as_admin`. "standard_account": no, the
  * Windows account is not an administrator. "not_applicable": not Windows.
  */
 export type AdminMode = "not_applicable" | "on" | "available" | "standard_account";
+
+export interface AdminStatus {
+  mode: AdminMode;
+  /** The app opens as administrator every time, without a prompt. */
+  always: boolean;
+  /** `always` can be turned on here (Windows, installed in Program Files). */
+  canAlways: boolean;
+  /** Neither setup nor the app has had an answer to the question yet. */
+  ask: boolean;
+}
 
 export interface OsPermissions {
   /** macOS Screen Recording (TCC). Required to be controlled. */
@@ -410,12 +420,15 @@ export interface Commands {
   get_os_permissions: { args: Record<string, never>; result: OsPermissions };
   /** opens System Settings at the right privacy pane */
   open_os_permission_settings: { args: { kind: keyof OsPermissions }; result: void };
-  get_admin_mode: { args: Record<string, never>; result: AdminMode };
+  get_admin_status: { args: Record<string, never>; result: AdminStatus };
+  /** Only while `mode` is "on" and `canAlways`: open as administrator every time, or stop that. */
+  set_admin_always: { args: { on: boolean }; result: AdminStatus };
   /**
    * Windows, `AdminMode` "available": Windows asks the user, then the app starts
-   * again as administrator (running sessions end). false: the user said No.
+   * again as administrator (running sessions end). `always` (needs `canAlways`):
+   * from now on it opens that way every time. false: the user said No.
    */
-  restart_as_admin: { args: Record<string, never>; result: boolean };
+  restart_as_admin: { args: { always: boolean }; result: boolean };
 
   /** starts an outgoing session; returns immediately with state "connecting" */
   connect: { args: { peerId: PeerIdString; password: string | null }; result: SessionInfo };

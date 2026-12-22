@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "KOOMPI Remote",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "identifier": "org.koompi.remote",
   "build": {
     "frontendDist": "../dist",
@@ -83,7 +83,9 @@
     },
     "windows": {
       "nsis": {
-        "installerIcon": "icons/icon.ico"
+        "installerIcon": "icons/icon.ico",
+        "installMode": "perMachine",
+        "installerHooks": "windows/hooks.nsh"
       }
     }
   },

@@ -1,12 +1,14 @@
-import { CircleArrowDown, CloudSlash, Display, TriangleExclamation } from "@gravity-ui/icons";
+import { CircleArrowDown, CloudSlash, Display, ShieldKeyhole, TriangleExclamation } from "@gravity-ui/icons";
 import { Alert, Button, Spinner } from "@heroui/react";
 import { useId, useState, type ReactNode } from "react";
 import {
+  dismissAdminAsk,
   dismissPermissionsBanner,
   openPermissionSettings,
   openSettings,
   refreshLocalInfo,
   refreshPermissions,
+  setAdminRestartOpen,
 } from "../../app/actions";
 import { useApp } from "../../app/store";
 import {
@@ -30,7 +32,8 @@ const MAX_NOTICES = 2;
 /**
  * Compact notices above Home, at most two, most urgent first: the server
  * can't be reached, then (macOS) the screen permissions still missing, then
- * a downloaded update waiting for a restart (which waits its turn when two
+ * a downloaded update waiting for a restart, then (Windows, once) the question
+ * about administrator apps (which wait their turn when two
  * are showing; Settings › About and the gear's dot still say so). Each is
  * one line of title, one short line of detail and its actions; they replace
  * the first-run banner and the offline line under the address field. The
@@ -41,6 +44,7 @@ export function HomeNotices() {
   const offline = useApp((s) => s.localInfo?.status === "offline");
   const missing = useMissingPermissions();
   const update = useUpdateNotice();
+  const askAdmin = useApp((s) => s.admin.ask && !s.adminAskDismissed);
   const [checking, setChecking] = useState(false);
 
   // The user usually comes back from System Settings by focusing the window.
@@ -80,6 +84,19 @@ export function HomeNotices() {
     );
   }
   if (update) notices.push(<UpdateNotice key="update" kind={update} />);
+  // Windows, once: setup asks this too, but an update shows no pages (§5.8).
+  if (askAdmin) {
+    notices.push(
+      <Notice key="admin" status="default" icon={<ShieldKeyhole className="size-4" />} title={t.admin.askTitle} body={t.admin.askBody}>
+        <Button size="sm" variant="ghost" className="rounded-full" onPress={dismissAdminAsk}>
+          {t.admin.notNow}
+        </Button>
+        <Button size="sm" variant="secondary" className="rounded-full" onPress={() => setAdminRestartOpen(true)}>
+          {t.admin.confirmAllow}
+        </Button>
+      </Notice>,
+    );
+  }
 
   return (
     <div role="status" className="home-notices flex flex-col gap-2">
