@@ -369,6 +369,24 @@ export const en = {
     ended: (who: string) => `Session with ${who} ended`,
   },
 
+  /** Windows only: controlling windows that run as administrator (docs/ARCHITECTURE.md §5.8). */
+  admin: {
+    label: "Administrator apps",
+    hintOn: "Others can control apps that run as administrator, such as Windows Terminal (Admin), until you close KOOMPI Remote.",
+    hintAvailable: "Others can't click or type in apps that run as administrator, such as Windows Terminal (Admin), until you restart KOOMPI Remote as administrator.",
+    hintStandard: "Others can't click or type in apps that run as administrator. Sign in to Windows with an administrator account to allow it.",
+    on: "On",
+    off: "Off",
+    /** Host banner button; opens the confirmation. */
+    allow: "Allow administrator apps",
+    confirmTitle: "Restart as administrator?",
+    confirmBody:
+      "The other person can then control everything on this computer, including apps that run as administrator. Only do this for someone you trust.",
+    confirmSteps: "Choose Yes when Windows asks. Any open session ends, so the other person must connect again. Your address stays the same.",
+    confirm: "Restart",
+    declined: "Not restarted: Windows didn't get a Yes",
+  },
+
   /**
    * File transfer (docs/ARCHITECTURE.md §3.1): the Files panel (session dock and
    * host banner), the drop overlay on the remote screen, and toasts. Sizes come
@@ -712,6 +730,7 @@ export const en = {
       save: "Couldn't save",
       savePassword: "Couldn't save the password",
       openSettings: "Couldn't open System Settings",
+      restartAsAdmin: "Couldn't restart as administrator",
       remove: "Couldn't remove it",
       delete: "Couldn't delete it",
       copy: "Couldn't copy",

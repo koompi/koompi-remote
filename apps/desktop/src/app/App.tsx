@@ -4,6 +4,7 @@ import { ContactDialog } from "../features/contacts/ContactDialog";
 import { IncomingRequestDialog } from "../features/incoming/IncomingRequestDialog";
 import { SettingsModal } from "../features/settings/SettingsModal";
 import { ReportProblemDialog } from "../features/problems/ReportProblemDialog";
+import { AdminRestartDialog } from "../features/incoming/AdminRestartDialog";
 import { UnattendedPasswordDialog } from "../features/settings/UnattendedPasswordDialog";
 import { useDesktopWindow } from "../hooks/useDesktopWindow";
 import { useFullscreenSync } from "../hooks/useFullscreenSync";
@@ -99,6 +100,7 @@ export function App() {
       <IncomingRequestDialog />
       <SettingsModal />
       <UnattendedPasswordDialog />
+      <AdminRestartDialog />
       <ReportProblemDialog />
       <ContactDialog />
       <Toast.Provider placement="bottom end" />

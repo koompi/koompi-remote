@@ -96,6 +96,14 @@ export interface RecentSession {
 
 export type PermissionState = "granted" | "denied" | "not_determined" | "not_applicable";
 
+/**
+ * Windows: can others control windows that run as administrator (Windows
+ * Terminal (Admin), an installer)? docs/ARCHITECTURE.md §5.8.
+ * "on": yes. "available": after `restart_as_admin`. "standard_account": no, the
+ * Windows account is not an administrator. "not_applicable": not Windows.
+ */
+export type AdminMode = "not_applicable" | "on" | "available" | "standard_account";
+
 export interface OsPermissions {
   /** macOS Screen Recording (TCC). Required to be controlled. */
   screenRecording: PermissionState;
@@ -402,6 +410,12 @@ export interface Commands {
   get_os_permissions: { args: Record<string, never>; result: OsPermissions };
   /** opens System Settings at the right privacy pane */
   open_os_permission_settings: { args: { kind: keyof OsPermissions }; result: void };
+  get_admin_mode: { args: Record<string, never>; result: AdminMode };
+  /**
+   * Windows, `AdminMode` "available": Windows asks the user, then the app starts
+   * again as administrator (running sessions end). false: the user said No.
+   */
+  restart_as_admin: { args: Record<string, never>; result: boolean };
 
   /** starts an outgoing session; returns immediately with state "connecting" */
   connect: { args: { peerId: PeerIdString; password: string | null }; result: SessionInfo };

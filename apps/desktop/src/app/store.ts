@@ -5,6 +5,7 @@ import type {
   FileTransfer,
   IncomingRequest,
   LocalInfo,
+  AdminMode,
   OsPermissions,
   Quality,
   RecentSession,
@@ -63,6 +64,9 @@ export interface AppState {
   localInfo: LocalInfo | null;
   settings: Settings | null;
   osPermissions: OsPermissions | null;
+  /** Windows: may others control windows that run as administrator? */
+  adminMode: AdminMode;
+  adminRestartOpen: boolean;
   permissionsBannerDismissed: boolean;
 
   /** All known sessions (viewer + host), keyed by sessionId. */
@@ -122,6 +126,8 @@ export const appStore = createStore<AppState>({
   localInfo: null,
   settings: null,
   osPermissions: null,
+  adminMode: "not_applicable",
+  adminRestartOpen: false,
   permissionsBannerDismissed: false,
   sessions: {},
   tabs: [],

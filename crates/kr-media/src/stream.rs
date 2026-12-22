@@ -10,7 +10,7 @@ use tokio::sync::mpsc as tmpsc;
 use tracing::{debug, info, warn};
 
 use crate::MediaError;
-use crate::capture::{Grabbed, Source, Waker, cursor_fraction, now_ms};
+use crate::capture::{Grabbed, Source, Waker, cursor_fraction, now_ms, screen_blocked};
 use crate::display::{DisplayLayout, display_layout, enumerate};
 use crate::encoder::{FrameEncoder, FrameMeta, FrameStats};
 use crate::permissions::screen_recording_granted;
@@ -417,6 +417,15 @@ impl<O: SourceOpener> Worker<O> {
     }
 
     fn fail(&mut self, e: MediaError, immediate: bool) {
+        // Not a broken capture: it works again once the prompt is answered.
+        if screen_blocked() {
+            debug!(error = %e, "Windows shows a protected screen");
+            self.failures = 0;
+            if self.demand {
+                self.send(Err(MediaError::ScreenBlocked));
+            }
+            return;
+        }
         self.failures += 1;
         let report = immediate
             || matches!(e, MediaError::PermissionDenied | MediaError::InvalidDisplay(_))

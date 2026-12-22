@@ -23,6 +23,8 @@ getrandom = "0.4"
 dirs = "7"
 
 [dev-dependencies]
+# Paused clock in the video pump tests.
+tokio = { workspace = true, features = ["test-util"] }
 kr-server = { path = "../kr-server" }
 tracing-subscriber.workspace = true
 # Temporary download folders in the file transfer tests.

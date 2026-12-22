@@ -1,7 +1,7 @@
-import { Comment, Copy, FileArrowUp, FolderOpen, Hand, PersonsLock, PlugConnection } from "@gravity-ui/icons";
+import { Comment, Copy, FileArrowUp, FolderOpen, Hand, PersonsLock, ShieldKeyhole, PlugConnection } from "@gravity-ui/icons";
 import { Badge, Button, Popover, Switch } from "@heroui/react";
 import { useMemo, type ReactNode } from "react";
-import { endHostSession, openChat, updateHostPermissions } from "../../app/actions";
+import { endHostSession, openChat, setAdminRestartOpen, updateHostPermissions } from "../../app/actions";
 import { isBusy, setHostFiles } from "../../app/files";
 import { useApp } from "../../app/store";
 import { useT } from "../../i18n";
@@ -95,6 +95,7 @@ function HostSessionRow({ session }: { session: SessionInfo }) {
   const granted = session.granted ?? { view: true, controlInput: false, clipboard: false, fileTransfer: false };
   const who = session.peerName ?? displayPeerId(session.peerId);
   const unread = useApp((s) => s.unread[session.sessionId] ?? 0);
+  const adminAvailable = useApp((s) => s.adminMode === "available");
   const filesOpen = useApp((s) => s.hostFiles === session.sessionId);
   const busyFiles = useApp((s) => s.transfers[session.sessionId]?.filter(isBusy).length ?? 0);
   const set = (patch: Partial<typeof granted>) => void updateHostPermissions(session.sessionId, { ...granted, ...patch });
@@ -111,7 +112,7 @@ function HostSessionRow({ session }: { session: SessionInfo }) {
           {session.peerOs ? ` · ${session.peerOs}` : ""} · {t.hostBanner.since(clockTime(session.startedMs))}
         </span>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2">
+      <div className="flex max-w-full shrink-0 flex-wrap items-center gap-x-5 gap-y-2">
         <CompactSwitch
           label={t.hostBanner.control}
           icon={<Hand className="size-3.5 text-muted" />}
@@ -131,6 +132,18 @@ function HostSessionRow({ session }: { session: SessionInfo }) {
           isSelected={granted.fileTransfer}
           onChange={(fileTransfer) => set({ fileTransfer })}
         />
+        {/* Windows: administrator windows ignore the helper until the app restarts as administrator (§5.8). */}
+        {adminAvailable && granted.controlInput && (
+          <Button
+            variant="secondary"
+            size="sm"
+            className="h-9 gap-2 rounded-full ps-3.5 pe-4"
+            onPress={() => setAdminRestartOpen(true)}
+          >
+            <ShieldKeyhole className="size-4" />
+            {t.admin.allow}
+          </Button>
+        )}
         {/* The same Files panel as the viewer's dock: send to the helper, see what arrived. */}
         <Popover isOpen={filesOpen} onOpenChange={(open) => setHostFiles(open ? session.sessionId : null)}>
           <Badge.Anchor>

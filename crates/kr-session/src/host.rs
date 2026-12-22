@@ -29,6 +29,8 @@ const HOUSEKEEPING: Duration = Duration::from_millis(250);
 /// Capture errors that persist this long end the session.
 const CAPTURE_GIVE_UP: Duration = Duration::from_secs(10);
 const CAPTURE_RETRY: Duration = Duration::from_millis(100);
+/// While Windows shows a UAC prompt or the lock screen; no limit on how long.
+const BLOCKED_RETRY: Duration = Duration::from_millis(500);
 /// Pings answered per second; more are ignored and don't keep the session alive.
 const PINGS_PER_SEC: u32 = 4;
 /// Display / quality switches (each restarts the capture) per second.
@@ -749,7 +751,8 @@ async fn pump(
     sent: Arc<Counters>,
 ) -> String {
     let mut in_flight: VecDeque<u64> = VecDeque::with_capacity(max_in_flight);
-    let mut failing_since: Option<Instant> = None;
+    let mut failing_since: Option<tokio::time::Instant> = None;
+    let mut blocked = false;
     loop {
         let room = in_flight.len() < max_in_flight;
         tokio::select! {
@@ -774,6 +777,9 @@ async fn pump(
             res = stream.next_frame(), if room => match res {
                 Ok(Some(frame)) => {
                     failing_since = None;
+                    if std::mem::take(&mut blocked) {
+                        info!("the screen can be captured again");
+                    }
                     sent.frames.fetch_add(1, Ordering::Relaxed);
                     sent.bytes.fetch_add(frame_bytes(&frame), Ordering::Relaxed);
                     in_flight.push_back(frame.seq);
@@ -784,8 +790,15 @@ async fn pump(
                     }
                 }
                 Ok(None) => return "The screen capture stopped.".into(),
+                Err(SessionError::ScreenBlocked) => {
+                    failing_since = None;
+                    if !std::mem::replace(&mut blocked, true) {
+                        info!("Windows shows a prompt or the lock screen; waiting for it to close");
+                    }
+                    tokio::time::sleep(BLOCKED_RETRY).await;
+                }
                 Err(e) => {
-                    let since = *failing_since.get_or_insert_with(Instant::now);
+                    let since = *failing_since.get_or_insert_with(tokio::time::Instant::now);
                     if since.elapsed() > CAPTURE_GIVE_UP {
                         return format!("Screen capture failed: {}", error_text(&e));
                     }
@@ -794,5 +807,74 @@ async fn pump(
                 }
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use futures::future::BoxFuture;
+    use kr_proto::session::{VideoCodec, VideoFrame};
+
+    use super::*;
+
+    /// Fails with `error()` until `until`, then delivers one frame.
+    struct Failing {
+        until: tokio::time::Instant,
+        error: fn() -> SessionError,
+        sent: bool,
+    }
+
+    impl FrameStream for Failing {
+        fn next_frame(&mut self) -> BoxFuture<'_, crate::Result<Option<VideoFrame>>> {
+            Box::pin(async move {
+                if tokio::time::Instant::now() < self.until {
+                    return Err((self.error)());
+                }
+                if std::mem::replace(&mut self.sent, true) {
+                    return std::future::pending().await;
+                }
+                Ok(Some(VideoFrame {
+                    seq: 1,
+                    display: 0,
+                    width: 64,
+                    height: 64,
+                    codec: VideoCodec::Jpeg,
+                    keyframe: true,
+                    captured_ms: 0,
+                    rects: Vec::new(),
+                    cursor: None,
+                    cursor_in_frame: false,
+                }))
+            })
+        }
+        fn request_keyframe(&self) {}
+        fn set_quality(&self, _quality: Quality) {}
+        fn select_display(&self, _index: u32) -> crate::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// Runs the pump for `run` of (paused) time: how it ended, and the frames sent.
+    async fn pump_for(run: Duration, fails_for: Duration, error: fn() -> SessionError) -> (Option<String>, u64) {
+        let stream = Failing { until: tokio::time::Instant::now() + fails_for, error, sent: false };
+        let (out, _rx) = Outbox::detached();
+        let (_ctl, ctl_rx) = mpsc::unbounded_channel();
+        let sent = Arc::new(Counters::default());
+        let end = tokio::time::timeout(run, pump(Box::new(stream), out, ctl_rx, 2, sent.clone())).await.ok();
+        (end, sent.frames.load(Ordering::Relaxed))
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_windows_prompt_pauses_the_picture_but_never_ends_the_session() {
+        let hour = Duration::from_secs(3600);
+        let (end, frames) = pump_for(hour * 2, hour, || SessionError::ScreenBlocked).await;
+        assert_eq!((end, frames), (None, 1), "the picture comes back after an hour");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_broken_capture_still_ends_the_session() {
+        let hour = Duration::from_secs(3600);
+        let (end, frames) = pump_for(hour, hour, || SessionError::Media("gone".into())).await;
+        assert_eq!((end.as_deref(), frames), (Some("Screen capture failed: gone"), 0));
     }
 }

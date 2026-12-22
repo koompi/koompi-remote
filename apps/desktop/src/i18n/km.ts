@@ -354,6 +354,23 @@ export const km: Strings = {
     ended: (who) => `វគ្គជាមួយ ${who} បានបញ្ចប់`,
   },
 
+  // REVIEW: new (administrator apps)
+  admin: {
+    label: "កម្មវិធីដែលបើកជា administrator",
+    hintOn: "អ្នកផ្សេងអាចបញ្ជាកម្មវិធីដែលបើកជា administrator ដូចជា Windows Terminal (Admin) រហូតដល់អ្នកបិទ KOOMPI Remote។",
+    hintAvailable: "អ្នកផ្សេងមិនអាចចុច ឬវាយអក្សរក្នុងកម្មវិធីដែលបើកជា administrator ដូចជា Windows Terminal (Admin) បានទេ លុះត្រាតែអ្នកចាប់ផ្ដើម KOOMPI Remote ឡើងវិញជា administrator។",
+    hintStandard: "អ្នកផ្សេងមិនអាចចុច ឬវាយអក្សរក្នុងកម្មវិធីដែលបើកជា administrator បានទេ។ ដើម្បីអនុញ្ញាត សូមចូល Windows ដោយប្រើគណនី administrator។",
+    on: "បើក",
+    off: "បិទ",
+    allow: "អនុញ្ញាតកម្មវិធី administrator",
+    confirmTitle: "ចាប់ផ្ដើមឡើងវិញជា administrator?",
+    confirmBody:
+      "បន្ទាប់មក ម្ខាងទៀតអាចបញ្ជាអ្វីៗទាំងអស់លើកុំព្យូទ័រនេះ រួមទាំងកម្មវិធីដែលបើកជា administrator។ សូមធ្វើបែបនេះសម្រាប់តែមនុស្សដែលអ្នកទុកចិត្តប៉ុណ្ណោះ។",
+    confirmSteps: "ចុច Yes ពេល Windows សួរ។ វគ្គដែលកំពុងបើកនឹងបញ្ចប់ ដូច្នេះម្ខាងទៀតត្រូវភ្ជាប់មកម្ដងទៀត។ លេខសម្គាល់របស់អ្នកនៅដដែល។",
+    confirm: "ចាប់ផ្ដើមឡើងវិញ",
+    declined: "មិនបានចាប់ផ្ដើមឡើងវិញទេ៖ មិនបានចុច Yes ក្នុងផ្ទាំងរបស់ Windows",
+  },
+
   files: {
     title: "ឯកសារ", // REVIEW: new (file transfer)
     buttonLabel: (n) => (n > 0 ? `ឯកសារ (${n} កំពុងដំណើរការ)` : "ឯកសារ"), // REVIEW: new (file transfer)
@@ -667,6 +684,7 @@ export const km: Strings = {
       save: "មិនអាចរក្សាទុកបានទេ",
       savePassword: "មិនអាចរក្សាទុកពាក្យសម្ងាត់បានទេ",
       openSettings: "មិនអាចបើក System Settings បានទេ",
+      restartAsAdmin: "មិនអាចចាប់ផ្ដើមឡើងវិញជា administrator បានទេ", // REVIEW: new (administrator apps)
       remove: "មិនអាចដកចេញបានទេ",
       delete: "មិនអាចលុបបានទេ",
       copy: "មិនអាចចម្លងបានទេ",

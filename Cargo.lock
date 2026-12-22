@@ -2961,7 +2961,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "koompi-remote"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -2990,11 +2990,12 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "kr-cli"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "anyhow",
  "clap",
@@ -3008,7 +3009,7 @@ dependencies = [
 
 [[package]]
 name = "kr-input"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "arboard",
  "enigo",
@@ -3024,7 +3025,7 @@ dependencies = [
 
 [[package]]
 name = "kr-media"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "fast_image_resize",
  "image",
@@ -3042,7 +3043,7 @@ dependencies = [
 
 [[package]]
 name = "kr-net"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "blake3",
  "bytes",
@@ -3063,7 +3064,7 @@ dependencies = [
 
 [[package]]
 name = "kr-proto"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "postcard",
  "serde",
@@ -3072,7 +3073,7 @@ dependencies = [
 
 [[package]]
 name = "kr-server"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "anyhow",
  "blake3",
@@ -3096,7 +3097,7 @@ dependencies = [
 
 [[package]]
 name = "kr-session"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "argon2",
  "dirs",

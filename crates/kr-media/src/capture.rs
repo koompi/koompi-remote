@@ -230,6 +230,33 @@ mod push {
     }
 }
 
+/// Whether Windows shows its secure desktop (UAC prompt, lock or sign-in screen):
+/// capture fails until it closes. Always `false` elsewhere.
+#[cfg(windows)]
+pub(crate) fn screen_blocked() -> bool {
+    use windows_sys::Win32::System::StationsAndDesktops::{
+        CloseDesktop, DESKTOP_READOBJECTS, GetUserObjectInformationW, OpenInputDesktop, UOI_NAME,
+    };
+    // SAFETY: the handle is checked and closed; the buffer's size in bytes is passed.
+    unsafe {
+        let desktop = OpenInputDesktop(0, 0, DESKTOP_READOBJECTS);
+        if desktop.is_null() {
+            return true; // only Windows itself may open the secure desktop
+        }
+        let mut name = [0u16; 64];
+        let size = size_of_val(&name) as u32;
+        let ok = GetUserObjectInformationW(desktop, UOI_NAME, name.as_mut_ptr().cast(), size, std::ptr::null_mut());
+        CloseDesktop(desktop);
+        let len = name.iter().position(|c| *c == 0).unwrap_or(name.len());
+        ok != 0 && !String::from_utf16_lossy(&name[..len]).eq_ignore_ascii_case("Default")
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn screen_blocked() -> bool {
+    false
+}
+
 /// Cursor position as a fraction of `bounds`, if cheaply available and on it.
 pub(crate) fn cursor_fraction(bounds: &DesktopRect) -> Option<(f32, f32)> {
     let (x, y) = cursor::desktop_position()?;

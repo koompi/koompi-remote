@@ -15,6 +15,7 @@ use tauri::{AppHandle, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
+use crate::admin::{self, AdminMode};
 use crate::dto::{
     self, Contact, FileTransfer, InputEvent, LocalInfo, NotificationLabels, Permissions, ProblemDraft, ProblemPreview,
     ProblemSendResult, Quality, RecentSession, SessionInfo, Settings, UpdateErrorCode, UpdateStatus, UsagePreview,
@@ -102,6 +103,40 @@ pub async fn open_os_permission_settings(kind: PermissionKind) -> CmdResult<()> 
     })
     .await
     .map_err(|e| internal("Could not open System Settings", e))?
+}
+
+/// Whether this device lets others control windows that run as administrator (§5.8).
+#[tauri::command]
+pub async fn get_admin_mode() -> CmdResult<AdminMode> {
+    Ok(admin::mode())
+}
+
+/// Windows: start again as administrator after the user agrees in Windows' own
+/// prompt, and end this copy (sessions end with it). `false`: they said No.
+#[tauri::command]
+pub async fn restart_as_admin(app: AppHandle, window: WebviewWindow) -> CmdResult<bool> {
+    const FAILED: &str = "Could not restart as administrator";
+    if admin::mode() != AdminMode::Available {
+        return Err(internal(FAILED, "not available here"));
+    }
+    #[cfg(windows)]
+    let owner = window.hwnd().map_or(0, |hwnd| hwnd.0 as isize);
+    #[cfg(not(windows))]
+    let owner = {
+        let _ = window;
+        0
+    };
+    // Blocks until the user answers.
+    let started = tauri::async_runtime::spawn_blocking(move || admin::start_as_admin(owner))
+        .await
+        .map_err(|e| internal(FAILED, e))?
+        .map_err(|e| internal(FAILED, e))?;
+    if started {
+        log::info!("restarting as administrator");
+        // The new copy waits for this process to end.
+        app.exit(0);
+    }
+    Ok(started)
 }
 
 /// A fixed English message for the UI; the internal detail only goes to the log.

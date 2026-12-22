@@ -143,6 +143,10 @@ pub enum SessionError {
     /// Screen capture failed (permission, display gone, ...).
     #[error("screen capture: {0}")]
     Media(String),
+    /// Windows shows a screen programs cannot capture (a UAC prompt, the lock
+    /// screen). It passes: the session waits instead of ending.
+    #[error("Windows is showing a protected screen")]
+    ScreenBlocked,
     /// Input injection failed.
     #[error("input: {0}")]
     Input(String),

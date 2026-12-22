@@ -11,6 +11,10 @@ pub enum MediaError {
     /// The OS capture API failed.
     #[error("screen capture failed: {0}")]
     Capture(String),
+    /// Windows is showing its secure desktop (a UAC prompt, the lock or sign-in
+    /// screen), which programs cannot capture. Capture resumes when it closes.
+    #[error("Windows is showing a protected screen")]
+    ScreenBlocked,
     /// A frame handed to the encoder was malformed (size/length mismatch).
     #[error("invalid frame: {0}")]
     InvalidFrame(String),

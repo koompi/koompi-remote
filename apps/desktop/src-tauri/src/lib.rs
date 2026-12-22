@@ -11,6 +11,7 @@
 //! * Threads: commands are async (async runtime), the event pump is a task,
 //!   video sinks run on kr-session's tasks; the main thread only runs the UI.
 
+mod admin;
 mod commands;
 mod contacts;
 mod dto;
@@ -41,6 +42,20 @@ const APP_NAME: &str = "KOOMPI Remote";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg_attr(not(windows), allow(unused_mut))]
+    let mut context = tauri::generate_context!();
+    #[cfg(windows)]
+    {
+        admin::wait_for_previous();
+        if admin::is_admin() {
+            // `setup` opens the window instead, with its own WebView2 folder.
+            context.config_mut().app.windows[0].create = false;
+        } else if matches!(platform::profile_from_env(), Ok(None))
+            && admin::hand_over_to_admin_copy(&context.config().identifier)
+        {
+            return;
+        }
+    }
     let mut builder = tauri::Builder::default();
     // One KOOMPI Remote per device: a second start (the desktop icon clicked
     // while the app is minimized, or Windows relaunching it for a chat
@@ -74,6 +89,8 @@ pub fn run() {
             commands::set_unattended_password,
             commands::get_os_permissions,
             commands::open_os_permission_settings,
+            commands::get_admin_mode,
+            commands::restart_as_admin,
             commands::connect,
             commands::disconnect,
             commands::list_sessions,
@@ -107,7 +124,7 @@ pub fn run() {
             commands::preview_problem_report,
             commands::send_problem_report,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building the KOOMPI Remote app");
 
     app.run(|handle, event| {
@@ -213,6 +230,13 @@ fn setup(app: &mut tauri::App) -> Result<(), String> {
         tauri::async_runtime::spawn(events::pump(app.handle().clone(), state, events));
     }
 
+    #[cfg(windows)]
+    if admin::is_admin() {
+        log::info!("running as administrator");
+        admin::accept_second_starts(&app.config().identifier);
+        open_admin_window(app)?;
+    }
+
     if let Some(window) = app.get_webview_window("main") {
         // Where it was closed, fitted to the screen; shows the window (window.rs).
         window::place(&window, &data_dir);
@@ -222,6 +246,18 @@ fn setup(app: &mut tauri::App) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// The main window of an administrator copy. WebView2 cannot share a data folder
+/// between a normal and an administrator browser process, and the old copy's may
+/// still be closing, so this one gets its own (it only holds caches).
+#[cfg(windows)]
+fn open_admin_window(app: &tauri::App) -> Result<(), String> {
+    let folder = app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("admin");
+    tauri::WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])
+        .and_then(|window| window.data_directory(folder).build())
+        .map(|_| ())
+        .map_err(|e| format!("cannot open the window: {e}"))
 }
 
 /// Keep the whole window on screen. The window opens at 1180×760 points, but

@@ -22,6 +22,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   openPermissionSettings,
   refreshPermissions,
+  setAdminRestartOpen,
   setReportProblemOpen,
   setUnattendedDialogOpen,
   setUnattendedPassword,
@@ -37,6 +38,7 @@ import { useCopy } from "../../hooks/useCopy";
 import { LANGUAGE_NAMES, toLanguage, useT, type Strings } from "../../i18n";
 import {
   invoke,
+  type AdminMode,
   type OsPermissions,
   type PermissionState,
   type Quality,
@@ -417,9 +419,16 @@ const STATE_CHIP: Record<PermissionState, { color: "success" | "warning" | "defa
   not_applicable: { color: "default", label: (t) => t.settings.notApplicable },
 };
 
+const ADMIN_HINT: Record<Exclude<AdminMode, "not_applicable">, (t: Strings) => string> = {
+  on: (t) => t.admin.hintOn,
+  available: (t) => t.admin.hintAvailable,
+  standard_account: (t) => t.admin.hintStandard,
+};
+
 export function PermissionsSettings() {
   const t = useT();
   const permissions = useApp((s) => s.osPermissions);
+  const adminMode = useApp((s) => s.adminMode);
   const rows: { kind: keyof OsPermissions; label: string; hint: string }[] = [
     { kind: "screenRecording", label: t.settings.screenRecording, hint: t.settings.screenRecordingHint },
     { kind: "accessibility", label: t.settings.accessibility, hint: t.settings.accessibilityHint },
@@ -445,6 +454,19 @@ export function PermissionsSettings() {
             </SettingRow>
           );
         })}
+        {/* Windows: administrator windows ignore input from a normal program (§5.8). */}
+        {adminMode !== "not_applicable" && (
+          <SettingRow label={t.admin.label} description={ADMIN_HINT[adminMode](t)}>
+            <Chip size="sm" variant="soft" color={adminMode === "on" ? "success" : "default"}>
+              {adminMode === "on" ? t.admin.on : t.admin.off}
+            </Chip>
+            {adminMode === "available" && (
+              <Button size="sm" variant="secondary" onPress={() => setAdminRestartOpen(true)}>
+                {t.admin.confirm}
+              </Button>
+            )}
+          </SettingRow>
+        )}
       </SettingSection>
       <Button size="sm" variant="ghost" className="w-fit" onPress={() => void refreshPermissions()}>
         {t.settings.refresh}

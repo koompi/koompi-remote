@@ -391,6 +391,7 @@ impl ClipboardSync {
 - Capture: macOS ScreenCaptureKit push (CGWindowList polling fallback), Linux X11 poll /
   PipeWire push, Windows GDI poll. Injection: enigo on macOS/Linux, direct `SendInput` on
   Windows. `Injector::spawn` succeeds without permission and retries every 2 s.
+  Windows that run as administrator need the app to run as administrator too (§5.8).
 - Keys map by physical position (`code`); `Text` drops control chars except `\n`/`\t`,
   capped at 4096 chars. Clipboard: 4 MiB text / 8 MiB PNG, content present at start
   is not sent, contents never logged. Accessibility prompt via `kr_media::request_accessibility()`.
@@ -492,7 +493,7 @@ enums to match it.
 
 ### 5.1 Commands
 `get_local_info, get_settings, update_settings, set_unattended_password,
-get_os_permissions, open_os_permission_settings, connect, disconnect,
+get_os_permissions, open_os_permission_settings, get_admin_mode, restart_as_admin, connect, disconnect,
 list_sessions, submit_password, attach_video, send_input, select_display,
 set_session_quality, send_chat, send_clipboard_text, respond_incoming,
 update_session_permissions, list_recent, remove_recent, list_contacts,
@@ -829,6 +830,28 @@ class. Owner decision 2026-12-12. The admin's side and its contract are in the o
   else keeps it for the next try, for up to 30 days, so a wrong address never loses reports: `429`
   and `503` with `Retry-After` in seconds (at most a day) wait that long, across restarts; other
   `5xx`, `401`, `403`, `404`, `415`, a redirect or no answer wait for the next round.
+
+### 5.8 Windows that run as administrator
+Windows drops input that a normal program sends to a window running as administrator (UIPI):
+the helper sees Windows Terminal (Admin) but cannot click or type in it, and `SendInput`
+reports success, so the injector cannot tell. `src-tauri/src/admin.rs` is the way in:
+
+- `get_admin_mode` → `"not_applicable"` (not Windows, or a `KR_PROFILE` instance), `"on"`,
+  `"available"`, or `"standard_account"` (another account's administrator password would start
+  the app with that account's data and another ID, so it is not offered).
+- `restart_as_admin` (from the host banner, or Settings › Permissions, after a confirmation)
+  shows Windows' UAC prompt. No ⇒ `false`, nothing changes. Yes ⇒ this copy ends, sessions
+  with it, and the new one (`--after=<pid>`) waits for it to end, then registers the same ID;
+  the helper connects again. It lasts until the app is closed or updated.
+- The administrator copy has its own WebView2 folder (`<app local data>/admin`). A normal
+  second start cannot open its single-instance mutex, which the plugin mistakes for "nobody
+  runs", so `hand_over_to_admin_copy` passes the arguments on and ends first.
+- While a UAC prompt or the lock screen is up, capture fails. kr-media recognises it
+  (`MediaError::ScreenBlocked`) and the host waits, however long it takes: the helper's picture
+  stands still, then continues in the same session. Other capture errors end it after 10 s.
+- **Still out of reach**: the UAC prompt itself (and the lock and sign-in screens), on Windows'
+  secure desktop. The person at the computer answers it. Reaching it needs a Windows service
+  running as SYSTEM, installed by an administrator.
 
 ## 6. UI specification (apps/desktop/src)
 

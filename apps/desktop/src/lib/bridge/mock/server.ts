@@ -5,6 +5,7 @@ import type {
   Contact,
   IncomingRequest,
   LocalInfo,
+  AdminMode,
   OsPermissions,
   Permissions,
   Quality,
@@ -252,6 +253,14 @@ export class MockServer {
         this.osPermissions = { ...this.osPermissions, [kind]: "granted" };
         save("osPermissions", this.osPermissions);
       }, 1200);
+    },
+
+    // Try the Windows states with localStorage["kr.mock.adminMode"] = '"available"'.
+    get_admin_mode: () => load<AdminMode>("adminMode", () => "not_applicable"),
+    restart_as_admin: () => {
+      save<AdminMode>("adminMode", "on");
+      setTimeout(() => location.reload(), 300);
+      return true;
     },
 
     connect: ({ peerId, password }) => this.connect(peerId, password),

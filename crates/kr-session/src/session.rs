@@ -254,7 +254,7 @@ impl Outbox {
 #[cfg(test)]
 impl Outbox {
     /// An outbox whose queue nobody drains (tests).
-    fn detached() -> (Self, mpsc::Receiver<SessionMsg>) {
+    pub(crate) fn detached() -> (Self, mpsc::Receiver<SessionMsg>) {
         let (tx, rx) = mpsc::channel(OUTBOX_CAPACITY);
         (Self { tx, overflow: Arc::default() }, rx)
     }
