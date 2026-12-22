@@ -1,15 +1,15 @@
 {
-  "version": "0.1.7",
-  "notes": "KOOMPI Remote 0.1.7",
-  "pub_date": "2026-12-22T04:26:51Z",
+  "version": "0.1.8",
+  "notes": "KOOMPI Remote 0.1.8",
+  "pub_date": "2026-12-22T05:22:41Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTeW5MazhHVzcxVFFnSU5RRk9tTkNGeFZ4NlByRm5tWVhJZWJWVFNMbmRnZVZXSFhBSFNTYm8yQ083MWs1ck93UWVsbnFUQlhXQ1dzNkxtYzdmVzU1Q1gwbXlsZGxJbWc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTEzNTkyCWZpbGU6S09PTVBJIFJlbW90ZS5hcHAudGFyLmd6CXZlcnNpb246MC4xLjcKREU4R3c3Zm1oT09kaGpqVkVmQXRpK0YzUXRLL1h1MXpSV1NJeWkycXprYzVFSkt4OU1BRkJqY1c5T2c0eCtYOTF6ZGVINHZUbnRBVDlCK000K2NmQVE9PQo=",
-      "url": "https://github.com/koompi/koompi-remote/releases/download/v0.1.7/KOOMPI_Remote_0.1.7_aarch64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTeW5MazhHVzcxVFpsUXZWNk14V1RlRTNUVk10UzRWcy9ZUEJRUVgreCsyR3IyOW1CcDVhUjN6YmdTU3dpMTFwMTdEbFhycXZHNGdKM0ZXTHhHNld0UkRkKytVZS9vdkEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTE2Mzk5CWZpbGU6S09PTVBJIFJlbW90ZS5hcHAudGFyLmd6CXZlcnNpb246MC4xLjgKOXRaa0J6OWFwSk9JS1p3QmZkTW5GeVZXSzl5MW9OT25QeStjZUN4V2xLUkZCRTh4Y0xqcmZ1NVliY2R4M004bFIwY1BaZFdETWdDVWQxR1RTSXFLQ1E9PQo=",
+      "url": "https://github.com/koompi/koompi-remote/releases/download/v0.1.8/KOOMPI_Remote_0.1.8_aarch64.app.tar.gz"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTeW5MazhHVzcxVGVSelpIeVNjNlBXNXN0UnRhMDlYTlBXb3hRdkdwdkN4clVjRGcrQWZNV1g3UEdraDBQdmlxelRtSStlUVEzb1RiUTZ1djBSZVV1dndoWjZ6dzJOMVFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTEzNTg1CWZpbGU6S09PTVBJIFJlbW90ZV8wLjEuN194NjQtc2V0dXAuZXhlCXZlcnNpb246MC4xLjcKZ0dEYlNSa000Q2ZQSHU0ckxCZWRYWWtxQW5MVHByeCtQSkZBcW5mdzJFdEg3alh1NGU5dXhxTGo5L3lSNGVveVBGWkRvbVd5UlRXOVNHeGdlWFAyQ3c9PQo=",
-      "url": "https://github.com/koompi/koompi-remote/releases/download/v0.1.7/KOOMPI_Remote_0.1.7_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTeW5MazhHVzcxVFdUZ1R1bWpaTzVCUXkwcHVRZkl5cTZrS1lUU0R1ajhyM3FyVXhzbDJHbEFhdmVWcUNzVVRjZTdSbnJGbmlNQXZkZU9CNUt2akxQanE4ZXYraU1tR2drPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTE2OTU0CWZpbGU6S09PTVBJIFJlbW90ZV8wLjEuOF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4xLjgKQS9WNHVJQy91S1dwUjJtK0Z4WTU3bGNuNThSamxqcEUxVDl1YUVjUzZ4YTZsL3dlNCtjWm5oSjMwWURLaklHODlBeGQxZ05hcTk2R3hjVzhXTFJiQlE9PQo=",
+      "url": "https://github.com/koompi/koompi-remote/releases/download/v0.1.8/KOOMPI_Remote_0.1.8_x64-setup.exe"
     }
   }
 }
