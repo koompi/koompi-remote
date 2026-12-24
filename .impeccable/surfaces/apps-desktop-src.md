@@ -39,7 +39,7 @@ hue. Lexend for Latin, Kantumruy Pro for Khmer (line-height 1.8+); IDs in Lexend
 16, buttons pills; shadows only on floating things. Light theme: Canvas #F4F4F1 ground, Paper surfaces,
 Ink #0B1626 / Slate #465161 text, Remote Navy primary; Saffron only on navy-filled elements (host
 banner card, shield chip). Logo: title bar = app icon tile 32 px + REMOTE wordmark drawn in the KOOMPI lettering, both themes (owner decision; Magnific
-lettering traced to vector, never a font); Settings › About shows the official KOOMPI logo + divider + REMOTE (white on dark, Charcoal on light, 24 px minimum); app icon = white KOOMPI star filling an orange #D1450E tile
+lettering traced to vector, never a font); Settings › About shows the official KOOMPI logo + divider + REMOTE (white on dark, Charcoal on light, 24 px minimum); app icon = white KOOMPI star on an orange #D1450E tile (star 56.25% of it)
 (owner, 2026-12-16). Colour lives only inside plates (thumbnails, remote screen).
 
 STORY: On opening, anyone sees they can get help (read out the saffron ID) or help someone (type an

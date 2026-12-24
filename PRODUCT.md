@@ -66,8 +66,8 @@ knows who is connected and what they can do, and can stop it instantly.
 
 - **KOOMPI brand guidelines 1.0 are binding** (owner-supplied 2026-12-10;
   https://claude.ai/artifact/PrrAWLpftRAb9SDvQEh97C; Magnific brand kit "KOOMPI"). KOOMPI is a
-  branded house; never a retyped wordmark. App icon = the white KOOMPI star filling an orange #D1450E
-  tile, the icon every KOOMPI app shares in its own colour (owner, 2026-12-16). KOOMPI Remote full logo (owner decisions 2026-12-10): app icon +
+  branded house; never a retyped wordmark. App icon = the white KOOMPI star on an orange #D1450E
+  tile (the star 56.25 % of it, as KOOMPI's official icon; owner, 2026-12-24), the icon every KOOMPI app shares in its own colour (owner, 2026-12-16). KOOMPI Remote full logo (owner decisions 2026-12-10): app icon +
   "REMOTE" drawn in the KOOMPI wordmark's own lettering (generated with Magnific from the official logo,
   traced to vector; never typed in a font). Title bar = the app icon tile 32 px, then REMOTE at 16 px cap, in both themes; Settings ›
   About shows the official KOOMPI logo + divider + REMOTE, so the master brand appears in the app. Official files and rules: `apps/desktop/src/assets/brand/`.

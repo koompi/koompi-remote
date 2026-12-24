@@ -5,9 +5,9 @@ Source: KOOMPI brand guidelines 1.0 (December 2026). These are KOOMPI's own mark
 - `koompi-logo-charcoal.png`: official full logo, Charcoal #343434, for light grounds. 798×207, star height = image height.
 - `koompi-logo-white.png`: official full logo, white, for Remote Navy, Night and photos.
 - `koompi-star.svg`: the official star vector (currentColor). Never redraw or edit the paths.
-- `koompi-remote-icon.svg`: the KOOMPI Remote app icon: the white KOOMPI star filling an orange tile
-  (#D1450E, shaded #D75B2B to #B83D0C top to bottom; radius 22%, star 85% of the tile), the same at
-  every size. Every KOOMPI app has this icon; only the tile's colour and the name change (owner
+- `koompi-remote-icon.svg`: the KOOMPI Remote app icon: the white KOOMPI star on an orange tile
+  (#D1450E, shaded #D75B2B to #B83D0C top to bottom; radius 22%, star 56.25% of the tile, the space
+  KOOMPI's official icon has; owner decision 2026-12-24, 85% before), the same at every size. Every KOOMPI app has this icon; only the tile's colour and the name change (owner
   decision 2026-12-16; OneLab Control is KOOMPI blue). White on #D1450E is 4.6:1, the 4.5:1 the KOOMPI
   apps list asks for. `koompi-remote-icon-macos.svg` is the same on Apple's icon grid. Both icons and
   the two full logos are written by `scripts/brand.py`, the native icons in `src-tauri/icons/` by

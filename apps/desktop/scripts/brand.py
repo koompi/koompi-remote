@@ -1,9 +1,9 @@
 """KOOMPI Remote brand files: KOOMPI's exact star, white, on an orange tile.
 
-Every KOOMPI app has the same icon: the KOOMPI star filling a rounded tile. Only the tile's colour
-and the name next to it change (product owner, 2026-12-16): OneLab Control is KOOMPI blue,
+Every KOOMPI app has the same icon: the KOOMPI star on a rounded tile, with the space around it that
+KOOMPI's official icon has. Only the tile's colour and the name next to it change (product owner, 2026-12-16): OneLab Control is KOOMPI blue,
 KOOMPI Remote orange. The geometry is OneLab Control's (koompi-lab assets/brand/make.py): the star
-is KOOMPI's own mark rebuilt on its 2040 grid, 872 px wide on the 1024 tile, radius 228. The orange
+is KOOMPI's own mark rebuilt on its 2040 grid, 576 px wide on the 1024 tile, radius 228. The orange
 is #D1450E: white on it reaches 4.6:1, the 4.5:1 the KOOMPI apps list asks of every app's colours.
 Until then the icon was an ivory star on Remote Navy with a Saffron pointer in its centre.
 
@@ -39,7 +39,8 @@ TOP, BOTTOM = mix(ORANGE, "#FFFFFF", 0.12), mix(ORANGE, "#000000", 0.12)
 E, RHO, R = 957, 272, 1478.5  # gap edge, inner corner radius, arc radius
 PETAL = f"M{E} 0V{E - RHO}A{RHO} {RHO} 0 0 1 {E - RHO} {E}H0A{R} {R} 0 0 0 {E} 0Z"
 MIRRORS = ["", "translate(2040 0) scale(-1 1)", "translate(0 2040) scale(1 -1)", "translate(2040 2040) scale(-1 -1)"]
-STAR_SIZE = 872
+# As KOOMPI's official icon: a 72 px star on a 128 px tile, 56.25 % (owner, 2026-12-24; 872, 85 %, before).
+STAR_SIZE = 576
 STAR_TRANSFORM = f"translate({512 - STAR_SIZE / 2:g} {512 - STAR_SIZE / 2:g}) scale({STAR_SIZE / 2040:.6f})"
 TILE_RADIUS = 228
 
