@@ -147,6 +147,10 @@ pub enum SessionError {
     /// screen). It passes: the session waits instead of ending.
     #[error("Windows is showing a protected screen")]
     ScreenBlocked,
+    /// The person at this computer said no to sharing the screen, or stopped it
+    /// (Linux on Wayland, where the desktop asks). Final: the session ends.
+    #[error("{0}")]
+    Refused(String),
     /// Input injection failed.
     #[error("input: {0}")]
     Input(String),

@@ -134,6 +134,8 @@ async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     let data_dir = default_data_dir(cli.profile.as_deref());
     let identity = Arc::new(load_identity(&data_dir)?);
+    #[cfg(target_os = "linux")]
+    kr_media::portal::init(data_dir.clone(), None);
     match cli.command {
         Command::Id => {
             println!("ID:          {}", identity.peer_id().display_grouped());

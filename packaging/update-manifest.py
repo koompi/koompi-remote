@@ -12,6 +12,8 @@ build with the updater key (source packaging/signing-env.sh first):
     windows-x86_64   KOOMPI_Remote_<v>_x64-setup.exe (+ .sig), from
                      packaging/windows/build-in-docker.sh ("KOOMPI Remote_<v>_x64-setup.exe"
                      is renamed too)
+    linux-x86_64     KOOMPI_Remote_<v>_amd64.AppImage (+ .sig), from
+                     packaging/linux/build-in-docker.sh. Only the AppImage updates itself
 
 Every signature is checked before anything is written: it must verify with the public key
 of tauri.conf.json (plugins.updater.pubkey), cover that very file, and name <version> in
@@ -228,6 +230,10 @@ def main(argv=None):
         "windows-x86_64": (
             f"KOOMPI_Remote_{version}_x64-setup.exe",
             [f"KOOMPI Remote_{version}_x64-setup.exe"],
+        ),
+        "linux-x86_64": (
+            f"KOOMPI_Remote_{version}_amd64.AppImage",
+            [f"KOOMPI Remote_{version}_amd64.AppImage"],
         ),
     }
     platforms = {}

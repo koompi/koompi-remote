@@ -47,6 +47,7 @@ import {
   type ThemePref,
   type UsagePreview,
 } from "../../lib/bridge";
+import { isLinux } from "../../lib/platform";
 import { UpdateRow } from "../updates/UpdateRow";
 import { BackdropPicker } from "./BackdropPicker";
 import { SettingRow, SettingSection } from "./SettingRow";
@@ -429,10 +430,15 @@ export function PermissionsSettings() {
   const t = useT();
   const permissions = useApp((s) => s.osPermissions);
   const admin = useApp((s) => s.admin);
-  const rows: { kind: keyof OsPermissions; label: string; hint: string }[] = [
-    { kind: "screenRecording", label: t.settings.screenRecording, hint: t.settings.screenRecordingHint },
-    { kind: "accessibility", label: t.settings.accessibility, hint: t.settings.accessibilityHint },
-  ];
+  // Linux with Wayland asks one question for the screen and the control together.
+  const oneQuestion = isLinux() && !!permissions && permissions.screenRecording !== "not_applicable";
+  const seeOnly = oneQuestion && permissions.screenRecording === "granted" && permissions.accessibility !== "granted";
+  const rows: { kind: keyof OsPermissions; label: string; hint: string }[] = oneQuestion
+    ? [{ kind: "screenRecording", label: t.settings.linuxSharing, hint: t.settings.linuxSharingHint }]
+    : [
+        { kind: "screenRecording", label: t.settings.screenRecording, hint: t.settings.screenRecordingHint },
+        { kind: "accessibility", label: t.settings.accessibility, hint: t.settings.accessibilityHint },
+      ];
 
   return (
     <div className="flex flex-col gap-2">
@@ -443,12 +449,12 @@ export function PermissionsSettings() {
           const chip = STATE_CHIP[state];
           return (
             <SettingRow key={kind} label={label} description={hint}>
-              <Chip size="sm" variant="soft" color={chip.color}>
-                {chip.label(t)}
+              <Chip size="sm" variant="soft" color={seeOnly ? "warning" : chip.color}>
+                {seeOnly ? t.settings.linuxSeeOnly : chip.label(t)}
               </Chip>
-              {state !== "granted" && state !== "not_applicable" && (
+              {(oneQuestion || (state !== "granted" && state !== "not_applicable")) && (
                 <Button size="sm" variant="secondary" onPress={() => void openPermissionSettings(kind)}>
-                  {t.settings.openSettings}
+                  {!oneQuestion ? t.settings.openSettings : state === "granted" ? t.settings.linuxChooseAgain : t.notices.linuxAllow}
                 </Button>
               )}
             </SettingRow>

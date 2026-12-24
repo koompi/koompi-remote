@@ -83,12 +83,16 @@ pub async fn set_unattended_password(
 
 #[tauri::command]
 pub async fn get_os_permissions() -> CmdResult<OsPermissions> {
-    Ok(kr_media::os_permissions())
+    // Linux on Wayland asks the desktop over D-Bus.
+    tauri::async_runtime::spawn_blocking(kr_media::os_permissions)
+        .await
+        .map_err(|e| internal("Could not read the permissions", e))
 }
 
 /// Opens System Settings at the right privacy pane. Asking the OS first
 /// registers the app in that list (and shows the one-time system prompt),
-/// so the user finds it there.
+/// so the user finds it there. Linux on Wayland has no such page: asking is all there
+/// is, and this ends when the user has answered the desktop's question.
 #[tauri::command]
 pub async fn open_os_permission_settings(kind: PermissionKind) -> CmdResult<()> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -98,6 +102,9 @@ pub async fn open_os_permission_settings(kind: PermissionKind) -> CmdResult<()> 
         };
         if granted {
             log::info!("{kind:?} permission already granted");
+        }
+        if cfg!(target_os = "linux") {
+            return Ok(());
         }
         kr_media::open_permission_settings(kind).map_err(user_error)
     })

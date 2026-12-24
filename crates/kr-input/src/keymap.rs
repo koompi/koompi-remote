@@ -461,6 +461,174 @@ pub fn x11_keysym(code: &str) -> Option<u32> {
     Some(k)
 }
 
+/// Linux evdev key code (`KEY_*` in `linux/input-event-codes.h`) for a W3C
+/// `code`. The place of the key on the keyboard: the layout chosen on the
+/// computer decides what it types.
+pub fn evdev_key(code: &str) -> Option<u16> {
+    let k = match code {
+        "Escape" => 1,
+        "Digit1" => 2,
+        "Digit2" => 3,
+        "Digit3" => 4,
+        "Digit4" => 5,
+        "Digit5" => 6,
+        "Digit6" => 7,
+        "Digit7" => 8,
+        "Digit8" => 9,
+        "Digit9" => 10,
+        "Digit0" => 11,
+        "Minus" => 12,
+        "Equal" => 13,
+        "Backspace" => 14,
+        "Tab" => 15,
+        "KeyQ" => 16,
+        "KeyW" => 17,
+        "KeyE" => 18,
+        "KeyR" => 19,
+        "KeyT" => 20,
+        "KeyY" => 21,
+        "KeyU" => 22,
+        "KeyI" => 23,
+        "KeyO" => 24,
+        "KeyP" => 25,
+        "BracketLeft" => 26,
+        "BracketRight" => 27,
+        "Enter" => 28,
+        "ControlLeft" => 29,
+        "KeyA" => 30,
+        "KeyS" => 31,
+        "KeyD" => 32,
+        "KeyF" => 33,
+        "KeyG" => 34,
+        "KeyH" => 35,
+        "KeyJ" => 36,
+        "KeyK" => 37,
+        "KeyL" => 38,
+        "Semicolon" => 39,
+        "Quote" => 40,
+        "Backquote" => 41,
+        "ShiftLeft" => 42,
+        "Backslash" => 43,
+        "KeyZ" => 44,
+        "KeyX" => 45,
+        "KeyC" => 46,
+        "KeyV" => 47,
+        "KeyB" => 48,
+        "KeyN" => 49,
+        "KeyM" => 50,
+        "Comma" => 51,
+        "Period" => 52,
+        "Slash" => 53,
+        "ShiftRight" => 54,
+        "NumpadMultiply" => 55,
+        "AltLeft" => 56,
+        "Space" => 57,
+        "CapsLock" => 58,
+        "F1" => 59,
+        "F2" => 60,
+        "F3" => 61,
+        "F4" => 62,
+        "F5" => 63,
+        "F6" => 64,
+        "F7" => 65,
+        "F8" => 66,
+        "F9" => 67,
+        "F10" => 68,
+        "NumLock" => 69,
+        "ScrollLock" => 70,
+        "Numpad7" => 71,
+        "Numpad8" => 72,
+        "Numpad9" => 73,
+        "NumpadSubtract" => 74,
+        "Numpad4" => 75,
+        "Numpad5" => 76,
+        "Numpad6" => 77,
+        "NumpadAdd" => 78,
+        "Numpad1" => 79,
+        "Numpad2" => 80,
+        "Numpad3" => 81,
+        "Numpad0" => 82,
+        "NumpadDecimal" => 83,
+        "IntlBackslash" => 86,
+        "F11" => 87,
+        "F12" => 88,
+        "IntlRo" => 89,
+        "Convert" => 92,
+        "KanaMode" => 93,
+        "NonConvert" => 94,
+        "NumpadEnter" => 96,
+        "ControlRight" => 97,
+        "NumpadDivide" => 98,
+        "PrintScreen" => 99,
+        "AltRight" => 100,
+        "Home" => 102,
+        "ArrowUp" => 103,
+        "PageUp" => 104,
+        "ArrowLeft" => 105,
+        "ArrowRight" => 106,
+        "End" => 107,
+        "ArrowDown" => 108,
+        "PageDown" => 109,
+        "Insert" => 110,
+        "Delete" => 111,
+        "AudioVolumeMute" | "VolumeMute" => 113,
+        "AudioVolumeDown" | "VolumeDown" => 114,
+        "AudioVolumeUp" | "VolumeUp" => 115,
+        "NumpadEqual" => 117,
+        "Pause" => 119,
+        "NumpadComma" => 121,
+        "Lang1" => 122,
+        "Lang2" => 123,
+        "IntlYen" => 124,
+        "MetaLeft" | "OSLeft" => 125,
+        "MetaRight" | "OSRight" => 126,
+        "ContextMenu" => 127,
+        "BrowserStop" => 128,
+        "Help" => 138,
+        "LaunchApp2" => 140,
+        "LaunchMail" => 155,
+        "BrowserFavorites" => 156,
+        "LaunchApp1" => 157,
+        "BrowserBack" => 158,
+        "BrowserForward" => 159,
+        "Eject" => 161,
+        "MediaTrackNext" => 163,
+        "MediaPlayPause" => 164,
+        "MediaTrackPrevious" => 165,
+        "MediaStop" => 166,
+        "BrowserHome" => 172,
+        "BrowserRefresh" => 173,
+        "F13" => 183,
+        "F14" => 184,
+        "F15" => 185,
+        "F16" => 186,
+        "F17" => 187,
+        "F18" => 188,
+        "F19" => 189,
+        "F20" => 190,
+        "F21" => 191,
+        "F22" => 192,
+        "F23" => 193,
+        "F24" => 194,
+        "BrowserSearch" => 217,
+        "MediaSelect" | "LaunchMediaPlayer" => 226,
+        _ => return None,
+    };
+    Some(k)
+}
+
+/// X11 keysym that types `c`: Latin-1 as itself, the rest as Unicode keysyms.
+/// `None` for control characters other than Enter and Tab.
+pub fn char_keysym(c: char) -> Option<u32> {
+    match c {
+        '\n' => Some(0xFF0D),
+        '\t' => Some(0xFF09),
+        ' '..='~' | '\u{A0}'..='\u{FF}' => Some(c as u32),
+        c if c.is_control() => None,
+        c => Some(0x0100_0000 + c as u32),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
@@ -548,6 +716,54 @@ mod tests {
                 assert!(ok, "mac keycode {c:#x} used by {prev} and {k}");
             }
         }
+    }
+
+    #[test]
+    fn evdev_table_complete_and_unique() {
+        let mut keys = us_keyboard();
+        keys.extend((13..=24).map(|n| format!("F{n}")));
+        let mut seen: HashMap<u16, String> = HashMap::new();
+        for k in &keys {
+            let v = evdev_key(k).unwrap_or_else(|| panic!("evdev: {k} unmapped"));
+            if let Some(prev) = seen.insert(v, k.clone()) {
+                panic!("evdev code {v} used by {prev} and {k}");
+            }
+        }
+    }
+
+    /// The kernel numbered the main keys after the same PC scan codes Windows uses.
+    #[test]
+    fn evdev_codes_follow_the_scan_codes() {
+        for k in us_keyboard() {
+            if let Some(WinKey::Scan { code, extended: false }) = windows_key(&k)
+                && code <= 0x58
+            {
+                assert_eq!(evdev_key(&k), Some(code as u16), "{k}");
+            }
+        }
+    }
+
+    #[test]
+    fn evdev_spot_checks() {
+        // Values from <linux/input-event-codes.h>.
+        assert_eq!(evdev_key("KeyA"), Some(30));
+        assert_eq!(evdev_key("NumLock"), Some(69));
+        assert_eq!(evdev_key("ControlRight"), Some(97));
+        assert_eq!(evdev_key("ArrowDown"), Some(108));
+        assert_eq!(evdev_key("Delete"), Some(111));
+        assert_eq!(evdev_key("MetaLeft"), Some(125));
+        assert_eq!(evdev_key("Fn"), None);
+        assert_eq!(evdev_key(""), None);
+    }
+
+    #[test]
+    fn characters_become_keysyms() {
+        assert_eq!(char_keysym('a'), Some(0x61));
+        assert_eq!(char_keysym('é'), Some(0xE9));
+        assert_eq!(char_keysym('ក'), Some(0x0100_1780));
+        assert_eq!(char_keysym('\n'), Some(0xFF0D));
+        assert_eq!(char_keysym('\u{7}'), None);
+        assert_eq!(char_keysym('\u{85}'), None);
     }
 
     #[test]

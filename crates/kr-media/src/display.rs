@@ -9,7 +9,8 @@ use crate::MediaError;
 /// input injection works in:
 /// - macOS: points (logical), origin = top-left of the main display;
 /// - Windows: physical pixels of the virtual desktop;
-/// - Linux/X11: root-window pixels.
+/// - Linux/X11: root-window pixels;
+/// - Linux/Wayland: the desktop's own units, before scaling to pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DesktopRect {
     /// Left edge.
@@ -138,6 +139,10 @@ pub(crate) fn enumerate() -> Result<Vec<(xcap::Monitor, DisplayLayout)>, MediaEr
 /// Display geometry in protocol index order, without names (cheap; used by
 /// kr-input on every coordinate mapping refresh).
 pub fn display_layout() -> Result<Vec<DisplayLayout>, MediaError> {
+    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+    if crate::portal::supported() {
+        return Ok(wayland_layouts());
+    }
     Ok(enumerate()?.into_iter().map(|(_, l)| l).collect())
 }
 
@@ -147,6 +152,10 @@ pub fn display_layout() -> Result<Vec<DisplayLayout>, MediaError> {
 /// On macOS, human-readable names come from `NSScreen`, which is only queried
 /// when called on the main thread; elsewhere a generic name is used.
 pub fn list_displays() -> Result<Vec<DisplayInfo>, MediaError> {
+    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+    if crate::portal::supported() {
+        return Ok(wayland_layouts().iter().map(generic_info).collect());
+    }
     Ok(enumerate()?
         .into_iter()
         .map(|(m, l)| DisplayInfo {
@@ -158,6 +167,31 @@ pub fn list_displays() -> Result<Vec<DisplayInfo>, MediaError> {
             primary: l.primary,
         })
         .collect())
+}
+
+/// Wayland: the screens the user shares. Before they have chosen, one screen
+/// whose size isn't known yet; the list is read again with the first picture.
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+fn wayland_layouts() -> Vec<DisplayLayout> {
+    match crate::portal::current() {
+        Some(session) => session.layouts(),
+        None => {
+            let raw = RawDisplay { id: 0, x: 0, y: 0, width: 1920, height: 1080, scale: 1.0, primary: true };
+            vec![layout_from_raw(0, &raw)]
+        }
+    }
+}
+
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+fn generic_info(l: &DisplayLayout) -> DisplayInfo {
+    DisplayInfo {
+        index: l.index,
+        name: format!("Display {}", l.index + 1),
+        width: l.pixel_width,
+        height: l.pixel_height,
+        scale_milli: 1000,
+        primary: l.primary,
+    }
 }
 
 fn display_name(m: &xcap::Monitor, l: &DisplayLayout) -> String {

@@ -31,26 +31,29 @@ unset KR_PROBLEMS_URL                # the same for problem reports (Report a Pr
 # linker's signature macOS calls a downloaded copy "damaged" and offers no Open Anyway.
 codesign --verify --deep --strict "target/release/bundle/macos/KOOMPI Remote.app"
 packaging/windows/build-in-docker.sh   # Windows: setup .exe + .sig in packaging/windows/out
+packaging/linux/build-in-docker.sh     # Linux: .AppImage + .sig in packaging/linux/out
 
 mkdir -p "$out"
 cp "target/release/bundle/macos/KOOMPI Remote.app.tar.gz"{,.sig} "$out/"
 cp "target/release/bundle/dmg/KOOMPI Remote_${v}_aarch64.dmg" "$out/KOOMPI_Remote_${v}_aarch64.dmg"
 cp "packaging/windows/out/KOOMPI_Remote_${v}_x64-setup.exe"{,.sig} "$out/"
+cp "packaging/linux/out/KOOMPI_Remote_${v}_amd64.AppImage"{,.sig} "$out/"
 
 # Renames the Mac archive to KOOMPI_Remote_X.Y.Z_aarch64.app.tar.gz, verifies every
 # signature against tauri.conf.json's key and version, writes updates/latest.json.
 python3 packaging/update-manifest.py "$v" "$out"
 
 (cd "$out" && shasum -a 256 KOOMPI_Remote_${v}_aarch64.dmg KOOMPI_Remote_${v}_x64-setup.exe \
-  KOOMPI_Remote_${v}_aarch64.app.tar.gz > SHA256SUMS.txt)
+  KOOMPI_Remote_${v}_amd64.AppImage KOOMPI_Remote_${v}_aarch64.app.tar.gz > SHA256SUMS.txt)
 gh release create "v$v" --prerelease --title "KOOMPI Remote $v" \
   "$out/KOOMPI_Remote_${v}_aarch64.dmg" "$out/KOOMPI_Remote_${v}_x64-setup.exe" \
+  "$out/KOOMPI_Remote_${v}_amd64.AppImage" \
   "$out/KOOMPI_Remote_${v}_aarch64.app.tar.gz" "$out/SHA256SUMS.txt"
 ```
 
 Then:
 
-1. Test the release: install the `.dmg` and the setup by hand; check that every `url` in
+1. Test the release: install the `.dmg` and the setup, and run the AppImage, by hand; check that every `url` in
    `updates/latest.json` downloads (`curl -sIL <url> | grep -i '^HTTP'`).
 2. Commit `updates/latest.json` and push it to `main`. Apps that read it (0.1.5, and newer
    ones while the admin can't be reached) find the update at their next check (10 s after
@@ -82,7 +85,7 @@ Notes:
   updater signatures: its installers are for testing, never for the manifest.
 - Without the key in the environment, `build-in-docker.sh` builds an unsigned setup and
   removes any older `.sig` next to it; `update-manifest.py` then refuses that setup.
-- `update-manifest.py` needs both platforms; `--partial` leaves one out, but the users on
+- `update-manifest.py` needs all three platforms; `--partial` leaves one out, but the users on
   the missing platform then get an update error instead of "up to date".
 - 0.1.5 is the first version with the updater: earlier versions are updated by hand once.
   Until `updates/latest.json` exists on `main`, each check of an installed 0.1.5 ends in

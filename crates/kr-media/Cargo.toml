@@ -20,6 +20,16 @@ fast_image_resize = "6.2"
 # Pure-Rust baseline JPEG encoder (AVX2 fast path on x86 with `simd`).
 jpeg-encoder = { version = "0.7.1", features = ["simd"] }
 
+# Wayland: the screen, mouse and keyboard through the desktop's portal (src/portal.rs) and the
+# picture from PipeWire (src/pipewire_stream.rs). The same crates and versions xcap uses.
+[target.'cfg(all(target_os = "linux", not(target_env = "ohos")))'.dependencies]
+ashpd = { version = "0.14", default-features = false, features = ["async-io", "remote_desktop", "screencast"] }
+async-io = "2.6"
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false, features = ["std", "async-await-macro"] }
+pipewire = "0.10"
+pollster = "1.0"
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",

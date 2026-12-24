@@ -26,6 +26,11 @@ export function applyPlatform(...hints: string[]) {
   }
 }
 
+/** Whether this computer runs Linux, as last set by `applyPlatform`. */
+export function isLinux(): boolean {
+  return document.documentElement.dataset.platform === "linux";
+}
+
 /**
  * Sets `<html data-shell="tauri">` inside the desktop app (absent in the
  * browser mock). With data-platform="macos" it gives the title strip room for

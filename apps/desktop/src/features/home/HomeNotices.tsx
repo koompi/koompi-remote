@@ -20,6 +20,7 @@ import {
 } from "../../app/updates";
 import { useWindowFocus } from "../../hooks/useWindowFocus";
 import { useT } from "../../i18n";
+import { isLinux } from "../../lib/platform";
 import { RestartButton } from "../updates/RestartButton";
 import { useMissingPermissions } from "./notices";
 
@@ -31,7 +32,7 @@ const MAX_NOTICES = 2;
 
 /**
  * Compact notices above Home, at most two, most urgent first: the server
- * can't be reached, then (macOS) the screen permissions still missing, then
+ * can't be reached, then (macOS, Linux with Wayland) the screen permissions still missing, then
  * a downloaded update waiting for a restart, then (Windows, once) the question
  * about administrator apps (which wait their turn when two
  * are showing; Settings › About and the gear's dot still say so). Each is
@@ -57,6 +58,14 @@ export function HomeNotices() {
   };
 
   const names = missing.map((kind) => t.notices[kind]).join(t.notices.and);
+  // Linux with Wayland: the desktop asks one question, and may allow seeing without control.
+  const linux = isLinux();
+  const seeOnly = linux && !missing.includes("screenRecording");
+  const permissionsNotice = linux
+    ? seeOnly
+      ? { title: t.notices.linuxSeeOnlyTitle, body: t.notices.linuxSeeOnlyBody }
+      : { title: t.notices.linuxTitle, body: t.notices.linuxBody }
+    : { title: t.notices.permissionsTitle, body: t.notices.permissionsBody(names) };
 
   const notices: ReactNode[] = [];
   if (offline) {
@@ -73,12 +82,12 @@ export function HomeNotices() {
   }
   if (missing.length > 0) {
     notices.push(
-      <Notice key="permissions" icon={<Display className="size-4" />} title={t.notices.permissionsTitle} body={t.notices.permissionsBody(names)}>
+      <Notice key="permissions" icon={<Display className="size-4" />} {...permissionsNotice}>
         <Button size="sm" variant="ghost" className="rounded-full" onPress={dismissPermissionsBanner}>
           {t.notices.later}
         </Button>
         <Button size="sm" variant="secondary" className="rounded-full" onPress={() => void openPermissionSettings(missing[0])}>
-          {t.notices.openSettings}
+          {linux ? t.notices.linuxAllow : t.notices.openSettings}
         </Button>
       </Notice>,
     );

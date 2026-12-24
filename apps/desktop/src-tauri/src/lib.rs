@@ -12,6 +12,7 @@
 //!   video sinks run on kr-session's tasks; the main thread only runs the UI.
 
 mod admin;
+mod appimage;
 mod commands;
 mod contacts;
 mod dto;
@@ -200,6 +201,13 @@ fn setup(app: &mut tauri::App) -> Result<(), String> {
     let identity = Identity::load_or_create(&data_dir.join("identity.key"))
         .map_err(|e| format!("cannot load the device identity in {}: {e}", data_dir.display()))?;
     let identity = Arc::new(identity);
+    // Linux on Wayland: remember that the user allowed sharing the screen.
+    #[cfg(target_os = "linux")]
+    {
+        let id = app.config().identifier.clone();
+        appimage::add_to_menu(&id);
+        kr_media::portal::init(data_dir.clone(), Some(id));
+    }
     log::info!("data dir {} (profile {:?}), device {}", data_dir.display(), profile, identity.peer_id());
 
     let stores = Stores::open(&data_dir);

@@ -78,16 +78,67 @@ impl FrameSource for OsSource {
         cursor_fraction(&self.layout.bounds)
     }
     fn cursor_in_frame(&self) -> bool {
-        // Only the macOS ScreenCaptureKit push path is configured with captures_cursor(true).
+        #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+        if matches!(self.source, Source::Portal(_)) {
+            return true; // asked for with CursorMode::EMBEDDED
+        }
+        // Besides that, only the macOS ScreenCaptureKit push path is configured with captures_cursor(true).
         cfg!(target_os = "macos") && self.source.is_push()
     }
 }
 
-struct OsOpener;
+struct OsOpener {
+    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+    portal: PortalHold,
+}
+
+/// The portal session this stream uses. Held while streaming, also between two
+/// displays or qualities: letting go would close it and ask the user again.
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+struct PortalHold {
+    cancel: crate::portal::Cancel,
+    session: Option<Arc<crate::portal::PortalSession>>,
+    refused: Option<&'static str>,
+}
+
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+impl PortalHold {
+    fn session(&mut self) -> Result<Arc<crate::portal::PortalSession>, MediaError> {
+        if let Some(why) = self.refused {
+            return Err(MediaError::Refused(why));
+        }
+        let result = match &self.session {
+            Some(s) if s.is_closed() => Err(MediaError::Refused(crate::portal::STOPPED)),
+            Some(s) => return Ok(s.clone()),
+            None => crate::portal::open(&self.cancel),
+        };
+        match &result {
+            Ok(s) => self.session = Some(s.clone()),
+            Err(MediaError::Refused(why)) => self.refused = Some(why),
+            Err(_) => {}
+        }
+        result
+    }
+
+    fn open(&mut self, display: u32, fps: u32, wake: Waker) -> Result<OsSource, MediaError> {
+        let session = self.session()?;
+        let stream = session.stream(display).ok_or(MediaError::InvalidDisplay(display))?;
+        let layout =
+            session.layouts().into_iter().find(|l| l.index == display).ok_or(MediaError::InvalidDisplay(display))?;
+        let source = crate::pipewire_stream::PipewireStream::open(session.clone(), stream.node, fps, wake)?;
+        let index = display;
+        info!(index, node = stream.node, "capture source opened through the desktop portal");
+        Ok(OsSource { source: Source::Portal(source), layout })
+    }
+}
 
 impl SourceOpener for OsOpener {
     type Source = OsSource;
     fn open(&mut self, display: u32, preset: &QualityPreset, fps: u32, wake: Waker) -> Result<OsSource, MediaError> {
+        #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+        if crate::portal::supported() {
+            return self.portal.open(display, fps, wake);
+        }
         let (monitor, layout) = enumerate()?
             .into_iter()
             .find(|(_, l)| l.index == display)
@@ -129,6 +180,9 @@ pub struct VideoStream {
     demand_outstanding: bool,
     shared: Arc<Shared>,
     display_count: DisplayCount,
+    /// Dropped with the stream: takes an unanswered question off the screen.
+    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+    _asking: Option<crate::portal::CancelGuard>,
 }
 
 /// Start streaming `cfg.display` on a dedicated capture thread.
@@ -140,7 +194,16 @@ pub fn start_stream(cfg: StreamConfig) -> Result<VideoStream, MediaError> {
     if !screen_recording_granted() {
         return Err(MediaError::PermissionDenied);
     }
-    start_with(cfg, || OsOpener, os_display_count)
+    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+    {
+        let (guard, cancel) = crate::portal::cancel_pair();
+        let portal = PortalHold { cancel, session: None, refused: None };
+        let mut stream = start_with(cfg, || OsOpener { portal }, os_display_count)?;
+        stream._asking = Some(guard);
+        Ok(stream)
+    }
+    #[cfg(not(all(target_os = "linux", not(target_env = "ohos"))))]
+    start_with(cfg, || OsOpener {}, os_display_count)
 }
 
 /// `make_opener` runs on the capture thread (OS capture objects are not `Send`).
@@ -162,7 +225,15 @@ where
         .name("kr-capture".into())
         .spawn(move || Worker::new(cfg, make_opener(), cmd_rx, wake_tx, frame_tx, worker_shared).run())?;
     info!(display = cfg.display, quality = ?cfg.quality, "video stream started");
-    Ok(VideoStream { cmd: cmd_tx, frames: frame_rx, demand_outstanding: false, shared, display_count })
+    Ok(VideoStream {
+        cmd: cmd_tx,
+        frames: frame_rx,
+        demand_outstanding: false,
+        shared,
+        display_count,
+        #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+        _asking: None,
+    })
 }
 
 impl VideoStream {
@@ -428,7 +499,7 @@ impl<O: SourceOpener> Worker<O> {
         }
         self.failures += 1;
         let report = immediate
-            || matches!(e, MediaError::PermissionDenied | MediaError::InvalidDisplay(_))
+            || matches!(e, MediaError::PermissionDenied | MediaError::InvalidDisplay(_) | MediaError::Refused(_))
             || self.failures >= REPORT_AFTER_FAILURES;
         if report && self.demand {
             warn!(error = %e, "reporting capture error to consumer");

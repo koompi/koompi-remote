@@ -23,6 +23,7 @@ fn media_error(e: MediaError) -> SessionError {
         ),
         MediaError::InvalidDisplay(i) => SessionError::Media(format!("display {i} does not exist")),
         MediaError::ScreenBlocked => SessionError::ScreenBlocked,
+        MediaError::Refused(why) => SessionError::Refused(why.into()),
         other => SessionError::Media(other.to_string()),
     }
 }

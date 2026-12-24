@@ -1,4 +1,5 @@
-//! OS privacy permissions needed to be controlled (macOS TCC).
+//! OS privacy permissions needed to be controlled: macOS TCC, and on Linux with
+//! Wayland the desktop's one question about sharing the screen (`portal.rs`).
 
 use serde::{Deserialize, Serialize};
 
@@ -16,7 +17,7 @@ pub enum PermissionState {
     Denied,
     /// Never asked (not reported by macOS today, see `Denied`).
     NotDetermined,
-    /// The OS has no such permission (Windows, Linux).
+    /// The OS has no such permission (Windows, Linux with X11).
     NotApplicable,
 }
 
@@ -24,7 +25,8 @@ pub enum PermissionState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OsPermissions {
-    /// Needed to capture the screen.
+    /// Needed to capture the screen. On Wayland the desktop asks one question for
+    /// this and for control; `accessibility` says whether control was allowed.
     pub screen_recording: PermissionState,
     /// Needed to inject mouse/keyboard input.
     pub accessibility: PermissionState,
@@ -49,7 +51,8 @@ pub fn os_permissions() -> OsPermissions {
 /// Ask the OS for Screen Recording access. On macOS this shows the system
 /// prompt the first time (later calls only return the state; the user must use
 /// System Settings, see [`open_permission_settings`]). Returns whether access
-/// is granted now. Always `true` on other platforms.
+/// is granted now. On Wayland the desktop asks which screen to share, and this
+/// waits for the answer: call it off the main thread. Always `true` elsewhere.
 pub fn request_screen_recording() -> bool {
     imp::request_screen_recording()
 }
@@ -189,6 +192,17 @@ mod imp {
     use super::{OsPermissions, PermissionState};
 
     pub(super) fn os_permissions() -> OsPermissions {
+        #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+        if crate::portal::supported() && crate::portal::remembers() {
+            let state = |allowed| if allowed { PermissionState::Granted } else { PermissionState::Denied };
+            return match crate::portal::remembered() {
+                Some(r) => OsPermissions { screen_recording: PermissionState::Granted, accessibility: state(r.control) },
+                None => OsPermissions {
+                    screen_recording: PermissionState::NotDetermined,
+                    accessibility: PermissionState::NotDetermined,
+                },
+            };
+        }
         OsPermissions {
             screen_recording: PermissionState::NotApplicable,
             accessibility: PermissionState::NotApplicable,
@@ -200,6 +214,10 @@ mod imp {
     }
 
     pub(super) fn request_screen_recording() -> bool {
+        #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+        if crate::portal::supported() {
+            return crate::portal::request();
+        }
         true
     }
 
@@ -243,7 +261,7 @@ mod tests {
     #[test]
     fn querying_permissions_does_not_panic() {
         let p = os_permissions();
-        if !cfg!(target_os = "macos") {
+        if cfg!(windows) {
             assert_eq!(p.screen_recording, PermissionState::NotApplicable);
         }
     }

@@ -58,6 +58,10 @@ mod encode;
 mod encoder;
 mod error;
 mod permissions;
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+mod pipewire_stream;
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+pub mod portal;
 mod quality;
 mod scale;
 mod stream;

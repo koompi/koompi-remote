@@ -1,7 +1,8 @@
 //! OS capture sources and cursor position.
 //!
 //! Two kinds of sources:
-//! - **Push** (macOS ScreenCaptureKit, Linux Wayland PipeWire): the OS delivers
+//! - **Push** (macOS ScreenCaptureKit, Linux Wayland PipeWire through the
+//!   desktop portal, see `portal.rs`): the OS delivers
 //!   a frame only when the screen changed; a forwarder thread keeps the newest
 //!   one in a single slot (latest wins), so an idle screen costs nothing.
 //! - **Poll** (Windows GDI, X11 `GetImage`, and the macOS fallback): one OS
@@ -65,6 +66,8 @@ pub(crate) enum Source {
     Poll { monitor: xcap::Monitor },
     #[cfg(any(target_os = "macos", all(target_os = "linux", not(target_env = "ohos"))))]
     Push(push::PushSource),
+    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+    Portal(crate::pipewire_stream::PipewireStream),
 }
 
 impl Source {
@@ -93,7 +96,8 @@ impl Source {
         #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
         {
             let _ = preset;
-            if is_wayland() {
+            // Wayland without the RemoteDesktop portal (Sway, Hyprland): view only.
+            if crate::portal::is_wayland() {
                 match push::PushSource::open(&monitor, fps, false, wake) {
                     Ok(p) => return Ok(Source::Push(p)),
                     Err(e) => tracing::warn!(error = %e, "PipeWire screencast failed, falling back to polling"),
@@ -114,18 +118,14 @@ impl Source {
             Source::Poll { monitor } => grab_monitor(monitor).map(Some),
             #[cfg(any(target_os = "macos", all(target_os = "linux", not(target_env = "ohos"))))]
             Source::Push(p) => p.take(),
+            #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+            Source::Portal(p) => p.take(),
         }
     }
 
     pub(crate) fn is_push(&self) -> bool {
         !matches!(self, Source::Poll { .. })
     }
-}
-
-#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
-fn is_wayland() -> bool {
-    std::env::var_os("WAYLAND_DISPLAY").is_some()
-        || std::env::var("XDG_SESSION_TYPE").map(|v| v.eq_ignore_ascii_case("wayland")).unwrap_or(false)
 }
 
 #[cfg(any(target_os = "macos", all(target_os = "linux", not(target_env = "ohos"))))]
@@ -315,7 +315,8 @@ mod cursor {
 
 #[cfg(not(any(target_os = "macos", windows)))]
 mod cursor {
-    /// Not implemented on Linux yet (would need an extra X11/portal round trip).
+    /// Not implemented on X11 yet (would need an extra round trip). On Wayland
+    /// the portal's picture already has the cursor in it.
     pub(super) fn desktop_position() -> Option<(f64, f64)> {
         None
     }

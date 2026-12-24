@@ -25,6 +25,11 @@ enigo = { version = "0.6.1", features = ["platform_specific"] }
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSPasteboard"] }
 
+# Copy and paste with programs that don't use X11. Without it only text copied in X11 programs
+# is seen on Wayland.
+[target.'cfg(all(target_os = "linux", not(target_env = "ohos")))'.dependencies]
+arboard = { version = "3.7", features = ["wayland-data-control"] }
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
@@ -35,3 +40,4 @@ windows-sys = { version = "0.61", features = [
 
 [dev-dependencies]
 tokio = { workspace = true }
+tracing-subscriber = { workspace = true }

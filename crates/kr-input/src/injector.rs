@@ -439,6 +439,9 @@ impl Injector {
     /// first event (and retried every 2 s if, e.g., macOS Accessibility
     /// permission is missing), so this only fails if the thread cannot start.
     pub fn spawn() -> Result<Self, InputError> {
+        #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
+        return Self::spawn_with(Box::new(crate::linux::open), Box::new(crate::linux::layouts));
+        #[cfg(not(all(target_os = "linux", not(target_env = "ohos"))))]
         Self::spawn_with(Box::new(platform::open), Box::new(kr_media::display_layout))
     }
 
@@ -545,8 +548,9 @@ fn run<B: Backend>(mut core: Core<B>, shared: &Shared) {
 // ---------------------------------------------------------------------------
 
 #[cfg(not(windows))]
-mod platform {
-    //! macOS (CGEvent) and Linux/X11 (XTest) through enigo.
+pub(crate) mod platform {
+    //! macOS (CGEvent) and Linux/X11 (XTest) through enigo. On Linux
+    //! `crate::linux` chooses between this and the desktop portal.
 
     use enigo::{Axis, Button, Coordinate, Direction, Enigo, Keyboard, Mouse, NewConError, Settings};
     use kr_media::DesktopRect;

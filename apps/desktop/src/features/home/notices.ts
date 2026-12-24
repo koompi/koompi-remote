@@ -5,8 +5,9 @@ const needsAction = (state: PermissionState | undefined) => state === "denied" |
 const KINDS = ["screenRecording", "accessibility"] as const satisfies readonly (keyof OsPermissions)[];
 
 /**
- * The macOS permissions still missing, while their notice is showing
- * (empty once granted, after "Later", and on Windows and Linux, where Rust
+ * The macOS permissions still missing, or on Linux with Wayland the desktop's
+ * one question about sharing the screen, while their notice is showing (empty
+ * once granted, after "Later", and on Windows and Linux with X11, where Rust
  * reports them as not applicable).
  */
 export function useMissingPermissions(): (keyof OsPermissions)[] {

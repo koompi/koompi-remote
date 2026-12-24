@@ -18,6 +18,7 @@ import {
   type Unlisten,
 } from "../lib/bridge";
 import { clockTime, displayPeerId } from "../lib/format";
+import { isLinux } from "../lib/platform";
 import type { ScaleMode } from "../lib/video/geometry";
 import { rememberError } from "./errorLog";
 import { ADMIN_ASK_KEY, HOME_TAB, appStore, omit, type DevicesTab, type DockPanel, type SessionView, type SettingsTab } from "./store";
@@ -95,6 +96,11 @@ export async function bootstrap(): Promise<Unlisten> {
     listen("session-stats", (stats) => {
       if (dismissed.has(stats.sessionId)) return;
       set((s) => ({ stats: { ...s.stats, [stats.sessionId]: stats } }));
+      // Linux asks about the screen when somebody connects, so the answer comes
+      // during a session: the notice on Home must not keep asking for it.
+      const { osPermissions, sessions } = get();
+      const unanswered = osPermissions?.screenRecording === "not_determined";
+      if (unanswered && isLinux() && sessions[stats.sessionId]?.role === "host") void refreshPermissions();
     }),
     listen("session-chat", onChat),
     listen("open-chat", ({ sessionId }) => {
@@ -172,6 +178,7 @@ function onSessionUpdated(info: SessionInfo) {
       // Over for good: Rust's late `file-transfer` failures (connection_lost)
       // for it are covered by the "session ended" toast below.
       dismissed.add(info.sessionId);
+      if (isLinux()) void refreshPermissions();
       set((s) => ({
         sessions: omit(s.sessions, info.sessionId),
         chat: omit(s.chat, info.sessionId),

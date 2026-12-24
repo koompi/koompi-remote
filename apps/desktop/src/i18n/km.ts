@@ -189,6 +189,11 @@ export const km: Strings = {
     permissionsBody: (names) => `សូមបើក ${names}។`,
     and: " និង ",
     openSettings: "បើក System Settings",
+    linuxTitle: "អនុញ្ញាតឱ្យចែករំលែកអេក្រង់លើកុំព្យូទ័រនេះ", // REVIEW: new (Linux)
+    linuxBody: "កុំព្យូទ័រនឹងសួរតែម្ដង។ សូមជ្រើសរើសអេក្រង់របស់អ្នក រួចអនុញ្ញាតឱ្យបញ្ជា។", // REVIEW: new (Linux)
+    linuxAllow: "អនុញ្ញាត", // REVIEW: new (Linux)
+    linuxSeeOnlyTitle: "អ្នកផ្សេងមើលឃើញអេក្រង់នេះ ប៉ុន្តែមិនអាចបញ្ជាបានទេ", // REVIEW: new (Linux)
+    linuxSeeOnlyBody: "សូមអនុញ្ញាតម្ដងទៀត រួចបើកការបញ្ជាពីចម្ងាយ។", // REVIEW: new (Linux)
     screenRecording: "Screen Recording",
     accessibility: "Accessibility",
     later: "ពេលក្រោយ",
@@ -557,6 +562,11 @@ export const km: Strings = {
     screenRecordingHint: "ចាំបាច់ដើម្បីឱ្យអ្នកផ្សេងមើលឃើញអេក្រង់នេះ។",
     accessibility: "ភាពងាយស្រួល (Accessibility)",
     accessibilityHint: "ចាំបាច់ដើម្បីឱ្យអ្នកផ្សេងប្រើកណ្ដុរ និងក្ដារចុចបាន។",
+    linuxSharing: "អេក្រង់ កណ្ដុរ និងក្ដារចុច", // REVIEW: new (Linux)
+    linuxSeeOnly: "មើលបានប៉ុណ្ណោះ", // REVIEW: new (Linux)
+    linuxChooseAgain: "ជ្រើសរើសម្ដងទៀត", // REVIEW: new (Linux)
+    linuxSharingHint:
+      "កុំព្យូទ័រនឹងសួរថាត្រូវចែករំលែកអេក្រង់ណា។ សូមអនុញ្ញាតម្ដង ដើម្បីឱ្យអ្នកផ្សេងអាចភ្ជាប់បាន ពេលគ្មាននរណានៅទីនេះ។", // REVIEW: new (Linux)
     granted: "បានអនុញ្ញាត",
     denied: "មិនបានអនុញ្ញាត",
     notDetermined: "មិនទាន់ស្នើសុំ",

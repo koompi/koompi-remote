@@ -117,13 +117,24 @@ pub fn any_session_connected(sessions: &[SessionSnapshot]) -> bool {
 ///   would be the build folder.
 /// * Windows: the NSIS setup installs into the app's own install folder, never into the
 ///   running executable's folder, so any build qualifies.
-/// * Elsewhere no update is published (the manifest has macOS and Windows only).
+/// * Linux: only from an AppImage, which the plugin replaces with the new one. The .deb,
+///   the .rpm and a build folder belong to the package manager or the developer.
 pub fn installable(exe: &Path) -> bool {
     if cfg!(target_os = "macos") {
         in_app_bundle(exe)
+    } else if cfg!(windows) {
+        true
     } else {
-        cfg!(windows)
+        let var = |name| std::env::var_os(name).map(std::path::PathBuf::from);
+        in_appimage(exe, var("APPIMAGE").as_deref(), var("APPDIR").as_deref())
     }
+}
+
+/// `appimage` and `appdir` are what the AppImage runtime sets: the file itself and where
+/// its contents are. A program started *by* some other AppImage inherits them, so the
+/// executable must be inside.
+pub(crate) fn in_appimage(exe: &Path, appimage: Option<&Path>, appdir: Option<&Path>) -> bool {
+    appimage.is_some_and(Path::is_absolute) && appdir.is_some_and(|dir| dir.is_absolute() && exe.starts_with(dir))
 }
 
 fn in_app_bundle(exe: &Path) -> bool {
@@ -789,6 +800,18 @@ mod tests {
         } else {
             assert!(!installable(Path::new("/usr/bin/koompi-remote")));
         }
+    }
+
+    #[test]
+    fn only_the_appimage_it_runs_from_can_be_replaced() {
+        let exe = Path::new("/tmp/.mount_KOOMPIabc/usr/bin/koompi-remote");
+        let (file, dir) = (Path::new("/home/dara/Apps/KOOMPI.AppImage"), Path::new("/tmp/.mount_KOOMPIabc"));
+        // is_absolute() reads these as Windows paths there, where this isn't used
+        assert_eq!(in_appimage(exe, Some(file), Some(dir)), !cfg!(windows));
+        // the .deb, and the .deb started from another program's AppImage
+        assert!(!in_appimage(Path::new("/usr/bin/koompi-remote"), None, None));
+        assert!(!in_appimage(Path::new("/usr/bin/koompi-remote"), Some(file), Some(dir)));
+        assert!(!in_appimage(exe, None, Some(dir)));
     }
 
     #[test]

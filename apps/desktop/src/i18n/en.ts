@@ -186,6 +186,13 @@ export const en = {
     permissionsBody: (names: string) => `Turn on ${names}.`,
     and: " and ",
     openSettings: "Open System Settings",
+    /** Linux with Wayland: the desktop asks in its own window, once. */
+    linuxTitle: "Allow screen sharing on this computer",
+    linuxBody: "Your desktop asks once. Choose your screen and allow control.",
+    linuxAllow: "Allow",
+    /** Sharing was allowed without control (GNOME has a switch for it, off at first). */
+    linuxSeeOnlyTitle: "Others can see this screen but not control it",
+    linuxSeeOnlyBody: "Allow it again and turn on remote control.",
     screenRecording: "Screen Recording",
     accessibility: "Accessibility",
     later: "Later",
@@ -590,6 +597,11 @@ export const en = {
     screenRecordingHint: "Needed so others can see this screen.",
     accessibility: "Accessibility",
     accessibilityHint: "Needed so others can use the mouse and keyboard.",
+    /** Linux with Wayland: one question covers the screen, the mouse and the keyboard. */
+    linuxSharing: "Screen, mouse and keyboard",
+    linuxSeeOnly: "See only",
+    linuxChooseAgain: "Choose again",
+    linuxSharingHint: "Your desktop asks which screen to share. Allow it once, so others can connect when nobody is here.",
     granted: "Granted",
     denied: "Not granted",
     notDetermined: "Not requested",

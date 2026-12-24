@@ -30,7 +30,15 @@ pnpm dev                               # UI only, in a browser, with a mock back
   10 minutes, later ones a few. `packaging/windows/build-in-docker.sh check` runs Windows
   clippy only. `.github/workflows/build-windows.yml` builds the same on GitHub's Windows
   runners (adds an `.msi`).
-- Neither is signed by Apple or Microsoft yet. The Mac app is signed ad-hoc as a whole
+- **Linux (x86_64)**: `packaging/linux/build-in-docker.sh` on macOS or Linux with Docker gives
+  `packaging/linux/out/KOOMPI_Remote_x.y.z_amd64.AppImage`, one file for every distribution
+  (`--packages` adds a `.deb` and an `.rpm`, which don't update themselves). Built on Debian 12,
+  so it runs on Debian 12, Ubuntu 24.04, Linux Mint 22, Fedora 37, Arch and newer, not on
+  Ubuntu 22.04 (its PipeWire is too old for the screen capture). On Apple silicon it runs
+  emulated: 30–60 minutes the first time, minutes after that. How it shares and controls a
+  Wayland desktop: [ARCHITECTURE §4.3.2](docs/ARCHITECTURE.md);
+  `packaging/linux/portal-check/check.sh` tests that on a headless GNOME.
+- Neither Mac nor Windows is signed by Apple or Microsoft yet. The Mac app is signed ad-hoc as a whole
   (`bundle.macOS.signingIdentity: "-"`, from 0.1.6), so the first time macOS says it can't
   verify the app and System Settings › Privacy & Security › Open Anyway opens it. Before
   0.1.6 only the program inside was signed, and macOS called a downloaded copy "damaged"

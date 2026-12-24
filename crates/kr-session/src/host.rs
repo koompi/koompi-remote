@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use kr_net::{ChannelOptions, IncomingOffer, MAX_SESSION_MSG_LEN, NetError, SessionMsg, SessionReceiver};
 use kr_proto::session::{AuthMode, AuthResult, CloseReason, RejectReason};
-use tokio::sync::{broadcast, mpsc, oneshot};
+use tokio::sync::{Notify, broadcast, mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tracing::{Instrument, debug, info, warn};
 
@@ -137,6 +137,8 @@ struct Host<'a> {
     active: u32,
     quality: Quality,
     pump: Option<Pump>,
+    /// Told once per pump, when its first frame has been sent.
+    started: Arc<Notify>,
     clip_sync: bool,
     clip_rx: Option<broadcast::Receiver<ClipboardData>>,
     last_rx: Instant,
@@ -170,6 +172,7 @@ impl<'a> Host<'a> {
             active: 0,
             quality: Quality::Balanced,
             pump: None,
+            started: Arc::default(),
             clip_sync: early.clip_sync.unwrap_or(true),
             clip_rx: None,
             last_rx: Instant::now(),
@@ -194,6 +197,7 @@ impl<'a> Host<'a> {
         let mut tick = interval(HOUSEKEEPING.min(t.dead_after / 4));
         let mut writer_done = false;
         let out = self.out.clone();
+        let started = self.started.clone();
         loop {
             // Accepted while handling the previous event: lift the pre-auth
             // size limit before the next message is read (race-free in kr-net).
@@ -231,6 +235,7 @@ impl<'a> Host<'a> {
                 },
                 _ = sleep_until_opt(self.prompt_deadline) => return self.on_prompt_timeout(),
                 detail = pump_end(&mut self.pump) => return capture_failed(&self.out, detail),
+                () = started.notified() => self.refresh_displays(),
                 data = recv_clipboard(&mut self.clip_rx) => if let Some(data) = data {
                     self.on_local_clipboard(data);
                 },
@@ -479,7 +484,13 @@ impl<'a> Host<'a> {
         let stream = screen
             .start(self.active, self.quality)
             .map_err(|e| format!("Can't share the screen: {}", error_text(&e)))?;
-        self.pump = Some(Pump::spawn(stream, self.out.clone(), self.inner.tuning.max_frames_in_flight, self.sent.clone()));
+        self.pump = Some(Pump::spawn(
+            stream,
+            self.out.clone(),
+            self.inner.tuning.max_frames_in_flight,
+            self.sent.clone(),
+            self.started.clone(),
+        ));
         Ok(())
     }
 
@@ -551,6 +562,20 @@ impl<'a> Host<'a> {
         }
         // Tell the viewer what is (now) being streamed either way.
         self.out.send(SessionMsg::DisplayList { displays: self.displays.clone(), active: self.active });
+    }
+
+    /// The picture has started. On Wayland only now is it known which screens the
+    /// user shares and how big they are; elsewhere the list hasn't changed.
+    fn refresh_displays(&mut self) {
+        match self.inner.backends.screen.displays() {
+            Ok(displays) if displays != self.displays => {
+                debug!(displays = displays.len(), "the shared screens are known now");
+                self.displays = displays;
+                self.out.send(SessionMsg::DisplayList { displays: self.displays.clone(), active: self.active });
+            }
+            Ok(_) => {}
+            Err(e) => warn!(error = %e, "cannot list displays"),
+        }
     }
 
     fn on_input(&self, ev: InputEvent) -> Option<End> {
@@ -736,9 +761,15 @@ impl Drop for Pump {
 }
 
 impl Pump {
-    fn spawn(stream: Box<dyn FrameStream>, out: Outbox, max_in_flight: usize, sent: Arc<Counters>) -> Self {
+    fn spawn(
+        stream: Box<dyn FrameStream>,
+        out: Outbox,
+        max_in_flight: usize,
+        sent: Arc<Counters>,
+        started: Arc<Notify>,
+    ) -> Self {
         let (ctl, rx) = mpsc::unbounded_channel();
-        let task = tokio::spawn(pump(stream, out, rx, max_in_flight.max(1), sent).in_current_span());
+        let task = tokio::spawn(pump(stream, out, rx, max_in_flight.max(1), sent, started).in_current_span());
         Self { ctl, task }
     }
 }
@@ -749,7 +780,9 @@ async fn pump(
     mut ctl: mpsc::UnboundedReceiver<PumpCtl>,
     max_in_flight: usize,
     sent: Arc<Counters>,
+    started: Arc<Notify>,
 ) -> String {
+    let mut first = true;
     let mut in_flight: VecDeque<u64> = VecDeque::with_capacity(max_in_flight);
     let mut failing_since: Option<tokio::time::Instant> = None;
     let mut blocked = false;
@@ -788,7 +821,11 @@ async fn pump(
                         // that reason (not as a capture failure); wait to be dropped.
                         return std::future::pending().await;
                     }
+                    if std::mem::take(&mut first) {
+                        started.notify_one();
+                    }
                 }
+                Err(SessionError::Refused(why)) => return why,
                 Ok(None) => return "The screen capture stopped.".into(),
                 Err(SessionError::ScreenBlocked) => {
                     failing_since = None;
@@ -860,7 +897,7 @@ mod tests {
         let (out, _rx) = Outbox::detached();
         let (_ctl, ctl_rx) = mpsc::unbounded_channel();
         let sent = Arc::new(Counters::default());
-        let end = tokio::time::timeout(run, pump(Box::new(stream), out, ctl_rx, 2, sent.clone())).await.ok();
+        let end = tokio::time::timeout(run, pump(Box::new(stream), out, ctl_rx, 2, sent.clone(), Arc::default())).await.ok();
         (end, sent.frames.load(Ordering::Relaxed))
     }
 
@@ -869,6 +906,13 @@ mod tests {
         let hour = Duration::from_secs(3600);
         let (end, frames) = pump_for(hour * 2, hour, || SessionError::ScreenBlocked).await;
         assert_eq!((end, frames), (None, 1), "the picture comes back after an hour");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_refusal_ends_the_session_at_once_in_its_own_words() {
+        let hour = Duration::from_secs(3600);
+        let (end, frames) = pump_for(Duration::from_secs(1), hour, || SessionError::Refused("No.".into())).await;
+        assert_eq!((end.as_deref(), frames), (Some("No."), 0));
     }
 
     #[tokio::test(start_paused = true)]

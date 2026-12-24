@@ -389,14 +389,35 @@ impl ClipboardSync {
 - `VideoFrame.cursor_in_frame` = cursor already drawn into the pixels (macOS
   ScreenCaptureKit path); the viewer then hides its own remote-cursor marker.
 - Capture: macOS ScreenCaptureKit push (CGWindowList polling fallback), Linux X11 poll /
-  PipeWire push, Windows GDI poll. Injection: enigo on macOS/Linux, direct `SendInput` on
-  Windows. `Injector::spawn` succeeds without permission and retries every 2 s.
+  Wayland portal (§4.3.2), Windows GDI poll. Injection: enigo on macOS and Linux X11, the
+  portal on Wayland, direct `SendInput` on Windows. `Injector::spawn` succeeds without permission and retries every 2 s.
   Windows that run as administrator need the app to run as administrator too (§5.8).
 - Keys map by physical position (`code`); `Text` drops control chars except `\n`/`\t`,
   capped at 4096 chars. Clipboard: 4 MiB text / 8 MiB PNG, content present at start
   is not sent, contents never logged. Accessibility prompt via `kr_media::request_accessibility()`.
 - Measured (M4 Pro, release): 1080p Balanced keyframe 1.6 ms, small change 0.26 ms;
   Retina Balanced keyframe 2.7 ms. Real SCK capture ~24 fps before the push-wake fix.
+
+### 4.3.2 Linux on Wayland
+Wayland lets no program see the screen or press keys by itself. KDE Plasma and GNOME do it for
+programs the user allows, through the desktop portal (`kr-media/src/portal.rs`).
+- **One question, once**: a single `RemoteDesktop` + `ScreenCast` session covers the picture,
+  the mouse and the keyboard. The answer is kept as a restore token in the data dir
+  (`linux-screen-sharing`, mode 0600; a new token with each start), so later sessions, unattended
+  ones too, start without a question. Settings › Permissions and a notice on Home ask ahead.
+- **Who holds it**: the capture thread, for as long as it streams, also across quality and display
+  changes. Input only borrows it (`portal::current`), so nothing can be controlled unless the
+  screen is being shared, and keys still down are released when it closes.
+- **Seeing without control**: GNOME's window has a switch "Allow Remote Interaction", off at
+  first. `OsPermissions.accessibility` is then `Denied` and the app offers to choose again.
+- **The app's name**: the portal keeps the permission per app and knows an app by its menu entry,
+  so the AppImage writes `org.koompi.remote.desktop` for itself (`src-tauri/src/appimage.rs`).
+- **Displays** are the shared screens, in the desktop's own units. Before the user has chosen
+  there is one placeholder; the host sends `DisplayList` again with the first frame.
+- **Endings**: a refusal, no answer in 2 minutes, or "stop sharing" ends the session at once
+  (`MediaError::Refused`); a picture that stops coming ends it after a few tries.
+- **Elsewhere**: X11 uses xcap and XTest. Wayland desktops without that portal (Sway, Hyprland)
+  can be seen; input reaches only programs that use X11.
 
 ### 4.5 kr-session (lead-fixed public API — `crates/kr-session/src/lib.rs`)
 One `Service` per device: `Service::start(ServiceConfig, Backends) -> (Service, UnboundedReceiver<ServiceEvent>)`.
@@ -628,7 +649,7 @@ Installed apps update themselves with tauri-plugin-updater, used from Rust only 
 updater capability for the webview).
 
 - **Manifest**: Tauri's static JSON (`version`, `notes`, `pub_date`, `platforms` with
-  `darwin-aarch64` and `windows-x86_64`, each `{ signature, url }`, the URLs pointing
+  `darwin-aarch64`, `windows-x86_64` and `linux-x86_64`, each `{ signature, url }`, the URLs pointing
   at the GitHub release assets), from two endpoints tried in order
   (`plugins.updater.endpoints`):
   1. `https://dash.lab.koompi.com/api/public/remote/latest.json`, served by KOOMPI's admin
@@ -671,6 +692,8 @@ updater capability for the webview).
   Windows runs the NSIS setup in passive mode (`plugins.updater.windows.installMode`),
   which closes the app, updates it in Program Files (after Windows' administrator
   prompt, unless the app runs as administrator) and starts it again; macOS replaces the .app and the app restarts itself.
+  Linux replaces the AppImage it runs from, in place, and restarts; the .deb and .rpm don't
+  update themselves (`failed`).
 - **Events**: `update-status` with the full `UpdateStatus` on every change
   (download progress at most ~4/s). Errors are codes (`offline`, `bad_signature`,
   `session_active`, `failed`); the UI words them. Offline is quiet: no error UI

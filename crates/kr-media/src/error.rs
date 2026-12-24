@@ -15,6 +15,11 @@ pub enum MediaError {
     /// screen), which programs cannot capture. Capture resumes when it closes.
     #[error("Windows is showing a protected screen")]
     ScreenBlocked,
+    /// Linux on Wayland: the person at the computer said no in the desktop's own
+    /// question, didn't answer it, or stopped sharing later. Final for this
+    /// stream: asking again by itself would undo their choice.
+    #[error("{0}")]
+    Refused(&'static str),
     /// A frame handed to the encoder was malformed (size/length mismatch).
     #[error("invalid frame: {0}")]
     InvalidFrame(String),
