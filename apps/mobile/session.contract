@@ -1,0 +1,732 @@
+use Strings from "./text/strings.contract"
+use { remote-screen, remote-pad, RemoteState, RemoteSession, RemoteTransfer, RemoteMessage } from "local/remote"
+use textOf, bytes, Card, Primary, Plain, Danger, Field, Small, IconButton, Toggle, Choices, Choice, Group, SheetBar, Rule, Line from "./ui.contract"
+use Screen from "./home.contract"
+
+type Key = { code: string, label: string }
+type Combo = { keys: string, label: string }
+
+fn who(x: RemoteSession) -> string = x.name == "" ? x.address : x.name
+
+// Stands in when there is no session. An optional match would repeat its arm,
+// and a view inside a repeated arm cannot take commands.
+fn noSession() -> RemoteSession = RemoteSession(
+  id="", peerId="", address="", name="", os="", state="none", reason="", attemptsLeft=-1, fingerprint="",
+  canControl=false, canClipboard=false, canFiles=false, displays=[], activeDisplay=0,
+  fps=0, kbps=0, latencyMs=-1, messages=[], unread=0, transfers=[],
+)
+
+fn isMac(x: RemoteSession) -> bool = x.os.startsWith("macOS") || x.os.startsWith("Mac")
+
+fn held(mac: bool) -> Key[] = (
+  mac ?
+  [Key(code="ControlLeft", label="Ctrl"), Key(code="AltLeft", label="Opt"), Key(code="MetaLeft", label="Cmd"), Key(code="ShiftLeft", label="Shift")] :
+  [Key(code="ControlLeft", label="Ctrl"), Key(code="AltLeft", label="Alt"), Key(code="ShiftLeft", label="Shift"), Key(code="MetaLeft", label="Win")]
+)
+
+fn leading() -> Key[] = [Key(code="Escape", label="Esc"), Key(code="Tab", label="Tab")]
+
+fn others() -> Key[] = [
+  Key(code="ArrowLeft", label="←"),
+  Key(code="ArrowUp", label="↑"),
+  Key(code="ArrowDown", label="↓"),
+  Key(code="ArrowRight", label="→"),
+  Key(code="Delete", label="Del"),
+  Key(code="Home", label="Home"),
+  Key(code="End", label="End"),
+  Key(code="PageUp", label="PgUp"),
+  Key(code="PageDown", label="PgDn"),
+  Key(code="F1", label="F1"), Key(code="F2", label="F2"), Key(code="F3", label="F3"), Key(code="F4", label="F4"),
+  Key(code="F5", label="F5"), Key(code="F6", label="F6"), Key(code="F7", label="F7"), Key(code="F8", label="F8"),
+  Key(code="F9", label="F9"), Key(code="F10", label="F10"), Key(code="F11", label="F11"), Key(code="F12", label="F12"),
+]
+
+fn combos(s: Strings, mac: bool) -> Combo[] = (
+  mac ?
+  [Combo(keys="MetaLeft+Space", label=s.spotlight), Combo(keys="MetaLeft+Tab", label=s.switchApps), Combo(keys="ControlLeft+MetaLeft+KeyQ", label=s.lockScreen)] :
+  [
+    Combo(keys="ControlLeft+AltLeft+Delete", label=s.securityScreen),
+    Combo(keys="ControlLeft+ShiftLeft+Escape", label=s.taskManager),
+    Combo(keys="AltLeft+Tab", label=s.switchApps),
+    Combo(keys="AltLeft+F4", label=s.closeWindow),
+    Combo(keys="MetaLeft+KeyL", label=s.lockScreen),
+    Combo(keys="MetaLeft", label=s.superKey),
+    Combo(keys="PrintScreen", label=s.printScreen),
+  ]
+)
+
+component Session:
+  inject:
+    s: Strings
+    live: RemoteState
+    leave: action
+  derive x = live.session ?? noSession()
+  view:
+    column testId="session" status-bar-style="light-content" navigationBar="none" position="absolute" inset=0 background-color="surface.night" color-scheme="dark":
+      if x.state == "connected":
+        Stage(x=x)
+      elif x.state != "none":
+        Waiting(x=x)
+      else:
+        column width="100%" height="100%" box-sizing="border-box" align-items="center" justify-content="center" gap=20 padding=24:
+          text s.closedTitle color="ink.main" font-size="1.25rem" font-weight=600
+          button press=leave class=Primary testId="leave":
+            text s.close color="ink.on-brand"
+
+// Everything before and after the picture: connecting, a password, a refusal.
+component Waiting(x: RemoteSession):
+  inject:
+    s: Strings
+    screen: Screen
+    leave: action
+    reconnectNow: action
+    unlock: action(string)
+    trustKey: action
+  state password = ""
+  state shown = false
+  action edit(v: string):
+    password = v
+  action reveal:
+    shown = !shown
+  action submitIt:
+    if password != "":
+      unlock(password)
+      password = ""
+  action askTrust:
+    showModal("trust")
+  derive ended = x.state == "failed" || x.state == "closed"
+  derive changed = ended && x.reason == "identity_changed"
+  derive asks = x.state == "authenticating" && (x.reason == "password_required" || x.reason == "wrong_password")
+  derive title = (
+    changed ? s.identityTitle :
+    // With displays, it was connected before it failed.
+    x.state == "closed" || (ended && x.displays.length > 0) ? s.closedTitle :
+    x.state == "failed" ? s.failedTitle :
+    asks ? s.passwordTitle :
+    x.state == "authenticating" ? s.authenticatingTitle :
+    x.state == "awaiting_accept" ? s.awaitingTitle :
+    s.connectingTitle
+  )
+  derive body = (
+    ended ? textOf(s.reasons, x.reason) :
+    asks && x.reason == "wrong_password" ? (x.attemptsLeft >= 0 ? s.wrongPasswordLeft.replaceAll("{n}", `${x.attemptsLeft}`) : textOf(s.reasons, "wrong_password")) :
+    asks ? s.passwordBody.replaceAll("{who}", who(x)) :
+    x.state == "authenticating" ? s.authenticatingBody :
+    x.state == "awaiting_accept" ? s.awaitingBody.replaceAll("{who}", who(x)) :
+    s.connectingTo.replaceAll("{who}", who(x))
+  )
+  derive wrong = asks && x.reason == "wrong_password"
+  // A phone on its side: the buttons share a line.
+  derive low = screen.height < 500 && screen.width > screen.height
+  view:
+    // The whole window, not a page in it: the message in the middle, the buttons
+    // under the thumbs. Only text that doesn't fit (large type, a low window)
+    // scrolls. `border-box` matters: without it the padding makes it always scroll.
+    column testId="waiting" width="100%" height="100%" box-sizing="border-box" align-items="center" justify-content="center" padding-top="calc(env(safe-area-inset-top) + 16px)" padding-left="calc(env(safe-area-inset-left) + 24px)" padding-right="calc(env(safe-area-inset-right) + 24px)" padding-bottom=(max(screen.keyboardHeight, screen.safeAreaBottom) + 16):
+      column width="100%" height="100%" max-width="26.25rem" max-height=(screen.width >= 700 ? "36rem" : "100%") gap=16:
+        scroll flex=1 min-height=0 width="100%":
+          column min-height="100%" box-sizing="border-box" align-items="center" justify-content="center" gap=10:
+            if !low && (!asks || screen.keyboardHeight == 0):
+              view width=88 height=88 border-radius=44 margin-bottom=10 display="flex" align-items="center" justify-content="center" background-color=(changed ? "state.danger-soft" : ended ? "surface.second" : "brand.soft") aria-hidden=true:
+                image (changed ? "symbol:icon.danger" : ended ? "symbol:icon.alert" : asks ? "symbol:icon.lock" : "symbol:icon.display") width=38
+                  height=38
+                  color=(changed ? "state.danger" : ended ? "state.warning" : "brand.ink")
+            text title role="heading"
+              aria-level=1
+              font-size="1.5rem"
+              font-weight=600
+              text-align="center"
+              testId="status-title"
+            text body role="status"
+              aria-live="polite"
+              color=(wrong ? "state.danger" : "ink.muted")
+              text-align="center"
+              testId="status-body"
+            if !ended && !asks:
+              progress aria-label=title margin-top=14
+            if asks:
+              row gap=8 align-items="center" width="100%" margin-top=6:
+                input type=(shown ? "text" : "password")
+                  value=password
+                  input=edit
+                  submit=submitIt
+                  placeholder=s.password
+                  aria-label=s.password
+                  autofocus=true
+                  enterkeyhint="go"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  testId="session-password"
+                  class=Field
+                  flex=1
+                  height=50
+                  font-size=16
+                IconButton(
+                  icon=(shown ? "symbol:icon.eye-slash" : "symbol:icon.eye"),
+                  label=(shown ? s.hidePassword : s.showPassword),
+                  press=reveal,
+                  testId="session-reveal"
+                )
+        view display="flex" flex-direction=(low ? "row-reverse" : "column") gap=10 width="100%" flex-shrink=0:
+          if asks:
+            button press=submitIt class=Primary min-height=50 width="100%" border-radius=25 disabled=(password == "") testId="unlock":
+              text s.unlock color="ink.on-brand"
+          if changed:
+            button press=askTrust class=Danger min-height=50 width="100%" border-radius=25 testId="trust":
+              text s.trust text-align="center" color="state.danger"
+          elif ended:
+            button press=reconnectNow class=Primary min-height=50 width="100%" border-radius=25 testId="reconnect":
+              text s.reconnect color="ink.on-brand"
+          button id="back" press=leave class=Plain min-height=50 width="100%" border-radius=25 testId="leave":
+            text (ended ? s.close : s.cancel) color="ink.main"
+      dialog id="trust" role="alertdialog" aria-label=s.trustTitle:
+        text s.trustBody.replaceAll("{who}", who(x))
+        button s.trustConfirm press=trustKey
+          destructive=true
+          commandfor="trust"
+          command="close"
+          testId="trust-confirm"
+        button s.cancel commandfor="trust" command="close"
+
+// The remote screen and its controls. The controls never cover the picture. In
+// an upright window the picture is on top, with buttons, keys and a trackpad
+// under the thumbs. Otherwise a dock sits below it, or beside it when the
+// window is low.
+component Stage(x: RemoteSession):
+  inject:
+    s: Strings
+    live: RemoteState
+    screen: Screen
+    leave: action
+    openPanel: action(string)
+    typeKeys: action(string)
+    saved: number[150]
+    whole: number
+  state typing = false
+  // Whether the trackpad is wanted; a small phone with its keyboard open has no room.
+  state padOn = true
+  state keys = false
+  state hidden = false
+  state mods: string[8] = []
+  derive low = screen.height < 500 && screen.width > screen.height
+  derive upright = x.canControl && screen.height > screen.width && screen.height >= 560
+  derive bar = !upright && x.canControl && (typing || keys)
+  derive side = low && !bar && !hidden
+  derive below = !upright && !low && !bar && !hidden
+  // What the picture leaves free at the bottom: the keyboard or the system's
+  // own bar, then the key bar or the controls.
+  derive floor = max(screen.keyboardHeight, screen.safeAreaBottom)
+  derive ratio = match x.displays.slice(0, 16).find(d => d.index == x.activeDisplay) { case some(d) => d.width > 0 ? d.height / d.width : 0.625, case none => 0.625 }
+  // Upright: the picture gets its own shape, up to half the window; the buttons
+  // and keys take 136 and the trackpad the rest.
+  derive picture = min(screen.width * ratio, (screen.height - screen.safeAreaTop) / 2)
+  derive room = screen.height - screen.safeAreaTop - picture - floor - 136
+  derive pad = upright && padOn && room >= 72
+  derive free = floor + (pad ? 136 + room : upright ? 136 : bar ? 56 : below ? 64 : 0)
+  derive running = x.transfers.slice(0, 150).filter(t => t.state == "waiting" || t.state == "active").length
+  derive waitingFiles = x.transfers.slice(0, 150).filter(t => !t.sending && t.state == "done" && !saved.includes(t.id)).length
+  action keyboardClosed:
+    typing = false
+  action toggleKeyboard:
+    typing = !typing
+  action togglePad:
+    haptic("selection")
+    padOn = !padOn
+  action toggleKeys:
+    keys = !keys
+    mods = []
+  action closeBar:
+    keys = false
+    mods = []
+    typing = false
+  action toggleHidden:
+    hidden = !hidden
+  action tapped:
+    hidden = !hidden
+  action used:
+    mods = []
+  action hold(code: string):
+    haptic("selection")
+    mods = mods.includes(code) ? mods.filter(m => m != code) : mods.concat([code])
+  action strike(code: string):
+    haptic("selection")
+    typeKeys(mods.concat([code]).join("+"))
+    mods = []
+  action askEnd:
+    showModal("end")
+  view:
+    column width="100%" height="100%" position="relative":
+      column position="absolute" top="env(safe-area-inset-top)" left="env(safe-area-inset-left)" right=(side ? "calc(env(safe-area-inset-right) + 60px)" : "env(safe-area-inset-right)") bottom=free:
+        text s.waitingForVideo position="absolute"
+          left=20
+          right=20
+          top="46%"
+          color="ink.muted"
+          text-align="center"
+          aria-hidden=true
+        remote-screen id="remote"
+          trackpad=live.trackpad
+          control=x.canControl
+          modifiers=mods.join("+")
+          label=s.remoteScreen.replaceAll("{who}", who(x))
+          keyboard=typing
+          fit=whole
+          tapped=tapped
+          keyboardClosed=keyboardClosed
+          modifiersUsed=used
+          testId="remote"
+          position="absolute"
+          inset=0
+        if !x.canControl:
+          row position="absolute" top=8 left=8 gap=6 align-items="center" padding="4px 12px" border-radius=14 background-color="surface.second":
+            image "symbol:icon.eye" width=14 height=14 color="ink.main" aria-hidden=true
+            text s.viewOnly font-size="0.8125rem" testId="view-only"
+      if below:
+        row role="group" aria-label=s.controls testId="dock" position="absolute" left="env(safe-area-inset-left)" right="env(safe-area-inset-right)" bottom="env(safe-area-inset-bottom)" height=64 align-items="center" justify-content="center" gap=(screen.width >= 420 ? 10 : 2) padding="0 6px":
+          Dock(
+            x=x,
+            running=running,
+            ready=waitingFiles,
+            toggleKeyboard=toggleKeyboard,
+            toggleKeys=toggleKeys,
+            hide=toggleHidden,
+            end=askEnd
+          )
+      if side:
+        column role="group" aria-label=s.controls testId="dock" position="absolute" top="env(safe-area-inset-top)" right="env(safe-area-inset-right)" bottom="env(safe-area-inset-bottom)" width=60 align-items="center" justify-content="center" gap=2 overflow-y="auto":
+          Dock(
+            x=x,
+            running=running,
+            ready=waitingFiles,
+            toggleKeyboard=toggleKeyboard,
+            toggleKeys=toggleKeys,
+            hide=toggleHidden,
+            end=askEnd
+          )
+      if upright:
+        column position="absolute" left="env(safe-area-inset-left)" right="env(safe-area-inset-right)" bottom=floor height=(free - floor) box-sizing="border-box" padding="10px 0" gap=10:
+          row role="group" aria-label=s.controls testId="dock" height=62 flex-shrink=0 gap=6 padding="0 12px":
+            Tile(
+              icon="symbol:icon.keyboard",
+              label=s.keyboard,
+              press=toggleKeyboard,
+              testId="keyboard",
+              on=typing
+            )
+            Tile(
+              icon="symbol:icon.hand",
+              label=s.trackpad,
+              press=togglePad,
+              testId="trackpad",
+              on=padOn
+            )
+            Tile(
+              icon="symbol:icon.chat",
+              label=s.chat,
+              press=openPanel("/session/chat"),
+              testId="chat",
+              count=x.unread
+            )
+            Tile(
+              icon="symbol:icon.files",
+              label=s.files,
+              press=openPanel("/session/files"),
+              testId="files",
+              count=(running + waitingFiles)
+            )
+            Tile(
+              icon="symbol:icon.more",
+              label=s.more,
+              press=openPanel("/session/more"),
+              testId="more"
+            )
+            Tile(
+              icon="symbol:icon.power",
+              label=s.end,
+              press=askEnd,
+              testId="end",
+              tint="state.danger"
+            )
+          scroll testId="key-strip" width="100%" height=44 flex-shrink=0 overflow-x="auto" overflow-y="hidden":
+            row height=44 align-items="center" gap=8 padding="0 12px":
+              // Six keys, and a bit of the next one to show that there are more.
+              Keys(
+                x=x,
+                mods=mods,
+                hold=hold,
+                strike=strike,
+                width=min(84, (screen.width - 60) / 6.4),
+                height=44
+              )
+          if pad:
+            column position="relative" flex=1 min-height=0 margin-left=12 margin-right=12 box-sizing="border-box" overflow="hidden" border-radius=22 border-width=1 border-style="solid" border-color="surface.edge" background-color="surface.card":
+              if room >= 140:
+                text s.padHint position="absolute"
+                  left=20
+                  right=20
+                  bottom=14
+                  color="ink.muted"
+                  font-size="0.8125rem"
+                  text-align="center"
+                  aria-hidden=true
+              remote-pad label=`${s.trackpad}. ${s.padHint}`
+                testId="pad"
+                position="absolute"
+                inset=0
+      if hidden && !bar && !upright:
+        button press=toggleHidden aria-label=s.showControls testId="show-controls" appearance="none" position="absolute" right="calc(env(safe-area-inset-right) + 10px)" bottom="calc(env(safe-area-inset-bottom) + 10px)" width=44 height=44 border-radius=22 background-color="surface.float" display="flex" align-items="center" justify-content="center":
+          image "symbol:icon.up" width=20 height=20 color="ink.main" aria-hidden=true
+      if bar:
+        row testId="key-bar" position="absolute" left="env(safe-area-inset-left)" right="env(safe-area-inset-right)" bottom=floor height=56 align-items="center" gap=4 padding-left=6 background-color="surface.card":
+          IconButton(
+            icon="symbol:icon.keyboard",
+            label=s.keyboard,
+            press=toggleKeyboard,
+            testId="bar-keyboard",
+            tint=(typing ? "brand.ink" : "ink.main")
+          )
+          scroll flex=1 min-width=0 height=56 overflow-x="auto" overflow-y="hidden":
+            row height=56 align-items="center" gap=6 padding-right=8:
+              Keys(x=x, mods=mods, hold=hold, strike=strike, width=48, height=40)
+          IconButton(icon="symbol:icon.close", label=s.close, press=closeBar, testId="bar-close")
+      button id="back"
+        press=askEnd
+        aria-label=s.endSession
+        testId="end-back"
+        position="absolute"
+        left=0
+        top=0
+        width=1
+        height=1
+        opacity=0
+        appearance="none"
+      dialog id="end" role="alertdialog" aria-label=s.endTitle:
+        text (waitingFiles > 0 ? s.endBody : who(x))
+        button s.endSession press=leave
+          destructive=true
+          commandfor="end"
+          command="close"
+          testId="end-confirm"
+        button s.stay commandfor="end" command="close" testId="end-cancel"
+
+// Every key a phone's keyboard lacks. Modifiers stay down until the next key.
+component Keys(x: RemoteSession, mods: string[8], hold: action(string), strike: action(string), width: number, height: number):
+  inject:
+    s: Strings
+    typeKeys: action(string)
+  view:
+    for k in leading() key=k.code:
+      KeyButton(k=k, strike=strike, width=width, height=height)
+    for k in held(isMac(x)) key=k.code:
+      button press=hold(k.code) appearance="none" aria-pressed=mods.includes(k.code) testId=`hold-${k.code}` min-width=width height=height flex-shrink=0 padding="0 8px" border-radius="radius.field" background-color=(mods.includes(k.code) ? "brand.fill" : "surface.second"):
+        text k.label font-size=15
+          font-weight=600
+          color=(mods.includes(k.code) ? "ink.on-brand" : "ink.main")
+    for k in others() key=k.code:
+      KeyButton(k=k, strike=strike, width=width, height=height)
+    for c in combos(s, isMac(x)) key=c.keys:
+      button press=typeKeys(c.keys) appearance="none" testId=`combo-${c.keys}` height=height flex-shrink=0 padding="0 14px" border-radius="radius.field" background-color="surface.second":
+        text c.label font-size=15 color="ink.main" white-space="nowrap"
+
+component KeyButton(k: Key, strike: action(string), width: number, height: number):
+  view:
+    button press=strike(k.code) appearance="none" aria-label=k.code testId=`key-${k.code}` min-width=width height=height flex-shrink=0 padding="0 8px" border-radius="radius.field" background-color="surface.second":
+      text k.label font-size=15 color="ink.main"
+
+// A button of the upright layout: its name is always readable.
+component Tile(icon: string, label: string, press: action, testId: string, on: bool = false, count: number = 0, tint: string = "ink.main"):
+  view:
+    button press=press appearance="none" aria-label=(count > 0 ? `${label} (${count})` : label) testId=testId position="relative" flex=1 min-width=0 height=62 padding="0 2px" border-radius=16 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=1 background-color=(on ? "brand.soft" : "surface.second"):
+      image icon width=21 height=21 color=(on ? "brand.ink" : tint) aria-hidden=true
+      text label font-size=11
+        color=(on ? "brand.ink" : tint)
+        white-space="nowrap"
+        overflow="hidden"
+        text-overflow="ellipsis"
+        max-width="100%"
+        aria-hidden=true
+      if count > 0:
+        row position="absolute" top=5 right=8 min-width=18 height=18 border-radius=9 padding="0 5px" align-items="center" justify-content="center" background-color="brand.fill" aria-hidden=true:
+          text (count > 9 ? "9+" : `${count}`) font-size=11
+            line-height=1
+            font-weight=700
+            color="ink.on-brand"
+
+component Dock(x: RemoteSession, running: number, ready: number, toggleKeyboard: action, toggleKeys: action, hide: action, end: action):
+  inject:
+    s: Strings
+    openPanel: action(string)
+  view:
+    if x.canControl:
+      IconButton(
+        icon="symbol:icon.keyboard",
+        label=s.keyboard,
+        press=toggleKeyboard,
+        testId="keyboard",
+        size=48
+      )
+      button press=toggleKeys appearance="none" aria-label=s.keys testId="keys" width=48 height=48 min-width=48 border-radius=24 display="flex" align-items="center" justify-content="center":
+        text "Ctrl" font-size=14 font-weight=700 color="ink.main" aria-hidden=true
+    Badge(
+      count=x.unread,
+      icon="symbol:icon.chat",
+      label=s.chat,
+      press=openPanel("/session/chat"),
+      testId="chat"
+    )
+    Badge(
+      count=(running + ready),
+      icon="symbol:icon.files",
+      label=s.files,
+      press=openPanel("/session/files"),
+      testId="files"
+    )
+    IconButton(
+      icon="symbol:icon.more",
+      label=s.more,
+      press=openPanel("/session/more"),
+      testId="more",
+      size=48
+    )
+    IconButton(
+      icon="symbol:icon.down",
+      label=s.hideControls,
+      press=hide,
+      testId="hide-controls",
+      size=48
+    )
+    button press=end appearance="none" aria-label=s.endSession testId="end" width=48 height=48 min-width=48 border-radius=24 background-color="state.danger-soft" display="flex" align-items="center" justify-content="center":
+      image "symbol:icon.power" width=20 height=20 color="state.danger" aria-hidden=true
+
+component Badge(count: number, icon: string, label: string, press: action, testId: string):
+  view:
+    button press=press appearance="none" aria-label=(count > 0 ? `${label} (${count})` : label) testId=testId position="relative" width=48 height=48 min-width=48 border-radius=24 display="flex" align-items="center" justify-content="center":
+      image icon width=20 height=20 color="ink.main" aria-hidden=true
+      if count > 0:
+        row position="absolute" top=4 right=2 min-width=18 height=18 border-radius=9 padding="0 5px" align-items="center" justify-content="center" background-color="brand.fill" aria-hidden=true:
+          text (count > 9 ? "9+" : `${count}`) font-size=11
+            line-height=1
+            font-weight=700
+            color="ink.on-brand"
+
+component Chat:
+  inject:
+    s: Strings
+    live: RemoteState
+    screen: Screen
+    closePanel: action
+    say: action(string)
+  state words = ""
+  derive messages = live.session?.messages ?? []
+  derive open = live.session?.state == some("connected")
+  action edit(v: string):
+    words = v
+  action submitIt:
+    if words.trim() != "":
+      say(words)
+      words = ""
+  view:
+    column testId="chat-panel" navigationBar="none" position="absolute" inset=0 background-color="surface.card":
+      SheetBar(title=s.chat, close=closePanel)
+      Rule()
+      if messages.length == 0:
+        column flex=1 align-items="center" justify-content="center" padding=24 gap=8:
+          image "symbol:icon.lock" width=22 height=22 color="ink.muted" aria-hidden=true
+          text s.chatEmpty color="ink.muted" text-align="center"
+      else:
+        list virtualized=true scroll-start="end" estimated-item-height=52 flex=1 min-height=0 aria-label=s.chat testId="messages":
+          for m in messages.slice(-200) key=m.id:
+            row padding="4px 16px" justify-content=(m.fromMe ? "flex-end" : "flex-start"):
+              text m.text max-width="82%"
+                padding="8px 14px"
+                border-radius=16
+                background-color=(m.fromMe ? "brand.fill" : "surface.second")
+                color=(m.fromMe ? "ink.on-brand" : "ink.main")
+                white-space="pre-wrap"
+                overflow-wrap="anywhere"
+      row gap=8 align-items="center" padding-top=10 padding-left=16 padding-right=10 padding-bottom=(screen.keyboardHeight > 0 ? `${screen.keyboardHeight + 10}px` : "calc(env(safe-area-inset-bottom) + 10px)"):
+        input value=words
+          input=edit
+          submit=submitIt
+          placeholder=s.chatPlaceholder
+          aria-label=s.chatPlaceholder
+          enterkeyhint="send"
+          disabled=!open
+          testId="chat-text"
+          class=Field
+          flex=1
+          height=46
+          font-size=16
+        IconButton(
+          icon="symbol:icon.send",
+          label=s.send,
+          press=submitIt,
+          testId="chat-send",
+          tint="brand.ink"
+        )
+
+component Files:
+  inject:
+    s: Strings
+    live: RemoteState
+    closePanel: action
+    chooseFiles: action
+    choosing: bool
+  derive allowed = live.session?.canFiles ?? false
+  // Rights are only known once connected, also when a lost session is coming back.
+  derive denied = !allowed && (live.session?.state ?? "") == "connected"
+  derive transfers = live.session?.transfers ?? []
+  derive name = match live.session { case some(x) => who(x), case none => "" }
+  view:
+    column testId="files-panel" navigationBar="none" position="absolute" inset=0 background-color="surface.card":
+      SheetBar(title=s.files, close=closePanel)
+      Rule()
+      scroll flex=1 min-height=0:
+        column gap=4 padding=16:
+          if denied:
+            text s.filesDeniedTitle.replaceAll("{who}", name) font-weight=600 testId="files-denied"
+            text s.filesDenied class=Small
+          elif transfers.length == 0:
+            column align-items="center" padding="28px 12px" gap=4:
+              image "symbol:icon.files" width=26
+                height=26
+                color="ink.muted"
+                margin-bottom=8
+                aria-hidden=true
+              text s.filesEmptyTitle font-weight=600 text-align="center"
+              text s.filesEmpty class=Small text-align="center"
+          for t in transfers.slice(0, 150) key=t.id:
+            TransferRow(t=t)
+      if allowed:
+        column gap=6 padding-top=8 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 16px)":
+          button press=chooseFiles class=Primary min-height=48 width="100%" disabled=choosing testId="send-files":
+            image "symbol:icon.send-file" width=18 height=18 color="ink.on-brand" aria-hidden=true
+            text s.sendFiles color="ink.on-brand"
+          text s.filesHint class=Small text-align="center"
+
+component TransferRow(t: RemoteTransfer):
+  inject:
+    s: Strings
+    keepFile: action(number)
+    stopFile: action(number)
+  derive going = t.state == "waiting" || t.state == "active"
+  derive failed = t.state == "failed" || t.state == "cancelled"
+  derive status = (
+    failed ? textOf((t.sending ? s.sendReasons : s.receiveReasons), t.reason) :
+    t.state == "waiting" ? s.waiting :
+    t.state == "active" ? `${t.sending ? s.sending : s.receiving} · ${bytes(t.done)} / ${bytes(t.size)}` :
+    `${t.sending ? s.sent : s.received} · ${bytes(t.size)}`
+  )
+  view:
+    column gap=6 padding="8px 0" testId=`transfer-${t.id}`:
+      row align-items="center" gap=8 min-height=48:
+        column flex=1 min-width=0:
+          text t.name font-weight=600
+            white-space="nowrap"
+            overflow="hidden"
+            text-overflow="ellipsis"
+          text status class=Small color=(failed ? "state.danger" : "ink.muted")
+        if going:
+          IconButton(
+            icon="symbol:icon.close",
+            label=s.cancelFile.replaceAll("{name}", t.name),
+            press=stopFile(t.id),
+            testId=`stop-${t.id}`
+          )
+        elif !t.sending && t.state == "done":
+          IconButton(
+            icon="symbol:icon.download",
+            label=`${s.saveFile} ${t.name}`,
+            press=keepFile(t.id),
+            testId=`keep-${t.id}`,
+            tint="brand.ink"
+          )
+      if t.state == "active":
+        progress value=t.done max=max(t.size, 1) aria-label=t.name width="100%"
+
+component More:
+  inject:
+    s: Strings
+    live: RemoteState
+    closePanel: action
+    showWhole: action
+    shareClipboard: action
+    showDisplay: action(string)
+    setMode: action(string)
+    setSharpness: action(string)
+    setSync: action(bool)
+    keepDevice: action
+  derive x = live.session
+  derive displays = (live.session?.displays ?? []).slice(0, 8)
+  derive saved = live.devices.slice(0, 500).some(d => d.saved && some(d.address) == live.session?.address)
+  view:
+    column testId="more-panel" navigationBar="none" position="absolute" inset=0 background-color="surface.ground":
+      SheetBar(title=(match x { case some(v) => who(v), case none => s.more }), close=closePanel)
+      scroll flex=1 min-height=0:
+        column gap=22 padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 24px)":
+          Group(title=s.touchMode):
+            column padding=12 gap=8:
+              Choices(
+                label=s.touchMode,
+                choices=[Choice(value="direct", label=s.direct), Choice(value="trackpad", label=s.trackpad)],
+                value=(live.trackpad ? "trackpad" : "direct"),
+                pick=setMode,
+                testId="mode"
+              )
+              text (live.trackpad ? s.trackpadHint : s.directHint) class=Small padding="0 4px"
+              text s.gestures class=Small padding="0 4px"
+            Rule()
+            button press=showWhole appearance="none" width="100%" box-sizing="border-box" min-height=52 padding="8px 16px" display="flex" align-items="center" testId="whole-screen":
+              text s.wholeScreen color="brand.ink" font-weight=600 text-align="start"
+          if displays.length > 1:
+            Group(title=s.display):
+              column padding=12:
+                Choices(
+                  label=s.display,
+                  choices=displays.map(d => Choice(value=`${d.index}`, label=`${d.index + 1}${d.primary ? ` (${s.primary})` : ""}`)),
+                  value=`${live.session?.activeDisplay ?? 0}`,
+                  pick=showDisplay,
+                  testId="display"
+                )
+          Group(title=s.quality):
+            column padding=12 gap=8:
+              Choices(
+                label=s.quality,
+                choices=[Choice(value="speed", label=s.speed), Choice(value="balanced", label=s.balanced), Choice(value="best", label=s.best)],
+                value=live.quality,
+                pick=setSharpness,
+                testId="quality"
+              )
+              text (live.quality == "speed" ? s.speedHint : live.quality == "best" ? s.bestHint : s.balancedHint) class=Small
+                padding="0 4px"
+          Group(title=s.clipboard):
+            if live.session?.canClipboard ?? false:
+              Toggle(
+                label=s.clipboardSync,
+                hint=s.clipboardSyncHint,
+                on=live.clipboardSync,
+                change=setSync,
+                testId="sync"
+              )
+              Rule()
+              button press=shareClipboard appearance="none" width="100%" box-sizing="border-box" min-height=56 padding="8px 16px" display="flex" flex-direction="column" align-items="flex-start" justify-content="center" testId="share-clipboard":
+                text s.sendClipboard color="brand.ink" font-weight=600 text-align="start"
+                text s.sendClipboardHint class=Small text-align="start"
+            else:
+              text s.clipboardDenied class=Small padding=16
+          if !saved:
+            button press=keepDevice class=Plain min-height=48 width="100%" background-color="surface.card" testId="keep-device":
+              text s.addToAddressBook color="ink.main"
+          Group(title=s.peerKeyTitle):
+            column padding=16 gap=6:
+              text (live.session?.fingerprint ?? "") font-family="ui-monospace, monospace"
+                font-size=14
+                overflow-wrap="anywhere"
+                testId="peer-key"
+              text s.peerKeyHint class=Small
+              match x:
+                some(v):
+                  text `${v.fps} fps · ${v.kbps} kbps · ${v.latencyMs < 0 ? "–" : `${v.latencyMs}`} ms` class=Small
+                    testId="stats"
+                none:
+                  text "" class=Small

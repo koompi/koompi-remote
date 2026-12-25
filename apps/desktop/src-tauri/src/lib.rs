@@ -13,17 +13,13 @@
 
 mod admin;
 mod commands;
-mod contacts;
 mod dto;
 mod events;
-mod known_keys;
 mod menu;
 mod platform;
 mod problems;
-mod recent;
 mod settings;
 mod state;
-mod store;
 mod thumbnail;
 mod updater;
 mod usage;
@@ -32,6 +28,7 @@ mod window;
 
 use std::sync::Arc;
 
+use kr_profile::{contacts, known_keys, recent, store};
 use kr_session::{Backends, Identity, Service, ServiceConfig};
 use tauri::Manager;
 use tauri_plugin_notification::NotificationExt;

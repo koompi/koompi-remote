@@ -1,7 +1,7 @@
 //! Address book (`contacts.json`) operations. Pure functions over the list so
 //! they can be tested without the app.
 
-use crate::dto::{Contact, canonical_peer_id, parse_peer_id};
+use crate::peers::{Contact, canonical_peer_id, parse_peer_id};
 
 pub const MAX_ALIAS_CHARS: usize = 64;
 pub const MAX_TAGS: usize = 16;

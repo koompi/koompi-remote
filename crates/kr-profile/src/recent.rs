@@ -1,6 +1,6 @@
 //! Recent outgoing sessions (`recent.json`), newest first.
 
-use crate::dto::{RecentSession, canonical_peer_id};
+use crate::peers::{RecentSession, canonical_peer_id};
 
 pub const MAX_RECENT: usize = 24;
 

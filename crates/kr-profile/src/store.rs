@@ -44,19 +44,23 @@ where
                 Err(err) => {
                     let value = default();
                     let backup = backup_path(&path);
-                    log::warn!("{} is damaged ({err}); moved it to {} and reset it", path.display(), backup.display());
+                    tracing::warn!(
+                        "{} is damaged ({err}); moved it to {} and reset it",
+                        path.display(),
+                        backup.display()
+                    );
                     if let Err(e) = fs::rename(&path, &backup) {
-                        log::error!("could not back up {}: {e}", path.display());
+                        tracing::error!("could not back up {}: {e}", path.display());
                     }
                     if let Err(e) = write_json(&path, &value) {
-                        log::error!("could not reset {}: {e}", path.display());
+                        tracing::error!("could not reset {}: {e}", path.display());
                     }
                     value
                 }
             },
             Err(err) if err.kind() == io::ErrorKind::NotFound => default(),
             Err(err) => {
-                log::error!("could not read {}: {err}; using defaults", path.display());
+                tracing::error!("could not read {}: {err}; using defaults", path.display());
                 default()
             }
         };
@@ -97,7 +101,7 @@ where
 
     fn write_error(&self, err: io::Error) -> String {
         let name = self.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        log::error!("could not save {}: {err}", self.path.display());
+        tracing::error!("could not save {}: {err}", self.path.display());
         format!("Could not save {name}: {err}")
     }
 }

@@ -1,0 +1,18 @@
+[package]
+name = "kr-profile"
+description = "KOOMPI Remote per-device data: pinned keys, address book, recent sessions (desktop and mobile apps)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+kr-net = { path = "../kr-net" }
+kr-proto.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile = "3.27"

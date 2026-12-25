@@ -10,8 +10,6 @@ publish.workspace = true
 [dependencies]
 kr-proto.workspace = true
 kr-net = { path = "../kr-net" }
-kr-media = { path = "../kr-media" }
-kr-input = { path = "../kr-input" }
 tokio.workspace = true
 futures.workspace = true
 thiserror.workspace = true
@@ -21,6 +19,12 @@ argon2 = { version = "0.5.3", default-features = false, features = ["alloc", "pa
 getrandom = "0.4"
 # Per-user data directory (shared with the desktop app).
 dirs = "7"
+
+# Screen capture, input injection and the OS clipboard: computers only. Phones
+# and tablets view, so iOS and Android build without them (src/system.rs).
+[target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
+kr-media = { path = "../kr-media" }
+kr-input = { path = "../kr-input" }
 
 [dev-dependencies]
 # Paused clock in the video pump tests.

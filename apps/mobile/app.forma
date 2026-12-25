@@ -1,0 +1,63 @@
+forma koompi-remote
+
+theme
+  AccentColor = #D1450E  scheme=fixed
+  brand.fill = #D1450E  scheme=fixed
+  brand.press = #C23600  scheme=fixed
+  brand.ink = light-dark(#C23600, #F47249)  pair=surface.card
+  brand.soft = light-dark(#FBE9E2, #371A10)
+  ink.on-brand = #FFFFFF  scheme=fixed
+
+  surface.ground = light-dark(#F5F5F5, #060607)
+  surface.card = light-dark(#FFFFFF, #18181B)
+  surface.second = light-dark(#EFEFF0, #232325)
+  surface.third = light-dark(#EAEAEB, #262728)
+  surface.edge = light-dark(#E1E1E4, #2C2C30)
+  surface.night = #0D0D0F  scheme=fixed
+  surface.float = #232325CC  scheme=fixed
+  notice.fill = #18181B  scheme=fixed
+  notice.edge = #3A3A40  scheme=fixed
+  notice.ink = #FCFCFC  scheme=fixed
+
+  ink.main = light-dark(#18181B, #FCFCFC)  pair=surface.card
+  ink.muted = light-dark(#575760, #9F9FA9)  pair=surface.card
+
+  state.success = light-dark(#12805C, #47A781)
+  state.warning = light-dark(#B4590A, #DC7E3D)
+  state.danger = light-dark(#C81E3A, #FF5F69)  pair=surface.card
+  state.danger-soft = light-dark(#FBECEE, #33191D)
+
+  radius.plate = 8px
+  radius.field = 12px
+  radius.panel = 16px
+
+icons
+  icon.wordmark = icon(svg "brand/remote-wordmark.svg")
+  icon.keyboard = icon(svg "icons/keyboard.svg")
+  icon.hand = icon(svg "icons/hand.svg")
+  icon.arrow-right = icon(svg "icons/arrow-right.svg")
+  icon.eye = icon(svg "icons/eye.svg")
+  icon.eye-slash = icon(svg "icons/eye-slash.svg")
+  icon.star = icon(svg "icons/star.svg")
+  icon.star-fill = icon(svg "icons/star-fill.svg")
+  icon.gear = icon(svg "icons/gear.svg")
+  icon.lock = icon(svg "icons/lock.svg")
+  icon.power = icon(svg "icons/power.svg")
+  icon.check = icon(svg "icons/check.svg")
+  icon.down = icon(svg "icons/chevron-down.svg")
+  icon.up = icon(svg "icons/chevron-up.svg")
+  icon.more = icon(svg "icons/ellipsis.svg")
+  icon.chat = icon(svg "icons/comment.svg")
+  icon.files = icon(svg "icons/files.svg")
+  icon.send-file = icon(svg "icons/file-arrow-up.svg")
+  icon.close = icon(svg "icons/xmark.svg")
+  icon.display = icon(svg "icons/display.svg")
+  icon.apple = icon(svg "icons/logo-apple.svg")
+  icon.linux = icon(svg "icons/logo-linux.svg")
+  icon.windows = icon(svg "icons/logo-windows.svg")
+  icon.plus = icon(svg "icons/plus.svg")
+  icon.danger = icon(svg "icons/shield-exclamation.svg")
+  icon.alert = icon(svg "icons/circle-exclamation.svg")
+  icon.offline = icon(svg "icons/plug-connection.svg")
+  icon.send = icon(svg "icons/paper-plane.svg")
+  icon.download = icon(svg "icons/arrow-down-to-line.svg")

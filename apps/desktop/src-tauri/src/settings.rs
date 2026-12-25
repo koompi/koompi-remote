@@ -1,23 +1,18 @@
 //! Device settings: the on-disk form, validation of what the UI sends, and
 //! the mapping onto kr-session's [`HostPolicy`] / [`PeerInfo`].
 
-use std::net::IpAddr;
-
 use kr_session::{HostPolicy, PeerInfo};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::dto::{Language, Permissions, Quality, Settings, ThemePref};
 use crate::platform;
+pub use kr_profile::address::{DEFAULT_SERVER, clean_name, normalize_server};
 
-/// Rendezvous server for a fresh install: KOOMPI's public server on KOOMPI
-/// Cloud, reached over secure WebSockets (ARCHITECTURE §2.1).
-pub const DEFAULT_SERVER: &str = "wss://koompiremote-nid5.public.koompi.cloud";
 /// Earlier defaults (the local dev server). A saved setting still equal to
 /// one of these was never chosen by the user, so it moves to
 /// [`DEFAULT_SERVER`]; any other address is kept as typed.
 pub const LEGACY_DEFAULT_SERVERS: &[&str] = &["127.0.0.1:47800"];
-pub const MAX_NAME_CHARS: usize = 64;
 /// Same minimum the UI's password dialog enforces.
 pub const MIN_PASSWORD_CHARS: usize = 8;
 pub const MAX_PASSWORD_CHARS: usize = 256;
@@ -157,55 +152,6 @@ impl StoredSettings {
     }
 }
 
-/// Trimmed, length-capped display name; `None` when blank.
-fn clean_name(name: &str) -> Option<String> {
-    let name: String = name.trim().chars().filter(|c| !c.is_control()).take(MAX_NAME_CHARS).collect();
-    let name = name.trim();
-    (!name.is_empty()).then(|| name.to_string())
-}
-
-/// Validate a server address and return its canonical form:
-/// "host", "host:port", "ip", "[v6]:port" (raw TCP) → `host:port` (default port 47800);
-/// "wss://host[:port][/base]" (or "ws://…" on a LAN) → `wss://host[:port][/base]`
-/// (lower-case host, default port 443/80 left out, no trailing slash).
-pub fn normalize_server(server: &str) -> Result<String, String> {
-    let invalid = || {
-        format!(
-            "Invalid server address \"{}\": use host, host:port or wss://host[:port]",
-            server.trim()
-        )
-    };
-    let addr = kr_net::ServerAddr::parse(server).map_err(|_| invalid())?;
-    let host = addr.host();
-    let ip = host.parse::<IpAddr>().ok();
-    if ip.is_none() && !is_hostname(host) {
-        return Err(invalid());
-    }
-    if addr.is_websocket() {
-        // ServerAddr's Display is already canonical for URLs.
-        return Ok(addr.to_string());
-    }
-    let port = addr.port();
-    Ok(match ip {
-        Some(IpAddr::V6(v6)) => format!("[{v6}]:{port}"),
-        Some(IpAddr::V4(v4)) => format!("{v4}:{port}"),
-        None => format!("{}:{port}", host.to_ascii_lowercase()),
-    })
-}
-
-fn is_hostname(host: &str) -> bool {
-    let host = host.strip_suffix('.').unwrap_or(host);
-    !host.is_empty()
-        && host.len() <= 253
-        && host.split('.').all(|label| {
-            !label.is_empty()
-                && label.len() <= 63
-                && !label.starts_with('-')
-                && !label.ends_with('-')
-                && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-        })
-}
-
 /// Rules for a new unattended-access password.
 pub fn validate_password(password: &str) -> Result<(), String> {
     let n = password.chars().count();
@@ -221,6 +167,7 @@ pub fn validate_password(password: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kr_profile::address::MAX_NAME_CHARS;
     use kr_proto::session as proto;
 
     fn ui(server: &str) -> Settings {

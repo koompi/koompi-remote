@@ -1,0 +1,390 @@
+{
+ "settings": "Settings",
+ "online": "Online",
+ "connecting": "Connecting",
+ "offline": "Offline",
+ "cancel": "Cancel",
+ "close": "Close",
+ "save": "Save",
+ "saved": "Saved",
+ "remove": "Remove",
+ "edit": "Edit",
+ "connect": "Connect",
+ "showPassword": "Show password",
+ "hidePassword": "Hide password",
+ "justNow": "Just now",
+ "minutesAgo": "{n} min. ago",
+ "hoursAgo": "{n} hr. ago",
+ "yesterday": "Yesterday",
+ "daysAgo": "{n} days ago",
+ "never": "Never",
+ "connectTitle": "Help someone",
+ "connectHint": "Enter the other computer's address.",
+ "addressInvalid": "Use 9 digits, e.g. 123 456 789",
+ "usePassword": "Use a password",
+ "devices": "Your devices",
+ "devicesEmptyTitle": "No recent connections",
+ "devicesEmpty": "Computers you connect to appear here.",
+ "offlineTitle": "Can't reach the KOOMPI server",
+ "offlineBody": "Check your internet, or the server in Settings.",
+ "retry": "Try again",
+ "address": "Address",
+ "addDevice": "Add device",
+ "editDevice": "Edit device",
+ "name": "Name",
+ "namePlaceholder": "e.g. Office iMac",
+ "favourite": "Favourite",
+ "markFavourite": "Show in favourites",
+ "deviceActions": "Actions for {name}",
+ "removeTitle": "Remove from address book?",
+ "addToAddressBook": "Add to address book",
+ "connectingTitle": "Connecting",
+ "connectingTo": "Connecting securely to {who}…",
+ "awaitingTitle": "Waiting for approval",
+ "awaitingBody": "Ask the person at {who} to accept on their screen.",
+ "authenticatingTitle": "Checking password",
+ "authenticatingBody": "Verifying the unattended-access password…",
+ "failedTitle": "Couldn't connect",
+ "closedTitle": "Session ended",
+ "reconnect": "Reconnect",
+ "waitingForVideo": "Waiting for the screen…",
+ "remoteScreen": "Remote screen of {who}",
+ "viewOnly": "View only",
+ "viewOnlyHint": "The other side hasn't allowed mouse and keyboard control.",
+ "encrypted": "End-to-end encrypted",
+ "peerKeyTitle": "Security key of the other device",
+ "peerKeyHint": "Nobody is in between if the other side sees this code in Settings › About.",
+ "passwordTitle": "Password required",
+ "passwordBody": "{who} needs its unattended-access password.",
+ "password": "Password",
+ "unlock": "Unlock",
+ "wrongPasswordLeft": "Wrong password. {n} attempts left.",
+ "identityTitle": "Security warning",
+ "trust": "Trust the new key and connect",
+ "trustTitle": "Trust the new security key?",
+ "trustBody": "Only continue if the owner of {who} confirms they reinstalled KOOMPI Remote or replaced the device. Otherwise someone may be pretending to be it.",
+ "trustConfirm": "Trust and connect",
+ "controls": "Session controls",
+ "keyboard": "Keyboard",
+ "screen": "Screen",
+ "end": "End",
+ "endSession": "End session",
+ "display": "Display",
+ "primary": "primary",
+ "quality": "Quality",
+ "speed": "Speed",
+ "speedHint": "Lower resolution, smoothest motion",
+ "balanced": "Balanced",
+ "balancedHint": "Good for most connections",
+ "best": "Best",
+ "bestHint": "Full resolution, needs fast internet",
+ "clipboard": "Clipboard",
+ "clipboardSync": "Clipboard sync",
+ "clipboardDenied": "The other side didn't allow the clipboard",
+ "keys": "Send keys",
+ "securityScreen": "Security screen",
+ "taskManager": "Task Manager",
+ "switchApps": "Switch apps",
+ "closeWindow": "Close window",
+ "lockScreen": "Lock screen",
+ "superKey": "Windows / Super key",
+ "spotlight": "Spotlight",
+ "printScreen": "Print Screen",
+ "sendClipboard": "Send my clipboard text",
+ "sendClipboardHint": "Pastes into the remote clipboard",
+ "clipboardSent": "Clipboard text sent",
+ "chat": "Chat",
+ "chatEmpty": "Messages are end-to-end encrypted.",
+ "chatPlaceholder": "Write a message",
+ "send": "Send",
+ "you": "You",
+ "files": "Files",
+ "sendFiles": "Send files…",
+ "filesEmptyTitle": "No files yet",
+ "filesEmpty": "Files you send or receive appear here.",
+ "filesDeniedTitle": "{who} hasn't allowed files",
+ "filesDenied": "Ask them to turn on Files at the top of their screen.",
+ "sent": "Sent",
+ "received": "Received",
+ "waiting": "Waiting",
+ "sending": "Sending",
+ "receiving": "Receiving",
+ "cancelFile": "Cancel {name}",
+ "general": "General",
+ "network": "Network",
+ "about": "About",
+ "language": "Language",
+ "deviceName": "Device name",
+ "server": "Rendezvous server",
+ "serverHint": "host:port, or wss:// for a server behind HTTPS. Default port: 47800.",
+ "serverApplied": "Server updated — reconnecting",
+ "status": "Status",
+ "defaultQuality": "Default quality for new sessions",
+ "version": "Version",
+ "fingerprint": "Key fingerprint",
+ "fingerprintHint": "Compare with the other side to verify the connection.",
+ "tagline": "Secure remote desktop by KOOMPI",
+ "reasons": [
+  {
+   "code": "password_required",
+   "text": "This device needs its unattended-access password."
+  },
+  {
+   "code": "wrong_password",
+   "text": "Wrong password."
+  },
+  {
+   "code": "too_many_attempts",
+   "text": "Too many wrong passwords. Wait a while, then try again."
+  },
+  {
+   "code": "declined",
+   "text": "The other side declined."
+  },
+  {
+   "code": "accept_timeout",
+   "text": "Nobody answered the request in time."
+  },
+  {
+   "code": "incoming_disabled",
+   "text": "The other device isn't accepting connections."
+  },
+  {
+   "code": "peer_offline",
+   "text": "The remote device is offline."
+  },
+  {
+   "code": "peer_not_found",
+   "text": "No device has this address. Check the number."
+  },
+  {
+   "code": "self_connect",
+   "text": "That is this device's own address."
+  },
+  {
+   "code": "rate_limited",
+   "text": "Too many attempts. Wait a minute, then try again."
+  },
+  {
+   "code": "server_busy",
+   "text": "The server is busy. Try again shortly."
+  },
+  {
+   "code": "server_unreachable",
+   "text": "Can't reach the server. Check your internet."
+  },
+  {
+   "code": "identity_mismatch",
+   "text": "Stopped for your safety: the other device's security key changed."
+  },
+  {
+   "code": "identity_changed",
+   "text": "This device's security key changed since you last connected. Someone may be pretending to be it."
+  },
+  {
+   "code": "auth_timeout",
+   "text": "You didn't enter the password in time."
+  },
+  {
+   "code": "handshake_timeout",
+   "text": "The secure connection couldn't be set up in time."
+  },
+  {
+   "code": "network_error",
+   "text": "A network problem interrupted the connection."
+  },
+  {
+   "code": "connection_lost",
+   "text": "Connection lost: the other device stopped responding."
+  },
+  {
+   "code": "timed_out",
+   "text": "The connection timed out."
+  },
+  {
+   "code": "protocol_error",
+   "text": "App versions don't match. Update both apps."
+  },
+  {
+   "code": "ended_by_me",
+   "text": "You ended the session."
+  },
+  {
+   "code": "ended_by_peer",
+   "text": "The other side ended the session."
+  },
+  {
+   "code": "declined_by_me",
+   "text": "You declined the request."
+  },
+  {
+   "code": "viewer_cancelled",
+   "text": "The request was withdrawn."
+  },
+  {
+   "code": "viewer_left",
+   "text": "The viewer left the session."
+  },
+  {
+   "code": "capture_failed",
+   "text": "This device's screen couldn't be captured."
+  },
+  {
+   "code": "other",
+   "text": "Something went wrong."
+  }
+ ],
+ "sendReasons": [
+  {
+   "code": "cancelled",
+   "text": "You cancelled it."
+  },
+  {
+   "code": "peer_cancelled",
+   "text": "The other side cancelled it."
+  },
+  {
+   "code": "not_allowed",
+   "text": "Files aren't allowed in this session."
+  },
+  {
+   "code": "too_many",
+   "text": "The other computer is receiving too many files. Try again in a moment."
+  },
+  {
+   "code": "folder",
+   "text": "Folders can't be sent yet. Send the files in it."
+  },
+  {
+   "code": "read_failed",
+   "text": "This file couldn't be read."
+  },
+  {
+   "code": "write_failed",
+   "text": "The other computer couldn't save it. Its disk may be full."
+  },
+  {
+   "code": "invalid",
+   "text": "Refused: something was wrong with the file."
+  },
+  {
+   "code": "connection_lost",
+   "text": "The session ended before the file finished."
+  }
+ ],
+ "receiveReasons": [
+  {
+   "code": "cancelled",
+   "text": "You cancelled it."
+  },
+  {
+   "code": "peer_cancelled",
+   "text": "The other side cancelled it."
+  },
+  {
+   "code": "not_allowed",
+   "text": "Files aren't allowed in this session."
+  },
+  {
+   "code": "too_many",
+   "text": "Too many files were coming in at once."
+  },
+  {
+   "code": "folder",
+   "text": "Folders can't be sent yet."
+  },
+  {
+   "code": "read_failed",
+   "text": "The other computer couldn't read the file."
+  },
+  {
+   "code": "write_failed",
+   "text": "It couldn't be saved. Your disk may be full."
+  },
+  {
+   "code": "invalid",
+   "text": "Refused: something was wrong with the file."
+  },
+  {
+   "code": "connection_lost",
+   "text": "The session ended before the file finished."
+  }
+ ],
+ "privacyUrl": "",
+ "thisDevice": "This device",
+ "thisDeviceHint": "Shown to the people you connect to.",
+ "privacyPolicy": "Privacy policy",
+ "viewerOnly": "This app controls other computers. Nobody can control this phone or tablet.",
+ "touchMode": "Touch",
+ "direct": "Direct",
+ "directHint": "Clicks where you touch",
+ "trackpad": "Trackpad",
+ "trackpadHint": "Slide a finger to move the pointer, as on a laptop",
+ "gestures": "Tap to click. Hold to right-click. Hold, then drag to move things. Slide two fingers to scroll. Pinch to zoom.",
+ "addressZero": "An address never starts with 0.",
+ "padHint": "Drag to move the pointer. Tap to click. Two fingers to scroll.",
+ "wholeScreen": "Show the whole screen",
+ "more": "More",
+ "hideControls": "Hide controls",
+ "showControls": "Show controls",
+ "endTitle": "End this session?",
+ "endBody": "Files you haven't saved will be lost.",
+ "stay": "Stay connected",
+ "saveFile": "Save file…",
+ "fileSaved": "File saved",
+ "filesHint": "Save the files you receive before you end the session.",
+ "useDefaultServer": "Use KOOMPI's server",
+ "clipboardSyncHint": "Text copied on the other computer arrives here by itself",
+ "startFailed": "KOOMPI Remote couldn't start. Close it and open it again.",
+ "licences": "KOOMPI Remote uses the fonts Lexend and Kantumruy Pro (SIL OFL 1.1) and Gravity UI icons (MIT).",
+ "refusals": [
+  {
+   "code": "invalid_address",
+   "text": "Use 9 digits, e.g. 123 456 789"
+  },
+  {
+   "code": "offline",
+   "text": "Can't reach the server. Check your internet."
+  },
+  {
+   "code": "self_connect",
+   "text": "That is this device's own address."
+  },
+  {
+   "code": "no_session",
+   "text": "Session ended"
+  },
+  {
+   "code": "not_now",
+   "text": "Wait for the session to connect."
+  },
+  {
+   "code": "not_saved",
+   "text": "Couldn't save"
+  },
+  {
+   "code": "invalid_server",
+   "text": "Enter a host name or IP (optionally :port), or a wss:// address"
+  },
+  {
+   "code": "clipboard_empty",
+   "text": "Your clipboard has no text"
+  },
+  {
+   "code": "clipboard_too_large",
+   "text": "The clipboard text is too long"
+  },
+  {
+   "code": "no_file",
+   "text": "That file isn't here any more."
+  },
+  {
+   "code": "not_started",
+   "text": "KOOMPI Remote couldn't start. Close it and open it again."
+  },
+  {
+   "code": "other",
+   "text": "Something went wrong"
+  }
+ ]
+}

@@ -1,0 +1,237 @@
+// What the screens do with the core's answers. The core has its own tests.
+
+test "The home screen says it is online and has no devices yet":
+  answer events "live" with [at 0 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": null }]
+  clock data
+  expect text "network" == "Online"
+  expect tree has "address"
+  expect disabled "connect"
+
+test "Khmer is the first language":
+  answer events "live" with [at 0 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "km", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": null }]
+  clock data
+  expect tree has "address"
+  expect name "settings" == "ការកំណត់"
+
+test "An address is grouped while it is typed":
+  answer events "live" with [at 0 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": null }]
+  clock data
+  type "address" "4821"
+  expect text "address" == "482 1"
+  type "address" "482-113-9075"
+  expect text "address" == "482 113 907"
+  type "address" "៤៨២១១៣៩០៧"
+  expect text "address" == "482 113 907"
+
+test "Only a whole address can be used":
+  answer events "live" with [at 0 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": null }]
+  clock data
+  type "address" "482 113 90"
+  expect disabled "connect"
+  expect tree missing "problem"
+  type "address" "482 113 907"
+  expect enabled "connect"
+  type "address" "0"
+  expect text "problem" == "An address never starts with 0."
+  type "address" "012 345 678"
+  expect disabled "connect"
+  type "address" "100 000 000"
+  expect enabled "connect"
+  expect tree missing "problem"
+  tap "add-device"
+  clock settle
+  type "device-address" "12"
+  expect disabled "store"
+  type "device-address" "0"
+  expect text "device-problem" == "An address never starts with 0."
+  type "device-address" "999999999"
+  expect enabled "store"
+  expect tree missing "device-problem"
+
+test "A refused address is explained and stays editable":
+  answer events "live" with [at 0 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": null }]
+  answer call "connect" with "self_connect"
+  clock data
+  type "address" "123456789"
+  tap "connect"
+  clock settle
+  expect tree has "problem"
+  expect tree missing "session"
+
+test "Connecting, a wrong password, then the remote screen":
+  answer events "live" with [at 0 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": null }, at 100 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": { "id": "s1", "peerId": "123456789", "address": "123 456 789", "name": "Office PC", "os": "Windows 11", "state": "connecting", "reason": "", "attemptsLeft": -1, "fingerprint": "CC DD", "canControl": true, "canClipboard": true, "canFiles": true, "displays": [{ "index": 0, "name": "1", "width": 1920, "height": 1080, "primary": true }], "activeDisplay": 0, "fps": 30, "kbps": 900, "latencyMs": 12, "messages": [], "unread": 0, "transfers": [] } }, at 200 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": { "id": "s1", "peerId": "123456789", "address": "123 456 789", "name": "Office PC", "os": "Windows 11", "state": "authenticating", "reason": "password_required", "attemptsLeft": -1, "fingerprint": "CC DD", "canControl": true, "canClipboard": true, "canFiles": true, "displays": [{ "index": 0, "name": "1", "width": 1920, "height": 1080, "primary": true }], "activeDisplay": 0, "fps": 30, "kbps": 900, "latencyMs": 12, "messages": [], "unread": 0, "transfers": [] } }, at 300 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": { "id": "s1", "peerId": "123456789", "address": "123 456 789", "name": "Office PC", "os": "Windows 11", "state": "authenticating", "reason": "wrong_password", "attemptsLeft": 2, "fingerprint": "CC DD", "canControl": true, "canClipboard": true, "canFiles": true, "displays": [{ "index": 0, "name": "1", "width": 1920, "height": 1080, "primary": true }], "activeDisplay": 0, "fps": 30, "kbps": 900, "latencyMs": 12, "messages": [], "unread": 0, "transfers": [] } }, at 400 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": { "id": "s1", "peerId": "123456789", "address": "123 456 789", "name": "Office PC", "os": "Windows 11", "state": "connected", "reason": "", "attemptsLeft": -1, "fingerprint": "CC DD", "canControl": true, "canClipboard": true, "canFiles": true, "displays": [{ "index": 0, "name": "1", "width": 1920, "height": 1080, "primary": true }], "activeDisplay": 0, "fps": 30, "kbps": 900, "latencyMs": 12, "messages": [], "unread": 0, "transfers": [] } }]
+  answer call "connect" with ""
+  answer call "submitPassword" with ""
+  clock data
+  type "address" "123456789"
+  tap "connect"
+  clock settle
+  clock +100
+  expect tree has "session"
+  expect tree missing "session-password"
+  clock +100
+  expect tree has "session-password"
+  expect disabled "unlock"
+  type "session-password" "secret"
+  tap "unlock"
+  expect sent submitPassword times == 1
+  clock +100
+  expect tree has "session-password"
+  clock +100
+  expect tree has "remote"
+  expect tree has "dock"
+  tap "end"
+  expect tree has "end-confirm"
+
+test "A changed key is a warning, not a retry":
+  answer events "live" with [at 0 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [{ "peerId": "123456789", "address": "123 456 789", "name": "Office PC", "os": "Windows 11", "favorite": true, "saved": true, "lastConnectedMs": 0 }], "session": null }, at 100 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [{ "peerId": "123456789", "address": "123 456 789", "name": "Office PC", "os": "Windows 11", "favorite": true, "saved": true, "lastConnectedMs": 0 }], "session": { "id": "s1", "peerId": "123456789", "address": "123 456 789", "name": "Office PC", "os": "Windows 11", "state": "failed", "reason": "identity_changed", "attemptsLeft": -1, "fingerprint": "CC DD", "canControl": true, "canClipboard": true, "canFiles": true, "displays": [{ "index": 0, "name": "1", "width": 1920, "height": 1080, "primary": true }], "activeDisplay": 0, "fps": 30, "kbps": 900, "latencyMs": 12, "messages": [], "unread": 0, "transfers": [] } }]
+  answer call "connect" with ""
+  clock data
+  tap "device-123456789"
+  clock settle
+  clock +100
+  expect tree has "trust"
+  expect tree missing "reconnect"
+
+test "A view-only session has no keyboard":
+  at "/session"
+  answer events "live" with [at 0 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": { "id": "s1", "peerId": "123456789", "address": "123 456 789", "name": "Office PC", "os": "Windows 11", "state": "connected", "reason": "", "attemptsLeft": -1, "fingerprint": "CC DD", "canControl": false, "canClipboard": true, "canFiles": true, "displays": [{ "index": 0, "name": "1", "width": 1920, "height": 1080, "primary": true }], "activeDisplay": 0, "fps": 30, "kbps": 900, "latencyMs": 12, "messages": [], "unread": 0, "transfers": [] } }]
+  clock data
+  expect tree has "view-only"
+  expect tree missing "keyboard"
+  expect tree has "chat"
+
+test "On its side, the key bar holds modifiers until the next key":
+  prefer safe-area "62 0 34 0"
+  at "/session"
+  answer events "live" with [at 0 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": { "id": "s1", "peerId": "123456789", "address": "123 456 789", "name": "Office PC", "os": "Windows 11", "state": "connected", "reason": "", "attemptsLeft": -1, "fingerprint": "CC DD", "canControl": true, "canClipboard": true, "canFiles": true, "displays": [{ "index": 0, "name": "1", "width": 1920, "height": 1080, "primary": true }], "activeDisplay": 0, "fps": 30, "kbps": 900, "latencyMs": 12, "messages": [], "unread": 0, "transfers": [] } }]
+  answer call "pressKeys" with ""
+  clock data
+  rotate landscapeLeft
+  expect tree missing "pad"
+  tap "keys"
+  expect tree has "key-bar"
+  expect tree missing "dock"
+  tap "hold-ControlLeft"
+  tap "key-Tab"
+  expect sent pressKeys times == 1
+  tap "bar-close"
+  expect tree has "dock"
+
+test "Upright, the keys and a trackpad are always there":
+  prefer safe-area "62 0 34 0"
+  at "/session"
+  answer events "live" with [at 0 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": { "id": "s1", "peerId": "123456789", "address": "123 456 789", "name": "Office PC", "os": "Windows 11", "state": "connected", "reason": "", "attemptsLeft": -1, "fingerprint": "CC DD", "canControl": true, "canClipboard": true, "canFiles": true, "displays": [{ "index": 0, "name": "1", "width": 1920, "height": 1080, "primary": true }], "activeDisplay": 0, "fps": 30, "kbps": 900, "latencyMs": 12, "messages": [], "unread": 0, "transfers": [] } }]
+  answer call "pressKeys" with ""
+  clock data
+  expect tree has "remote"
+  expect tree has "dock"
+  expect tree has "pad"
+  expect tree missing "key-bar"
+  tap "hold-ControlLeft"
+  tap "key-Tab"
+  expect sent pressKeys times == 1
+  tap "trackpad"
+  expect tree missing "pad"
+  expect tree has "key-strip"
+  tap "trackpad"
+  expect tree has "pad"
+
+test "Settings change the language, the touch mode and the server":
+  at "/settings"
+  answer events "live" with [at 0 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": null }]
+  answer call "setLanguage" with ""
+  answer call "setTrackpad" with ""
+  answer call "setServer" with "invalid_server"
+  clock data
+  tap "language-km"
+  expect sent setLanguage times == 1
+  tap "mode-trackpad"
+  expect sent setTrackpad times == 1
+  expect disabled "save-server"
+  type "server" "nonsense"
+  tap "save-server"
+  clock settle
+  expect tree has "notice"
+  expect tree has "settings-panel"
+
+test "A device can be edited and removed":
+  answer events "live" with [at 0 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [{ "peerId": "123456789", "address": "123 456 789", "name": "Office PC", "os": "Windows 11", "favorite": true, "saved": true, "lastConnectedMs": 0 }], "session": null }]
+  answer call "removeDevice" with ""
+  clock data
+  tap "edit-123456789"
+  clock settle
+  expect tree has "device-panel"
+  expect disabled "device-address"
+  tap "remove"
+  tap "remove-confirm"
+  clock settle
+  expect sent removeDevice times == 1
+  expect tree missing "device-panel"
+
+test "The More sheet shows the whole screen again and closes":
+  at "/session"
+  answer events "live" with [at 0 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": { "id": "s1", "peerId": "123456789", "address": "123 456 789", "name": "Office PC", "os": "Windows 11", "state": "connected", "reason": "", "attemptsLeft": -1, "fingerprint": "CC DD", "canControl": true, "canClipboard": true, "canFiles": true, "displays": [{ "index": 0, "name": "1", "width": 1920, "height": 1080, "primary": true }], "activeDisplay": 0, "fps": 30, "kbps": 900, "latencyMs": 12, "messages": [], "unread": 0, "transfers": [] } }]
+  clock data
+  tap "more"
+  clock settle
+  expect tree has "more-panel"
+  tap "whole-screen"
+  clock settle
+  expect tree missing "more-panel"
+  expect tree has "dock"
+
+test "Opening the chat marks messages as read":
+  at "/session"
+  answer events "live" with [at 0 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": { "id": "s1", "peerId": "123456789", "address": "123 456 789", "name": "Office PC", "os": "Windows 11", "state": "connected", "reason": "", "attemptsLeft": -1, "fingerprint": "CC DD", "canControl": true, "canClipboard": true, "canFiles": true, "displays": [{ "index": 0, "name": "1", "width": 1920, "height": 1080, "primary": true }], "activeDisplay": 0, "fps": 30, "kbps": 900, "latencyMs": 12, "messages": [{ "id": 1, "fromMe": false, "text": "Hello", "sentMs": 0 }], "unread": 1, "transfers": [] } }]
+  answer call "readChat" with ""
+  answer call "sendChat" with ""
+  clock data
+  expect name "chat" == "Chat (1)"
+  tap "chat"
+  clock settle
+  clock +400
+  expect sent readChat times == 1
+  type "chat-text" "Hi"
+  tap "chat-send"
+  expect sent sendChat times == 1
+
+test "A received file can be saved, a running one stopped":
+  at "/session"
+  answer events "live" with [at 0 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": { "id": "s1", "peerId": "123456789", "address": "123 456 789", "name": "Office PC", "os": "Windows 11", "state": "connected", "reason": "", "attemptsLeft": -1, "fingerprint": "CC DD", "canControl": true, "canClipboard": true, "canFiles": true, "displays": [{ "index": 0, "name": "1", "width": 1920, "height": 1080, "primary": true }], "activeDisplay": 0, "fps": 30, "kbps": 900, "latencyMs": 12, "messages": [], "unread": 0, "transfers": [{ "id": 1, "name": "a.pdf", "sending": false, "size": 2000000, "done": 2000000, "state": "done", "reason": "" }, { "id": 2, "name": "b.zip", "sending": true, "size": 2000000, "done": 500000, "state": "active", "reason": "" }] } }]
+  answer call "saveFile" with ""
+  answer call "cancelTransfer" with ""
+  clock data
+  tap "files"
+  clock settle
+  tap "stop-2"
+  expect sent cancelTransfer times == 1
+  tap "keep-1"
+  clock settle
+  expect text "notice" == "File saved"
+
+test "A session without file rights says so":
+  at "/session/files"
+  answer events "live" with [at 0 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": { "id": "s1", "peerId": "123456789", "address": "123 456 789", "name": "Office PC", "os": "Windows 11", "state": "connected", "reason": "", "attemptsLeft": -1, "fingerprint": "CC DD", "canControl": true, "canClipboard": false, "canFiles": false, "displays": [{ "index": 0, "name": "1", "width": 1920, "height": 1080, "primary": true }], "activeDisplay": 0, "fps": 30, "kbps": 900, "latencyMs": 12, "messages": [], "unread": 0, "transfers": [] } }]
+  clock data
+  expect tree missing "send-files"
+  expect tree has "files-denied"
+
+test "A session coming back does not say files are refused":
+  at "/session/files"
+  answer events "live" with [at 0 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": { "id": "s1", "peerId": "123456789", "address": "123 456 789", "name": "Office PC", "os": "Windows 11", "state": "awaiting_accept", "reason": "", "attemptsLeft": -1, "fingerprint": "CC DD", "canControl": true, "canClipboard": false, "canFiles": false, "displays": [{ "index": 0, "name": "1", "width": 1920, "height": 1080, "primary": true }], "activeDisplay": 0, "fps": 30, "kbps": 900, "latencyMs": 12, "messages": [], "unread": 0, "transfers": [] } }]
+  clock data
+  expect tree missing "send-files"
+  expect tree missing "files-denied"
+
+test "Back asks before it ends a session":
+  at "/session"
+  answer events "live" with [at 0 { "revision": 1, "network": "online", "server": "wss://remote.example", "defaultServer": true, "deviceName": "Phone", "language": "en", "clipboardSync": true, "trackpad": false, "quality": "balanced", "fingerprint": "AA BB", "version": "0.1.8", "devices": [], "session": { "id": "s1", "peerId": "123456789", "address": "123 456 789", "name": "Office PC", "os": "Windows 11", "state": "connected", "reason": "", "attemptsLeft": -1, "fingerprint": "CC DD", "canControl": true, "canClipboard": true, "canFiles": true, "displays": [{ "index": 0, "name": "1", "width": 1920, "height": 1080, "primary": true }], "activeDisplay": 0, "fps": 30, "kbps": 900, "latencyMs": 12, "messages": [], "unread": 0, "transfers": [] } }]
+  answer call "disconnect" with ""
+  clock data
+  back
+  expect tree has "session"
+  tap "end-confirm"
+  clock settle
+  expect sent disconnect times == 1
+  expect tree missing "session"

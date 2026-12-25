@@ -3,7 +3,7 @@
 //! conversions to and from the kr-session / kr-proto types.
 
 use kr_proto::session as proto;
-use kr_session::{NetStatus, PeerId, ReasonCode, Role, SessionSnapshot, SessionState as CoreState, TransferInfo};
+use kr_session::{NetStatus, ReasonCode, Role, SessionSnapshot, SessionState as CoreState, TransferInfo};
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// Event names (`Events` in contract.ts).
@@ -154,34 +154,6 @@ pub struct Settings {
     pub accept_incoming: bool,
     /// Send anonymous usage counts to KOOMPI (ARCHITECTURE §5.6).
     pub usage_counts: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Contact {
-    pub peer_id: String,
-    #[serde(default)]
-    pub alias: String,
-    #[serde(default)]
-    pub tags: Vec<String>,
-    #[serde(default)]
-    pub favorite: bool,
-    #[serde(default)]
-    pub last_connected_ms: Option<u64>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RecentSession {
-    pub peer_id: String,
-    #[serde(default)]
-    pub peer_name: Option<String>,
-    #[serde(default)]
-    pub os: Option<String>,
-    pub last_connected_ms: u64,
-    /// `data:image/jpeg;base64,...`
-    #[serde(default)]
-    pub thumbnail: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -590,18 +562,7 @@ pub enum ProblemSendResult {
 
 // ---------------------------------------------------------------- peer ids
 
-/// Parse a peer address as typed by the user ("123 456 789", "123-456-789").
-pub fn parse_peer_id(input: &str) -> Result<PeerId, String> {
-    input
-        .parse::<PeerId>()
-        .map_err(|_| "Invalid address: a KOOMPI Remote ID has 9 digits and doesn't start with 0".to_string())
-}
-
-/// Canonical 9-digit form when `input` is a valid ID, else the trimmed input
-/// (so stale or hand-edited entries can still be removed).
-pub fn canonical_peer_id(input: &str) -> String {
-    input.parse::<PeerId>().map(|id| id.to_string()).unwrap_or_else(|_| input.trim().to_string())
-}
+pub use kr_profile::peers::{Contact, RecentSession, parse_peer_id};
 
 // ---------------------------------------------------------------- input
 
@@ -713,6 +674,7 @@ fn wheel(v: f64) -> Option<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kr_session::PeerId;
     use serde_json::{Value, json};
 
     fn keys(v: &Value) -> Vec<String> {
@@ -1297,8 +1259,8 @@ mod tests {
         for bad in ["", "12345678", "1234567890", "012345678", "12345678a", "abc"] {
             assert!(parse_peer_id(bad).is_err(), "{bad:?} should be rejected");
         }
-        assert_eq!(canonical_peer_id("123 456 789"), "123456789");
-        assert_eq!(canonical_peer_id(" junk "), "junk");
+        assert_eq!(kr_profile::peers::canonical_peer_id("123 456 789"), "123456789");
+        assert_eq!(kr_profile::peers::canonical_peer_id(" junk "), "junk");
     }
 
     fn batch(v: Value) -> Vec<proto::InputEvent> {

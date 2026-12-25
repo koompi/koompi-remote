@@ -1,0 +1,118 @@
+// The app's core. The records mirror crates/kr-mobile/src/state.rs, which
+// explains every field; change both together.
+type RemoteDevice = {
+  peerId: string,
+  address: string,
+  name: string,
+  os: string,
+  saved: bool,
+  favorite: bool,
+  lastConnectedMs: number,
+}
+type RemoteDisplay = {
+  index: int,
+  name: string,
+  width: int,
+  height: int,
+  primary: bool,
+}
+type RemoteMessage = {
+  id: int,
+  fromMe: bool,
+  text: string,
+  sentMs: number,
+}
+type RemoteTransfer = {
+  id: int,
+  name: string,
+  sending: bool,
+  size: number,
+  done: number,
+  state: string,
+  reason: string,
+}
+type RemoteSession = {
+  id: string,
+  peerId: string,
+  address: string,
+  name: string,
+  os: string,
+  state: string,
+  reason: string,
+  attemptsLeft: int,
+  fingerprint: string,
+  canControl: bool,
+  canClipboard: bool,
+  canFiles: bool,
+  displays: RemoteDisplay[],
+  activeDisplay: int,
+  fps: int,
+  kbps: int,
+  latencyMs: int,
+  messages: RemoteMessage[],
+  unread: int,
+  transfers: RemoteTransfer[],
+}
+type RemoteState = {
+  revision: int,
+  network: string,
+  server: string,
+  defaultServer: bool,
+  deviceName: string,
+  language: string,
+  clipboardSync: bool,
+  trackpad: bool,
+  quality: string,
+  fingerprint: string,
+  version: string,
+  devices: RemoteDevice[],
+  session: RemoteSession?,
+}
+
+module:
+  stream remoteState: RemoteState latest-value
+
+  // Commands answer "" or a code the app translates.
+  async connect(address: string, password: string) -> string
+  async reconnect() -> string
+  async trustNewKey() -> string
+  async submitPassword(password: string) -> string
+  async disconnect() -> string
+  async sendChat(text: string) -> string
+  async readChat() -> string
+  async selectDisplay(index: int) -> string
+  async pressKeys(keys: string) -> string
+  async sendClipboard() -> string
+  async cancelTransfer(id: int) -> string
+  async saveDevice(address: string, name: string, favorite: bool) -> string
+  async removeDevice(address: string) -> string
+  async setLanguage(language: string) -> string
+  async setDeviceName(name: string) -> string
+  async setServer(server: string) -> string
+  async setClipboardSync(on: bool) -> string
+  async setTrackpad(on: bool) -> string
+  async setQuality(quality: string) -> string
+
+  // System pickers. Same answers; "cancelled" when the person changed their mind.
+  present sendFiles() -> string
+  present saveFile(id: int) -> string
+
+  // The remote screen: draws it, and turns touches and typing into input.
+  view remote-screen:
+    prop trackpad: bool
+    prop control: bool
+    prop modifiers: string
+    prop label: string
+    // Whether the on-screen keyboard is wanted. The view says when the person
+    // closed it another way.
+    prop keyboard: bool
+    // Every new value shows the whole screen again. (Commands cannot reach a
+    // view on a route's screen.)
+    prop fit: int
+    event tapped()
+    event keyboardClosed()
+    event modifiersUsed()
+
+  // A trackpad for the same screen: dots, and touches for the core.
+  view remote-pad:
+    prop label: string

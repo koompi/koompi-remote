@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use kr_session::PeerId;
+use kr_proto::PeerId;
 use serde::{Deserialize, Serialize};
 
 /// Peer ID (9 digits) → pinned key.
@@ -42,7 +42,7 @@ pub fn expected_key(keys: &KnownKeys, peer: PeerId) -> Option<[u8; 32]> {
     let entry = keys.get(&peer.to_string())?;
     let key = from_hex(&entry.key);
     if key.is_none() {
-        log::warn!("known_keys.json: unreadable key for {peer}; it will be pinned again");
+        tracing::warn!("known_keys.json: unreadable key for {peer}; it will be pinned again");
     }
     key
 }

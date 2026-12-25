@@ -1,0 +1,288 @@
+// KOOMPI Remote for phones and tablets. The Rust core (crates/kr-mobile) holds
+// every fact and remembers every setting; it sends one document, `live`, and
+// takes commands. This file connects the two. See README.md.
+use { remoteState, connect, reconnect, trustNewKey, submitPassword, disconnect, sendChat, readChat, selectDisplay, pressKeys, sendClipboard, cancelTransfer, saveDevice, removeDevice, setLanguage, setDeviceName, setServer, setClipboardSync, setTrackpad, setQuality, sendFiles, saveFile, RemoteState } from "local/remote"
+use { Strings, km, en } from "./text/strings.contract"
+use textOf, grouped, digitsOf, isAddress, addressProblem from "./ui.contract"
+use Home, Draft, Screen from "./home.contract"
+use Session, Chat, Files, More from "./session.contract"
+use Settings, Device, Add from "./settings.contract"
+
+font "Lexend" = "assets/fonts/Lexend.ttf"
+font "Kantumruy Pro" = "assets/fonts/KantumruyPro.ttf"
+
+routes nav:
+  home "/" Home:
+    // Without `detents` Android covers the window and the title sits under the status bar.
+    settings "/settings" modal detents="large" Settings
+    device "/device/:address" modal detents="large" Device
+    add "/add" modal detents="large" Add
+    // Not `fullscreen`: on iOS that takes the root out of its window, and the
+    // page would never hear of the keyboard or a rotation.
+    session "/session" Session:
+      chat "/session/chat" modal detents="medium large" Chat
+      files "/session/files" modal detents="medium large" Files
+      more "/session/more" modal detents="medium large" More
+  notfound render=build
+
+type Clock = { epochAtZero: number, utcOffset: number }
+
+component App:
+  resource live = remoteState() as shape RemoteState
+  resource screen = exactViewport() as shape Screen
+  resource clock = exactTime() as shape Clock
+  // The address stays while the window turns or folds. The password never leaves memory.
+  state draft = Draft(address="", password="", withPassword=false)
+  state problem = ""
+  state notice = ""
+  state noticeId = 0
+  state ticks = 0
+  // Counts the times the person asked to see the whole remote screen again.
+  state whole = 0
+  // Received files of this session that are safe in the person's own folders.
+  state saved: number[150] = []
+  state keeping = 0
+  mutation opened as shape string then onOpened
+  mutation said as shape string then onSaid
+  mutation stored as shape string then onStored
+  mutation picked as shape string then onPicked
+  mutation kept as shape string then onKept
+  mutation copied as shape string then onCopied
+  mutation moved as shape string then onMoved
+  mutation quiet as shape string
+  derive s = live.language == "en" ? en : km
+  derive offset = clock.utcOffset
+  derive now = clock.epochAtZero + ticks
+  derive busy = opened is Pending
+  derive choosing = picked is Pending
+  task tick mount:
+    every(20000, onTick)
+  // Messages count as read while the chat is open.
+  derive unseen = top(nav).name == "chat" ? (live.session?.unread ?? 0) : 0
+  task seen when unseen > 0 key=unseen:
+    after(300, markRead)
+  // The phone answers when the wait is over: connected, refused, wrong password.
+  derive turn = match live.session {
+    case some(x) => x.state == "connected" ? "connected" : x.state == "failed" || x.state == "closed" ? "ended" : x.reason == "wrong_password" ? `wrong ${x.attemptsLeft}` : ""
+    case none => ""
+  }
+  task felt when turn != "" key=turn:
+    after(1, feel)
+  action feel:
+    if turn == "connected":
+      haptic("success")
+    elif turn == "ended":
+      haptic("error")
+    else:
+      haptic("warning")
+  action onTick:
+    ticks = performanceNow()
+  action follow(url: string):
+    nav = go(nav, url)
+
+  action tell(text: string):
+    notice = text
+    noticeId = noticeId + 1
+  action clearNotice:
+    notice = ""
+  task notices when notice != "" key=noticeId:
+    after(3600, clearNotice)
+  // Shows why a command was refused; "" means it worked.
+  action refused(code: string):
+    if code != "" && code != "cancelled":
+      tell(textOf(s.refusals, code))
+
+  action editAddress(v: string):
+    draft = draft with { address: grouped(v) }
+    // A first 0 can't become right by typing on, so say it at once.
+    problem = digitsOf(v).startsWith("0") ? s.addressZero : ""
+  action editPassword(v: string):
+    draft = draft with { password: v }
+  action togglePassword:
+    draft = draft with { withPassword: !draft.withPassword, password: "" }
+  action connectDraft:
+    if !isAddress(draft.address):
+      problem = addressProblem(s, draft.address)
+    elif !busy:
+      problem = ""
+      send opened = connect(address=draft.address, password=draft.password)
+  action connectTo(address: string):
+    if !busy:
+      problem = ""
+      send opened = connect(address=address, password="")
+  action onOpened:
+    let code = opened ?? "other"
+    if code == "":
+      draft = draft with { password: "" }
+      saved = []
+      nav = push(nav, "/session")
+    else:
+      problem = textOf(s.refusals, code)
+
+  action leave:
+    send quiet = disconnect()
+    draft = Draft(address="", password="", withPassword=false)
+    nav = reset(nav, "/")
+  action reconnectNow:
+    send said = reconnect()
+  action unlock(password: string):
+    send said = submitPassword(password=password)
+  action trustKey:
+    send said = trustNewKey()
+  action typeKeys(keys: string):
+    send quiet = pressKeys(keys=keys)
+  action say(text: string):
+    send said = sendChat(text=text)
+  action markRead:
+    send quiet = readChat()
+  action shareClipboard:
+    send copied = sendClipboard()
+  action onCopied:
+    let code = copied ?? "other"
+    tell(code == "" ? s.clipboardSent : textOf(s.refusals, code))
+  action showDisplay(index: string):
+    send said = selectDisplay(index=(parseNumber(index) ?? 0))
+  action chooseFiles:
+    send picked = sendFiles()
+  action onPicked:
+    refused(picked ?? "other")
+  action keepFile(id: number):
+    keeping = id
+    send kept = saveFile(id=id)
+  action onKept:
+    let code = kept ?? "other"
+    if code == "":
+      saved = saved.concat([keeping]).slice(-150)
+      tell(s.fileSaved)
+    else:
+      refused(code)
+  action stopFile(id: number):
+    send said = cancelTransfer(id=id)
+  action onSaid:
+    refused(said ?? "other")
+
+  action keepDevice:
+    match live.session:
+      some(x):
+        send said = saveDevice(address=x.address, name=x.name, favorite=false)
+      none:
+        notice = ""
+  action storeDevice(address: string, name: string, favorite: bool):
+    problem = ""
+    send stored = saveDevice(address=address, name=name, favorite=favorite)
+  action dropDevice(address: string):
+    problem = ""
+    send stored = removeDevice(address=address)
+  action onStored:
+    let code = stored ?? "other"
+    if code == "":
+      nav = back(nav)
+    else:
+      problem = textOf(s.refusals, code)
+
+  action setSpeech(language: string):
+    send said = setLanguage(language=language)
+  action setMode(mode: string):
+    send said = setTrackpad(on=(mode == "trackpad"))
+  action setSharpness(quality: string):
+    send said = setQuality(quality=quality)
+  action setSync(on: bool):
+    send said = setClipboardSync(on=on)
+  action renameDevice(name: string):
+    send stored = setDeviceName(name=name)
+  action moveServer(server: string):
+    send moved = setServer(server=server)
+  action onMoved:
+    let code = moved ?? "other"
+    if code == "":
+      nav = back(nav)
+      tell(s.serverApplied)
+    else:
+      refused(code)
+
+  action openSettings:
+    problem = ""
+    nav = push(nav, "/settings")
+  action addDevice:
+    problem = ""
+    nav = push(nav, "/add")
+  action editDevice(address: string):
+    problem = ""
+    nav = push(nav, path("device", address))
+  action openPanel(url: string):
+    nav = push(nav, url)
+  action showWhole:
+    whole = whole + 1
+    closePanel()
+  action closePanel:
+    problem = ""
+    nav = back(nav)
+
+  provide:
+    s
+    live
+    screen
+    now
+    offset
+    draft
+    problem
+    busy
+    choosing
+    editAddress
+    editPassword
+    togglePassword
+    connectDraft
+    connectTo
+    leave
+    reconnectNow
+    unlock
+    trustKey
+    typeKeys
+    say
+    shareClipboard
+    showDisplay
+    chooseFiles
+    keepFile
+    saved
+    stopFile
+    keepDevice
+    storeDevice
+    dropDevice
+    setSpeech
+    setMode
+    setSharpness
+    setSync
+    renameDevice
+    moveServer
+    openSettings
+    addDevice
+    editDevice
+    openPanel
+    closePanel
+    showWhole
+    whole
+
+  view:
+    main viewport-fit="cover" interactive-widget="overlays-content" navigationKey=`${top(nav).id}` navigationBack="back" navigate=follow width="100%" height="100%" position="relative" background-color="surface.ground":
+      with style(font-family=(live.language == "en" ? "Lexend, system-ui" : "Kantumruy Pro, system-ui"), line-height=(live.language == "en" ? 1.45 : 1.8), color="ink.main", font-size="1rem"):
+        if failed(live):
+          column width="100%" height="100%" box-sizing="border-box" align-items="center" justify-content="center" padding=32:
+            text s.startFailed text-align="center" testId="start-failed"
+        elif !current(live):
+          column width="100%" height="100%" align-items="center" justify-content="center":
+            image "assets/brand/tile.png" alt="KOOMPI Remote" width=72 height=72 testId="loading"
+        else:
+          outlet
+          if notice != "":
+            Notice(text=notice, keyboard=screen.keyboardHeight, done=clearNotice)
+
+component Notice(text: string, keyboard: number, done: action):
+  view:
+    column position="absolute" left=16 right=16 bottom=`calc(env(safe-area-inset-bottom) + ${84 + keyboard}px)` align-items="center" z-index=20:
+      button press=done appearance="none" max-width="30rem" padding="10px 18px" border-radius=22 background-color="notice.fill" border-width=1 border-style="solid" border-color="notice.edge":
+        text text role="status"
+          aria-live="polite"
+          color="notice.ink"
+          font-size="0.9375rem"
+          text-align="center"
+          testId="notice"

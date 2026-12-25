@@ -94,6 +94,8 @@ mod password;
 mod paths;
 mod service;
 mod session;
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
+mod system;
 mod throttle;
 mod transfer;
 mod viewer;
@@ -113,10 +115,12 @@ pub use kr_proto::session::{
 // Types that appear inside the re-exported ones (handy for callers and tests).
 pub use kr_proto::session::{FrameRect, MouseButton, VideoCodec};
 
-pub use backends::{NullClipboard, NullInput, NullScreen, SystemClipboard, SystemInput, SystemScreen};
+pub use backends::{NullClipboard, NullInput, NullScreen};
 pub use os::os_description;
 pub use packet::{PACKET_HEADER_LEN, PACKET_MAGIC, PACKET_VERSION};
 pub use password::verify_password;
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
+pub use system::{SystemClipboard, SystemInput, SystemScreen};
 
 // ------------------------------------------------------------------ errors
 
@@ -400,6 +404,9 @@ impl Backends {
     /// injected event and clipboard polling on the first clipboard
     /// subscription, so a device that is never controlled never touches
     /// them. Currently always `Ok`; errors surface per session.
+    ///
+    /// Not available on iOS and Android, which only view.
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
     pub fn system() -> Result<Self> {
         Ok(Self {
             screen: Arc::new(SystemScreen::new()),

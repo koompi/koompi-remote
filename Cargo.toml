@@ -29,3 +29,11 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 [profile.dev.package."*"]
 # keep deps (image/jpeg encoders, crypto) fast in debug builds
 opt-level = 2
+
+# crates/kr-mobile inside the iOS and Android apps (apps/mobile/native/build.sh).
+# Panics unwind: the C and JNI interfaces catch them.
+[profile.mobile]
+inherits = "release"
+lto = true
+codegen-units = 1
+strip = "debuginfo"

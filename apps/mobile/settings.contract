@@ -1,0 +1,236 @@
+use Strings from "./text/strings.contract"
+use RemoteState, RemoteDevice from "local/remote"
+use grouped, digitsOf, isAddress, addressProblem, AddressMark, Card, Primary, Plain, Danger, Field, Small, Toggle, Choices, Choice, Group, SheetBar, Rule, Line from "./ui.contract"
+use Screen from "./home.contract"
+
+component Settings:
+  inject:
+    s: Strings
+    live: RemoteState
+    screen: Screen
+    closePanel: action
+    setSpeech: action(string)
+    setMode: action(string)
+    setSharpness: action(string)
+    setSync: action(bool)
+    renameDevice: action(string)
+    moveServer: action(string)
+  state name = live.deviceName
+  state server = live.server
+  action editName(v: string):
+    name = v
+  action editServer(v: string):
+    server = v
+  action saveName:
+    if name.trim() != "":
+      renameDevice(name)
+  action saveServer:
+    moveServer(server)
+  action resetServer:
+    moveServer("")
+  action openPrivacy:
+    openURL(s.privacyUrl)
+  view:
+    column testId="settings-panel" navigationBar="none" position="absolute" inset=0 background-color="surface.ground":
+      SheetBar(title=s.settings, close=closePanel)
+      scroll flex=1 min-height=0 keyboardDismissMode="on-drag":
+        column gap=24 width="100%" box-sizing="border-box" max-width="40rem" margin-left="auto" margin-right="auto" padding-top=4 padding-left="calc(env(safe-area-inset-left) + 16px)" padding-right="calc(env(safe-area-inset-right) + 16px)" padding-bottom=`calc(env(safe-area-inset-bottom) + ${28 + screen.keyboardHeight}px)`:
+          Group(title=s.language):
+            column padding=12:
+              Choices(
+                label=s.language,
+                choices=[Choice(value="km", label="ខ្មែរ"), Choice(value="en", label="English")],
+                value=(live.language == "en" ? "en" : "km"),
+                pick=setSpeech,
+                testId="language"
+              )
+          Group(title=s.touchMode):
+            column padding=12 gap=8:
+              Choices(
+                label=s.touchMode,
+                choices=[Choice(value="direct", label=s.direct), Choice(value="trackpad", label=s.trackpad)],
+                value=(live.trackpad ? "trackpad" : "direct"),
+                pick=setMode,
+                testId="mode"
+              )
+              text (live.trackpad ? s.trackpadHint : s.directHint) class=Small padding="0 4px"
+          Group(title=s.defaultQuality):
+            column padding=12 gap=8:
+              Choices(
+                label=s.defaultQuality,
+                choices=[Choice(value="speed", label=s.speed), Choice(value="balanced", label=s.balanced), Choice(value="best", label=s.best)],
+                value=live.quality,
+                pick=setSharpness,
+                testId="quality"
+              )
+              text (live.quality == "speed" ? s.speedHint : live.quality == "best" ? s.bestHint : s.balancedHint) class=Small
+                padding="0 4px"
+          Group(title=s.clipboard):
+            Toggle(
+              label=s.clipboardSync,
+              hint=s.clipboardSyncHint,
+              on=live.clipboardSync,
+              change=setSync,
+              testId="sync"
+            )
+          Group(title=s.thisDevice):
+            column padding=16 gap=8:
+              text s.deviceName font-weight=600
+              row gap=8 align-items="center":
+                input value=name
+                  input=editName
+                  submit=saveName
+                  aria-label=s.deviceName
+                  maxlength=64
+                  autocomplete="off"
+                  testId="device-name"
+                  class=Field
+                  flex=1
+                  height=46
+                  font-size=16
+                button press=saveName class=Plain disabled=(name.trim() == "" || name.trim() == live.deviceName) testId="save-name":
+                  text s.save color="ink.main"
+              text s.thisDeviceHint class=Small
+              text s.viewerOnly class=Small
+          Group(title=s.network):
+            column padding=16 gap=8:
+              text s.server font-weight=600
+              row gap=8 align-items="center":
+                input value=server
+                  input=editServer
+                  submit=saveServer
+                  aria-label=s.server
+                  inputmode="url"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  testId="server"
+                  class=Field
+                  flex=1
+                  height=46
+                  font-size=16
+                button press=saveServer class=Plain disabled=(server.trim() == live.server) testId="save-server":
+                  text s.save color="ink.main"
+              text s.serverHint class=Small
+              if !live.defaultServer:
+                button press=resetServer class=Plain align-self="flex-start" testId="default-server":
+                  text s.useDefaultServer color="ink.main"
+          Group(title=s.about):
+            Line(label=s.version, value=live.version)
+            Rule()
+            if s.privacyUrl != "":
+              button press=openPrivacy appearance="none" width="100%" box-sizing="border-box" min-height=52 padding="8px 16px" display="flex" align-items="center" testId="privacy":
+                text s.privacyPolicy color="brand.ink" font-weight=600 text-align="start"
+              Rule()
+            column padding=16 gap=6:
+              text s.fingerprint
+              text live.fingerprint font-family="ui-monospace, monospace"
+                font-size=14
+                color="ink.muted"
+                overflow-wrap="anywhere"
+                testId="fingerprint"
+              text s.fingerprintHint class=Small
+            Rule()
+            column padding=16 gap=6:
+              text s.tagline class=Small
+              text s.licences class=Small
+
+// Name a computer, keep it in the address book, or forget it.
+component Device(address: string):
+  inject:
+    live: RemoteState
+  view:
+    column testId="device-panel" navigationBar="none" position="absolute" inset=0 background-color="surface.ground":
+      match live.devices.slice(0, 500).find(d => d.address == address):
+        some(d):
+          EditDevice(address=address, name=d.name, favorite=d.favorite, known=true)
+        none:
+          EditDevice(address=address, name="", favorite=false, known=false)
+
+component Add:
+  view:
+    column testId="device-panel" navigationBar="none" position="absolute" inset=0 background-color="surface.ground":
+      EditDevice(address="", name="", favorite=false, known=false)
+
+component EditDevice(address: string, name: string, favorite: bool, known: bool):
+  inject:
+    s: Strings
+    screen: Screen
+    problem: string
+    closePanel: action
+    storeDevice: action(string, string, bool)
+    dropDevice: action(string)
+  state to = address
+  state label = name
+  state starred = favorite
+  state unfinished = ""
+  derive note = problem != "" ? problem : unfinished
+  action editTo(v: string):
+    to = grouped(v)
+    unfinished = digitsOf(v).startsWith("0") ? s.addressZero : ""
+  action editLabel(v: string):
+    label = v
+  action star(on: bool):
+    starred = on
+  action store:
+    if isAddress(to):
+      storeDevice(to, label, starred)
+    else:
+      unfinished = addressProblem(s, to)
+  action askRemove:
+    showModal("remove")
+  view:
+    column flex=1 min-height=0:
+      SheetBar(title=(known ? s.editDevice : s.addDevice), close=closePanel)
+      scroll flex=1 min-height=0:
+        column gap=16 width="100%" box-sizing="border-box" max-width="35rem" margin-left="auto" margin-right="auto" padding-top=4 padding-left=16 padding-right=16 padding-bottom=`calc(env(safe-area-inset-bottom) + ${24 + screen.keyboardHeight}px)`:
+          column class=Card padding=16 gap=8:
+            text s.name font-weight=600
+            input value=label
+              input=editLabel
+              submit=store
+              placeholder=s.namePlaceholder
+              aria-label=s.name
+              maxlength=64
+              autocomplete="off"
+              testId="device-label"
+              class=Field
+              height=48
+              font-size=16
+            text s.address font-weight=600 margin-top=6
+            column position="relative":
+              input value=to
+                input=editTo
+                submit=store
+                placeholder="123 456 789"
+                aria-label=s.address
+                inputmode="numeric"
+                autocomplete="off"
+                disabled=known
+                testId="device-address"
+                class=Field
+                font-family="Lexend, system-ui"
+                height=48
+                font-size=16
+              if !known:
+                AddressMark(text=to)
+            if note != "":
+              text note role="alert"
+                aria-live="assertive"
+                color="state.danger"
+                font-size="0.875rem"
+                testId="device-problem"
+          column class=Card overflow="hidden":
+            Toggle(label=s.markFavourite, hint="", on=starred, change=star, testId="starred")
+          button press=store class=Primary min-height=48 width="100%" disabled=!isAddress(to) testId="store":
+            text s.save color="ink.on-brand"
+          if known:
+            button press=askRemove class=Danger min-height=48 width="100%" testId="remove":
+              text s.remove color="state.danger"
+      dialog id="remove" role="alertdialog" aria-label=s.removeTitle:
+        text (name == "" ? address : name)
+        button s.remove press=dropDevice(address)
+          destructive=true
+          commandfor="remove"
+          command="close"
+          testId="remove-confirm"
+        button s.cancel commandfor="remove" command="close"

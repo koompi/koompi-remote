@@ -1,0 +1,7 @@
+# Exact's build output
+/.exact/
+/dist/
+
+# The Rust core, built by native/build.sh
+/modules/remote/ios/Frameworks/
+/modules/remote/android/kr-core.aar

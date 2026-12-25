@@ -1,0 +1,54 @@
+{
+  "name": "KOOMPI Remote",
+  "short_name": "KOOMPI Remote",
+  "id": "org.koompi.remote",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#D1450E",
+  "background_color": "#F5F5F5",
+  "app": {
+    "id": "org.koompi.remote",
+    "name": "KOOMPI Remote",
+    "version": "0.1.8",
+    "buildNumber": "1"
+  },
+  "packages": [
+    "local/remote"
+  ],
+  "android": {
+    "permissions": [
+      "android.permission.INTERNET"
+    ]
+  },
+  "host": {
+    "ios": {
+      "minimumOS": "16.0",
+      "deviceFamily": [
+        "iphone",
+        "ipad"
+      ],
+      "localNetworking": "KOOMPI Remote connects directly to your computers on the same network."
+    },
+    "android": {
+      "applicationId": "org.koompi.remote",
+      "buildNumber": "1"
+    }
+  },
+  "description": "See and control your computers from your phone or tablet.",
+  "lang": "km",
+  "categories": [
+    "utilities",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "assets/brand/icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "color_scheme_dark": {
+    "background_color": "#060607"
+  }
+}

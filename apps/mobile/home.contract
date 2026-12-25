@@ -1,0 +1,206 @@
+use Strings from "./text/strings.contract"
+use RemoteState, RemoteDevice from "local/remote"
+use ago, osIcon, isAddress, AddressMark, Card, Primary, Plain, Danger, Field, Small, IconButton, Toggle from "./ui.contract"
+
+type Draft = { address: string, password: string, withPassword: bool }
+type Screen = { width: number, height: number, keyboardHeight: number, safeAreaTop: number, safeAreaBottom: number, horizontalViewportSegments: number }
+
+component Home:
+  inject:
+    s: Strings
+    live: RemoteState
+    screen: Screen
+    openSettings: action
+  derive book = screen.horizontalViewportSegments == 2
+  derive wide = book || screen.width >= 700
+  view:
+    column testId="home" navigationBar="none" position="absolute" inset=0 background-color="surface.ground":
+      row align-items="center" gap=10 height=64 flex-shrink=0 margin-top="env(safe-area-inset-top)" padding-left="calc(env(safe-area-inset-left) + 20px)" padding-right="calc(env(safe-area-inset-right) + 8px)":
+        row role="heading" aria-level=1 aria-label="KOOMPI Remote" align-items="center" gap=10 flex=1 min-width=0:
+          image "assets/brand/tile.png" alt="" width=34 height=34 aria-hidden=true
+          image "symbol:icon.wordmark" width=107 height=18 color="ink.main" aria-hidden=true
+        Network()
+        button press=openSettings appearance="none" aria-label=s.settings testId="settings" width=48 height=48 border-radius=24 display="flex" align-items="center" justify-content="center":
+          image "symbol:icon.gear" width=22 height=22 color="ink.main" aria-hidden=true
+      if wide:
+        row flex=1 min-height=0:
+          scroll width=(book ? "env(viewport-segment-width 0 0)" : "44%") height="100%" keyboardDismissMode="on-drag":
+            column gap=16 padding-top=8 padding-right=(book ? 24 : 12) padding-left="calc(env(safe-area-inset-left) + 20px)" padding-bottom=`calc(env(safe-area-inset-bottom) + ${24 + screen.keyboardHeight}px)`:
+              Offline()
+              ConnectCard()
+          scroll flex=1 min-width=0 height="100%":
+            column padding-top=8 padding-left=(book ? 24 : 12) padding-right="calc(env(safe-area-inset-right) + 20px)" padding-bottom="calc(env(safe-area-inset-bottom) + 24px)":
+              Devices()
+      else:
+        scroll flex=1 min-height=0 keyboardDismissMode="on-drag":
+          column gap=16 padding-top=4 padding-left="calc(env(safe-area-inset-left) + 16px)" padding-right="calc(env(safe-area-inset-right) + 16px)" padding-bottom=`calc(env(safe-area-inset-bottom) + ${24 + screen.keyboardHeight}px)`:
+            Offline()
+            ConnectCard()
+            Devices()
+
+component Network:
+  inject:
+    s: Strings
+    live: RemoteState
+  derive label = live.network == "online" ? s.online : live.network == "offline" ? s.offline : s.connecting
+  view:
+    row align-items="center" gap=7 role="status" aria-live="polite" testId="network":
+      view width=8
+        height=8
+        border-radius=4
+        background-color=(live.network == "online" ? "state.success" : live.network == "offline" ? "state.danger" : "state.warning")
+      text label font-size="0.8125rem" color="ink.muted"
+
+component Offline:
+  inject:
+    s: Strings
+    live: RemoteState
+  view:
+    if live.network == "offline":
+      row class=Card gap=12 padding=16 align-items="flex-start" testId="offline":
+        image "symbol:icon.offline" width=20
+          height=20
+          color="state.warning"
+          margin-top=4
+          aria-hidden=true
+        column flex=1 min-width=0:
+          text s.offlineTitle font-weight=600
+          text s.offlineBody class=Small
+
+component ConnectCard:
+  inject:
+    s: Strings
+    live: RemoteState
+    draft: Draft
+    problem: string
+    busy: bool
+    editAddress: action(string)
+    editPassword: action(string)
+    togglePassword: action
+    connectDraft: action
+  state shown = false
+  action reveal:
+    shown = !shown
+  view:
+    column class=Card padding=20 gap=14:
+      column gap=2:
+        text s.connectTitle role="heading" aria-level=2 font-size="1.25rem" font-weight=600
+        text s.connectHint class=Small
+      column position="relative":
+        input value=draft.address input=editAddress submit=connectDraft placeholder="123 456 789" aria-label=s.address aria-invalid=(problem != "") inputmode="numeric" enterkeyhint="go" autocomplete="off" autocapitalize="none" testId="address" class=Field font-family="Lexend, system-ui" height=64 font-size=28 font-weight=500 text-align="center" border-color=(problem != "" ? "state.danger" : "surface.edge"):
+          ::placeholder:
+            color="light-dark(#A5A5AD, #5E5E67)"
+        AddressMark(text=draft.address)
+      if draft.withPassword:
+        row gap=8 align-items="center":
+          input type=(shown ? "text" : "password")
+            value=draft.password
+            input=editPassword
+            submit=connectDraft
+            placeholder=s.password
+            aria-label=s.password
+            enterkeyhint="go"
+            autocomplete="off"
+            autocapitalize="none"
+            testId="password"
+            class=Field
+            flex=1
+            height=48
+            font-size=16
+          IconButton(
+            icon=(shown ? "symbol:icon.eye-slash" : "symbol:icon.eye"),
+            label=(shown ? s.hidePassword : s.showPassword),
+            press=reveal,
+            testId="reveal"
+          )
+      if problem != "":
+        text problem role="alert"
+          aria-live="assertive"
+          color="state.danger"
+          font-size="0.875rem"
+          testId="problem"
+      button press=connectDraft class=Primary min-height=48 width="100%" disabled=(busy || !isAddress(draft.address)) testId="connect":
+        text s.connect color="ink.on-brand"
+        image "symbol:icon.arrow-right" width=16 height=16 color="ink.on-brand" aria-hidden=true
+      button press=togglePassword appearance="none" min-height=44 align-self="center" padding="0 16px" aria-pressed=draft.withPassword testId="use-password":
+        text s.usePassword color="ink.muted" font-size="0.9375rem"
+
+component Devices:
+  inject:
+    s: Strings
+    live: RemoteState
+    addDevice: action
+  view:
+    column gap=8 testId="devices":
+      row align-items="center" min-height=44 padding-left=4:
+        text s.devices role="heading" aria-level=2 font-size="1.0625rem" font-weight=600 flex=1
+        IconButton(icon="symbol:icon.plus", label=s.addDevice, press=addDevice, testId="add-device")
+      if live.devices.length == 0:
+        column class=Card padding="32px 24px" align-items="center" gap=4:
+          image "symbol:icon.display" width=28
+            height=28
+            color="ink.muted"
+            margin-bottom=8
+            aria-hidden=true
+          text s.devicesEmptyTitle font-weight=600 text-align="center"
+          text s.devicesEmpty class=Small text-align="center"
+      else:
+        column class=Card overflow="hidden":
+          for d in live.devices.slice(0, 500) key=d.address:
+            DeviceRow(device=d, first=(live.devices.at(0)?.address == some(d.address)))
+
+component DeviceRow(device: RemoteDevice, first: bool):
+  inject:
+    s: Strings
+    now: number
+    offset: number
+    connectTo: action(string)
+    editDevice: action(string)
+  derive title = device.name == "" ? device.address : device.name
+  view:
+    column:
+      if !first:
+        view height=1 margin-left=68 background-color="surface.edge"
+      row align-items="center" padding-right=4:
+        button press=connectTo(device.address) appearance="none" aria-label=`${s.connect}: ${title}` testId=`device-${device.peerId}` flex=1 min-width=0 min-height=68 display="flex" flex-direction="row" align-items="center" gap=12 padding="10px 8px 10px 16px" text-align="start":
+          view width=40 height=40 min-width=40 border-radius="radius.field" background-color="surface.second" display="flex" align-items="center" justify-content="center" aria-hidden=true:
+            image osIcon(device.os) width=20 height=20 color="ink.main"
+          column flex=1 min-width=0:
+            row align-items="center" gap=6:
+              if device.name == "":
+                text title font-family="Lexend, system-ui"
+                  font-weight=600
+                  white-space="nowrap"
+                  overflow="hidden"
+                  text-overflow="ellipsis"
+                  min-width=0
+              else:
+                text title font-weight=600
+                  white-space="nowrap"
+                  overflow="hidden"
+                  text-overflow="ellipsis"
+                  min-width=0
+              if device.favorite:
+                image "symbol:icon.star-fill" width=13
+                  height=13
+                  color="brand.ink"
+                  aria-label=s.favourite
+            // Numbers are always Lexend (DESIGN.md). Exact doesn't fall back from it to
+            // the Khmer font, so only the number asks for it.
+            row align-items="center" gap=5 min-width=0:
+              if device.name != "":
+                text `${device.address} ·` class=Small
+                  font-family="Lexend, system-ui"
+                  white-space="nowrap"
+                  flex-shrink=0
+              text ago(s, device.lastConnectedMs, now, offset) class=Small
+                white-space="nowrap"
+                overflow="hidden"
+                text-overflow="ellipsis"
+                min-width=0
+        IconButton(
+          icon="symbol:icon.more",
+          label=s.deviceActions.replaceAll("{name}", title),
+          press=editDevice(device.address),
+          testId=`edit-${device.peerId}`
+        )

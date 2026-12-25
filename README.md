@@ -4,6 +4,8 @@ Remote desktop for KOOMPI, written in Rust. Connect to any device by its 9-digit
 address, with end-to-end encryption, an accept prompt, and optional unattended access.
 
 - **Desktop app**: Tauri v2 + Vite + React + HeroUI v3 (`apps/desktop`)
+- **Mobile app** (viewer, iOS and Android): Exact + the same Rust core
+  ([apps/mobile](apps/mobile/README.md))
 - **Core**: Rust crates in `crates/` (protocol, networking, capture, input, sessions)
 - **Server**: `kr-server` rendezvous + relay (self-hostable)
 

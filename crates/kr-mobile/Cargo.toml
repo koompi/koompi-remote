@@ -1,0 +1,35 @@
+[package]
+name = "kr-mobile"
+description = "KOOMPI Remote core of the iOS and Android app (viewer only): state, commands, video"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "kr_mobile"
+# staticlib: linked into the iOS app. cdylib: loaded by the Android app.
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[dependencies]
+kr-proto.workspace = true
+kr-profile = { path = "../kr-profile" }
+kr-session = { path = "../kr-session" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+# The remote screen arrives as JPEG rectangles (ARCHITECTURE §5.3).
+zune-core = "0.5"
+zune-jpeg = "0.5"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { version = "0.21", default-features = false }
+
+[dev-dependencies]
+futures.workspace = true
+jpeg-encoder = "0.7.1"
+kr-net = { path = "../kr-net" }
+kr-server = { path = "../kr-server" }
+tempfile = "3.27"

@@ -22,8 +22,11 @@ contract (kr-proto types, a public crate API in §4, or the frontend bridge in
 | `crates/kr-input` | Input injection (mouse/keyboard), clipboard sync | Media engineer |
 | `crates/kr-session` | Host & viewer session state machines on top of net/media/input | Integration engineer |
 | `crates/kr-cli` | Headless `host` / `view` commands for testing and servers | Integration engineer |
+| `crates/kr-profile` | What a device remembers: pinned keys, address book, recent sessions, address rules (desktop + mobile) | Integration engineer |
+| `crates/kr-mobile` | Core of the iOS/Android app: state, commands, video tiles, gestures; C and JNI interfaces (§4.8) | Integration engineer |
 | `apps/desktop/src-tauri` | Tauri commands/events, persistence, wiring kr-session | Integration engineer |
 | `apps/desktop/src` | React UI (HeroUI v3) + bridge (`src/lib/bridge`) | UI engineer |
+| `apps/mobile` | iOS/Android app in Exact: Contract screens, Swift/Kotlin module (§4.8) | UI engineer |
 | `docs/` | This file, protocol notes, ADRs | Lead |
 
 Rules:
@@ -410,6 +413,9 @@ Clipboard, ServerError`). `Backends` (screen / input / clipboard traits) are inj
 `default_data_dir(profile)` (shared by app + CLI: `<OS data dir>/org.koompi.remote[/profiles/<p>]`),
 `encode_video_packet` (§5.3). Behaviour rules: §3 + §5.2.1.
 
+On iOS and Android the crate is built without kr-media and kr-input (`src/system.rs` is
+left out), so `Backends::system()` doesn't exist there: use `Backends::none()`.
+
 As built: `FrameStream::next_frame` returns `Result<Option<VideoFrame>>` (`Ok(None)` = ended,
 `Err` = transient, session fails after 10 s of continuous errors). Additions: `Tuning` +
 `Service::start_with` (timeouts, `max_frames_in_flight`), `Service::local_id`,
@@ -483,6 +489,41 @@ run were saved, so "Show in folder" works after the session has ended.
 `kr-cli id`, `kr-cli host [--password P] [--accept-all]`, `kr-cli view <ID> [--password P]
 [--frames N] [--save-dir DIR]`, all with `--server` (`host[:port]` or
 `wss://host[:port][/base]`) and `--profile`. Uses kr-session.
+
+### 4.8 kr-mobile and apps/mobile
+The phone and tablet app is a **viewer with one session at a time**. Its screens are written
+in Exact's Contract language; see `apps/mobile/README.md`.
+
+- **One document, commands in.** `App::next_state(seen, wait)` blocks until the state's
+  `revision` passes `seen` and returns it as JSON (`state.rs`; mirrored by hand in
+  `apps/mobile/modules/remote/module.contract`: change both together).
+  `App::call(name, args)` answers `{"ok": …}` or `{"error": code}`. Codes only: the app has
+  the Khmer and English text.
+- **The native side only calls in** (`ffi.rs` + `include/kr_mobile.h` for Swift, `jni.rs` for
+  Kotlin's `KrCore`): no callbacks into Swift or Kotlin.
+- **Screen.** JPEG rects are decoded into a frame of 512-px RGBA tiles, each with a version.
+  Once per display refresh the view asks `frame(size, now)` for the picture's place and
+  fetches the tiles that changed.
+- **Touch** (`touch.rs`). Direct: tap = click, hold = right-click, drag, two fingers scroll,
+  pinch zooms. Trackpad mode moves a pointer instead. The view forwards raw touches.
+  An upright phone or tablet has a trackpad of its own under the picture (`remote-pad`, `Viewport::pad`),
+  which moves the pointer whatever the mode is. Scrolling and moving the picture glide on after a flick;
+  the core sends that glide itself, once per display refresh (`Viewport::coast`).
+- **Key pinning** is the desktop's (`kr-profile`): the key is saved before the state says
+  `connected`, and `identity_changed` needs `trustNewKey`.
+- **Clipboard** from the computer is copied on the phone when sync is on. The phone's
+  clipboard is sent only on request.
+- **Files** picked on the phone are copied to a cache folder and sent. Received files stay in
+  the cache until the person saves them with the system's picker; the cache is cleared at start.
+- **Coming back.** Phones cut the network of an app that is not on screen (Android 15 after
+  about 5 s, even behind the system's file picker). The native side calls `resume` when the
+  app returns. If a session that was connected got lost (`network_error`, `connection_lost`,
+  `timed_out`) less than 5 min ago, or within 10 s of returning, the core registers again and
+  connects with the password typed before (memory only). The new session takes over the chat,
+  the received files and the files picked meanwhile. After 20 s without the server it gives
+  up: `server_unreachable`. A session that either side ended is never restored.
+- **Identity** is never backed up (`noBackupFilesDir` / `isExcludedFromBackup`): restored on a
+  second phone, both would answer to one ID.
 
 ## 5. Frontend ⇄ Rust bridge (Tauri)
 
@@ -1071,6 +1112,8 @@ cargo run -p kr-cli -- host --server 127.0.0.1:47800
 cargo run -p kr-cli -- view 123456789 --password secret --save-frames /tmp/kr
 # UI only, in browser with mock backend
 cd apps/desktop && pnpm dev   # http://localhost:1420
+# a pretend computer for the mobile app (no real screen or input), server on :47810
+cargo run -p kr-mobile --example demo_host
 ```
 macOS: the app (and the terminal running `kr-cli host`) needs Screen Recording
 and Accessibility permission.

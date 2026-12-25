@@ -1,0 +1,177 @@
+// The app's own small parts. Colours, radii and sizes follow DESIGN.md.
+use Strings, Code from "./text/strings.contract"
+
+type Choice = { value: string, label: string }
+
+// The text for a code, or the one for "other".
+fn textOf(codes: Code[64], code: string) -> string = (
+  (codes.find(c => c.code == code) ?? (codes.find(c => c.code == "other") ?? Code(code="", text=""))).text
+)
+
+// The digits of a text, Khmer ones (០–៩) as 0–9.
+fn digitsOf(text: string) -> string = (
+  text.slice(0, 64).split("").map(c => "០១២៣៤៥៦៧៨៩".includes(c) ? `${"០១២៣៤៥៦៧៨៩".indexOf(c)}` : c).filter(c => "0123456789".includes(c)).join("")
+)
+
+// 100 000 000 to 999 999 999, as in crates/kr-proto/src/id.rs.
+fn isAddress(text: string) -> bool = digitsOf(text).length == 9 && !digitsOf(text).startsWith("0")
+
+// What is wrong with an address, or "".
+fn addressProblem(s: Strings, text: string) -> string = (
+  digitsOf(text).startsWith("0") ? s.addressZero :
+  isAddress(text) ? "" :
+  textOf(s.refusals, "invalid_address")
+)
+
+// A typed or pasted address as "123 456 789", like formatAddressInput on the desktop.
+fn grouped(text: string) -> string = (
+  [digitsOf(text).slice(0, 3), digitsOf(text).slice(3, 6), digitsOf(text).slice(6, 9)].filter(part => part != "").join(" ")
+)
+
+fn ago(s: Strings, then: number, now: number, offset: number) -> string = (
+  then <= 0 ? s.never :
+  now - then < 60000 ? s.justNow :
+  now - then < 3600000 ? s.minutesAgo.replaceAll("{n}", `${floor((now - then) / 60000)}`) :
+  now - then < 86400000 ? s.hoursAgo.replaceAll("{n}", `${floor((now - then) / 3600000)}`) :
+  now - then < 172800000 ? s.yesterday :
+  now - then < 2592000000 ? s.daysAgo.replaceAll("{n}", `${floor((now - then) / 86400000)}`) :
+  formatDate(then, offset, "iso")
+)
+
+fn bytes(n: number) -> string = (
+  n < 1000 ? `${round(n)} B` :
+  n < 1000000 ? `${(n / 1000).toFixed(0)} KB` :
+  n < 1000000000 ? `${(n / 1000000).toFixed(1)} MB` :
+  `${(n / 1000000000).toFixed(2)} GB`
+)
+
+fn osIcon(os: string) -> string = (
+  os.startsWith("macOS") || os.startsWith("Mac") ? "symbol:icon.apple" :
+  os.startsWith("Windows") ? "symbol:icon.windows" :
+  os.startsWith("Linux") ? "symbol:icon.linux" :
+  "symbol:icon.display"
+)
+
+style Card:
+  background-color="surface.card"
+  border-width=1
+  border-style="solid"
+  border-color="surface.edge"
+  border-radius="radius.panel"
+
+style Pill:
+  appearance="none"
+  display="flex"
+  box-sizing="border-box"
+  min-height=44
+  border-radius=22
+  padding-left=20
+  padding-right=20
+  align-items="center"
+  justify-content="center"
+  gap=8
+  font-weight=600
+  :disabled:
+    opacity=0.45
+
+style Primary = Pill with:
+  background-color="brand.fill"
+  color="ink.on-brand"
+
+style Plain = Pill with:
+  background-color="surface.second"
+  color="ink.main"
+
+style Danger = Pill with:
+  background-color="state.danger-soft"
+  color="state.danger"
+
+style Field:
+  background-color="surface.second"
+  color="ink.main"
+  border-width=1
+  border-style="solid"
+  border-color="surface.edge"
+  border-radius="radius.field"
+  padding-left=14
+  padding-right=14
+  min-width=0
+
+style Small:
+  font-size="0.8125rem"
+  color="ink.muted"
+
+// At the end of an address field: how many of the 9 digits are there. Its
+// parent is `position="relative"`.
+component AddressMark(text: string):
+  derive count = digitsOf(text).slice(0, 9).length
+  view:
+    row position="absolute" top=0 bottom=0 right=12 align-items="center" pointer-events="none" aria-hidden=true:
+      if isAddress(text):
+        image "symbol:icon.check" width=18 height=18 color="state.success"
+      elif count > 0:
+        text `${count}/9` font-family="Lexend, system-ui" font-size=13 color="ink.muted"
+
+component IconButton(icon: string, label: string, press: action, testId: string, size: number = 44, tint: string = "ink.main"):
+  view:
+    button press=press appearance="none" aria-label=label testId=testId width=size height=size min-width=size border-radius=22 display="flex" align-items="center" justify-content="center":
+      image icon width=20 height=20 color=tint aria-hidden=true
+
+// Android draws no native switch in Exact, so both platforms share this one.
+component Toggle(label: string, hint: string, on: bool, change: action(bool), testId: string):
+  action flip:
+    change(!on)
+  view:
+    button press=flip role="switch" aria-checked=on aria-label=label aria-description=hint testId=testId appearance="none" width="100%" box-sizing="border-box" min-height=56 display="flex" flex-direction="row" align-items="center" gap=16 padding="8px 16px" text-align="start":
+      column flex=1 min-width=0:
+        text label
+        if hint != "":
+          text hint class=Small
+      row width=50 height=30 border-radius=15 padding=3 align-items="center" justify-content=(on ? "flex-end" : "flex-start") background-color=(on ? "brand.fill" : "surface.third") aria-hidden=true:
+        view width=24
+          height=24
+          border-radius=12
+          background-color=(on ? "ink.on-brand" : "ink.muted")
+
+component Choices(label: string, choices: Choice[8], value: string, pick: action(string), testId: string):
+  view:
+    row role="radiogroup" aria-label=label gap=4 padding=4 border-radius=14 background-color="surface.second":
+      for c in choices key=c.value:
+        button press=pick(c.value) role="radio" aria-checked=(c.value == value) aria-label=c.label testId=`${testId}-${c.value}` appearance="none" flex=1 min-width=0 min-height=40 padding="4px 8px" border-radius=10 display="flex" align-items="center" justify-content="center" background-color=(c.value == value ? "surface.card" : "transparent"):
+          text c.label font-size="0.9375rem"
+            font-weight=(c.value == value ? 600 : 400)
+            color=(c.value == value ? "ink.main" : "ink.muted")
+            text-align="center"
+
+// One line of a settings card: a name and its value, or a button.
+component Line(label: string, value: string):
+  view:
+    row min-height=52 padding="8px 16px" gap=16 align-items="center" justify-content="space-between":
+      text label flex-shrink=0
+      text value color="ink.muted" text-align="end" min-width=0 flex=1
+
+component Rule:
+  view:
+    view height=1 background-color="surface.edge"
+
+component Group(title: string):
+  slot
+  view:
+    column gap=8:
+      text title role="heading"
+        aria-level=2
+        font-size="0.875rem"
+        font-weight=600
+        color="ink.muted"
+        padding-left=16
+      column class=Card overflow="hidden":
+        children
+
+// The bar of a sheet: its name, and the way out.
+component SheetBar(title: string, close: action):
+  inject:
+    s: Strings
+  view:
+    row align-items="center" gap=8 padding="12px 8px 12px 20px":
+      text title role="heading" aria-level=1 font-size="1.25rem" font-weight=600 flex=1 min-width=0
+      IconButton(icon="symbol:icon.close", label=s.close, press=close, testId="sheet-close")
